@@ -144,15 +144,15 @@ func (p *SMTPProvider) SendEmail(ctx context.Context, from string, to []string, 
 
 	// Build RFC 5322 message
 	var b strings.Builder
-	b.WriteString("From: " + from + "\r\n")
+	b.WriteString("From: " + encodeAddressHeader(from) + "\r\n")
 	b.WriteString("To: " + strings.Join(to, ",") + "\r\n")
 	if len(cc) > 0 {
 		b.WriteString("Cc: " + strings.Join(cc, ",") + "\r\n")
 	}
 	if replyTo != "" {
-		b.WriteString("Reply-To: " + replyTo + "\r\n")
+		b.WriteString("Reply-To: " + encodeAddressHeader(replyTo) + "\r\n")
 	}
-	b.WriteString("Subject: " + subject + "\r\n")
+	b.WriteString("Subject: " + encodeHeaderText(subject) + "\r\n")
 	// Date + Message-ID: every real MTA sets both; their absence was a
 	// confirmed, real spam signal (2026-08-19 deliverability audit) — this
 	// service never set either before. Marketing broadcasts carry a real one-click
@@ -183,21 +183,23 @@ func (p *SMTPProvider) SendEmail(ctx context.Context, from string, to []string, 
 	// multipart/mixed envelope when attachments are present.
 	var body strings.Builder
 	if htmlBody != "" && textBody != "" {
-		body.WriteString("Content-Type: multipart/alternative; boundary=ALTBND\r\n\r\n")
-		body.WriteString("--ALTBND\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + textBody + "\r\n")
-		body.WriteString("--ALTBND\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" + htmlBody + "\r\n--ALTBND--")
+		alt := newBoundary()
+		body.WriteString("Content-Type: multipart/alternative; boundary=\"" + alt + "\"\r\n\r\n")
+		body.WriteString("--" + alt + "\r\n" + textPart("text/plain", textBody) + "\r\n")
+		body.WriteString("--" + alt + "\r\n" + textPart("text/html", htmlBody) + "\r\n--" + alt + "--")
 	} else if htmlBody != "" {
-		body.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n" + htmlBody)
+		body.WriteString(textPart("text/html", htmlBody))
 	} else {
-		body.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n" + textBody)
+		body.WriteString(textPart("text/plain", textBody))
 	}
 
 	if len(attachments) == 0 {
 		b.WriteString(body.String())
 	} else {
 		// Wrap body + files in multipart/mixed (attachments are base64, 76-col wrapped).
-		b.WriteString("Content-Type: multipart/mixed; boundary=MIXEDBND\r\n\r\n")
-		b.WriteString("--MIXEDBND\r\n" + body.String() + "\r\n")
+		mixed := newBoundary()
+		b.WriteString("Content-Type: multipart/mixed; boundary=\"" + mixed + "\"\r\n\r\n")
+		b.WriteString("--" + mixed + "\r\n" + body.String() + "\r\n")
 		for _, att := range attachments {
 			if len(att.Content) == 0 {
 				continue
@@ -207,13 +209,13 @@ func (p *SMTPProvider) SendEmail(ctx context.Context, from string, to []string, 
 				ct = "application/octet-stream"
 			}
 			fn := strings.ReplaceAll(att.Filename, "\"", "")
-			b.WriteString("--MIXEDBND\r\n")
+			b.WriteString("--" + mixed + "\r\n")
 			b.WriteString("Content-Type: " + ct + "; name=\"" + fn + "\"\r\n")
 			b.WriteString("Content-Disposition: attachment; filename=\"" + fn + "\"\r\n")
 			b.WriteString("Content-Transfer-Encoding: base64\r\n\r\n")
 			b.WriteString(chunk76(base64.StdEncoding.EncodeToString(att.Content)) + "\r\n")
 		}
-		b.WriteString("--MIXEDBND--")
+		b.WriteString("--" + mixed + "--")
 	}
 
 	select {
