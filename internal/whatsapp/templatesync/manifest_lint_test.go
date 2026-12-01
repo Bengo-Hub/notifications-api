@@ -121,6 +121,8 @@ var buttonDomains = map[string]bool{
 	"https://r.codevertexafrica.com/":          true,
 	"https://books.codevertexafrica.com/":      true,
 	"https://pricing.codevertexafrica.com/":    true,
+	// MarketFlow: provider billing (platform owner) and the business's workspace pages
+	// (<slug>/campaigns/..., <slug>/studio/..., book/<slug>), two rows of the policy table.
 	"https://marketflow.codevertexafrica.com/": true,
 	"https://maskaniapp.codevertexafrica.com/": true,
 	"https://hadiafrica.com/":                  true,

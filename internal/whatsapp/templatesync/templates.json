@@ -1678,6 +1678,28 @@
     ]
   },
   {
+    "name": "mf_ads_change_pending_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "MarketFlow (marketflow-api adcampaigns.Notifier.Pending, creative.TemplateAdsChange, platform number, outside the approver's 24-hour window; params: business, ad platform, campaign, the change with its amounts; button: the campaign page in the MarketFlow workspace)",
+    "body": "Hi {{1}},\n\nA change to your {{2}} campaign *{{3}}* is waiting for your approval: {{4}}.\n\nNothing changes on the campaign until an approver accepts it on the campaign page.",
+    "example": ["Jua Kali Salon", "Google Ads", "Weekend offer", "daily budget KES 500 to KES 800"],
+    "buttons": [
+      {"type": "URL", "text": "View campaign", "url": "https://marketflow.codevertexafrica.com/{{1}}", "example": ["jua-kali-salon/campaigns/live/google/5b0e2d7a-1c3f-4e8a-9b6d-2a7c4f1e0d93/21345678901"]}
+    ]
+  },
+  {
+    "name": "mf_google_ads_week_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "MarketFlow (marketflow-api worker weekly_report.go adsWhatsApp, creative.TemplateAdsWeek, platform number, Monday, outside the approver's 24-hour window; params: business, changes applied, changes waiting, optimisation score; button: the campaigns page in the MarketFlow workspace)",
+    "body": "Hi {{1}},\n\nYour Google Ads week in MarketFlow: {{2}} changes were applied to your account and {{3}} changes are waiting for your approval. Your account's optimisation score is {{4}}.\n\nOpen your campaigns page for the details of each change.",
+    "example": ["Jua Kali Salon", "3", "2", "87.5%"],
+    "buttons": [
+      {"type": "URL", "text": "View campaigns", "url": "https://marketflow.codevertexafrica.com/{{1}}", "example": ["jua-kali-salon/campaigns"]}
+    ]
+  },
+  {
     "name": "logistics_rider_job_assigned_v1_btn",
     "category": "UTILITY",
     "language": "en_US",

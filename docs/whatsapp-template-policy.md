@@ -43,6 +43,7 @@ Meta fixes a button's domain when the template is approved; only the suffix vari
 | Projects app (task mentions and assignments) | `https://projects.codevertexafrica.com/{{1}}` | the event's `action_path` without its leading slash, `<org-slug>/projects/<id>/tasks?task=<task id>` |
 | Credit balance and billing (the tenant's own credits) | `https://pricing.codevertexafrica.com/{{1}}` | `billing` |
 | Provider balance (platform owner only) | `https://marketflow.codevertexafrica.com/{{1}}` | `api/provider-billing/<provider>`, which redirects to that provider's own billing page (the platform pays the provider directly; the page is `billing_url` on the provider card in MarketFlow, with a default per provider); `platform/providers` for a provider name that is not a plain id |
+| MarketFlow workspace (a business's own pages: campaigns, studio, settings, booking) | `https://marketflow.codevertexafrica.com/{{1}}` | `<tenant-slug>/campaigns` (the campaigns list), `<tenant-slug>/campaigns/live/<platform>/<connected account id>/<campaign id>` (one running campaign, where a change waiting for approval is), and the section 5 paths (`<slug>/studio/<id>`, `<slug>/publishing`, `<slug>/dashboard`, `<slug>/settings/...`, `book/<slug>`). Added as its own row on 1 December 2026: the MarketFlow templates already used these paths, but the row above named provider billing only |
 | Public ticket page (a customer's own support request) | `https://ticketing.codevertexafrica.com/{{1}}` | `support/track?org=<tenant-slug>&ticket=<ticket number>`, built from the tenant's slug and the event's `ticket_number` (`ticketTrackSuffix`); ticketing-api's events carry no link or token for it |
 
 A button on any other domain fails the manifest lint: a new domain is a policy decision, so its row
@@ -233,6 +234,7 @@ Templates waiting for a Meta sync after their deploy:
 | `codevertex_enquiry_received_v2_btn` | the reply to a website enquiry (sent now through the fallback to v1); platform WABA |
 | `provider_balance_low_v3_btn` | a MarketFlow provider balance alert to the platform owner (sent now through the fallback to v1, whose button on the same domain takes the same redirect suffix); platform WABA. It replaces `provider_balance_low_v2_btn`, never approved, whose body pointed at the MarketFlow providers page; if v2 was submitted it can stay on the WABA unused |
 | `logistics_delivery_completed_v4_btn`, `hrm_leave_approved_v2` | nothing yet (no code sends them) |
+| `mf_ads_change_pending_v1_btn`, `mf_google_ads_week_v1_btn` | a MarketFlow spend change waiting for approval and the Monday Google Ads summary, outside the approver's window (section 5); platform WABA |
 
 Approved as UTILITY on 16 November 2026 within the hour, with their `superseded.go` fallbacks removed:
 `notifications_test_message_v2`, `credits_balance_low_v2_btn`, `hadia_registry_published_v2_btn`,
@@ -290,6 +292,22 @@ Every template: category `UTILITY`, language `en_US` (English), one `URL` button
 | `mf_weekly_summary_v1_btn` | `Hi {{1}},\n\nYour marketing week: {{2}} posts went out, {{3}} leads came in and {{4}} AI credits were used.\n\nOpen the full summary in MarketFlow.` | `Jua Kali Salon`, `6`, `14`, `42` | `Open summary` | `jua-kali-salon/dashboard` |
 | `mf_integration_reconnect_v1_btn` | `Hi {{1}},\n\nMarketFlow can no longer reach {{2}}, so posts and ads on it are paused.\n\nOpen your integrations page to connect it again.` | `Jua Kali Salon`, `the Facebook Page Jua Kali Salon` | `Reconnect` | `jua-kali-salon/settings/integrations` |
 | `mf_testimonial_received_v1_btn` | `Hi {{1}},\n\n{{2}} sent your business a new testimonial through your testimonial link. It is not shown anywhere until you approve it.\n\nOpen it to approve or decline.` | `Jua Kali Salon`, `Amina` | `Review testimonial` | `jua-kali-salon/settings/testimonials?review=3c1f8e2a-5b7d-4f0a-9e6c-1d2b3a4c5e6f` |
+
+| `mf_ads_change_pending_v1_btn` | `Hi {{1}},\n\nA change to your {{2}} campaign *{{3}}* is waiting for your approval: {{4}}.\n\nNothing changes on the campaign until an approver accepts it on the campaign page.` | `Jua Kali Salon`, `Google Ads`, `Weekend offer`, `daily budget KES 500 to KES 800` | `View campaign` | `jua-kali-salon/campaigns/live/google/5b0e2d7a-1c3f-4e8a-9b6d-2a7c4f1e0d93/21345678901` |
+| `mf_google_ads_week_v1_btn` | `Hi {{1}},\n\nYour Google Ads week in MarketFlow: {{2}} changes were applied to your account and {{3}} changes are waiting for your approval. Your account's optimisation score is {{4}}.\n\nOpen your campaigns page for the details of each change.` | `Jua Kali Salon`, `3`, `2`, `87.5%` | `View campaigns` | `jua-kali-salon/campaigns` |
+
+`mf_ads_change_pending_v1_btn` and `mf_google_ads_week_v1_btn` (1 December 2026) go to the approving
+users of a business outside their 24-hour window: a change that raises spend on a running campaign
+(a higher daily budget or total limit, a later end) waits for approval, and the Monday Google Ads
+summary. Each states facts about the reader's own account (the campaign, the change and its amount,
+the counts and the score) and asks for nothing to be bought, so both are UTILITY. Neither carries
+an approval code: "reply YES G7K2Q" reads like a sign-in code, which Meta refuses in UTILITY (section
+3), so the codes stay in the in-window text. Neither has Approve buttons either: notifications-api
+sends no per-message quick reply payload, so a template's quick reply could not say which change it
+approves; approving happens on the campaign page the button opens. Inside the window MarketFlow keeps
+sending the free-form message with Approve and Not now reply buttons. marketflow-api names them in
+`creative.TemplateAdsChange` and `creative.TemplateAdsWeek` (`MF_WA_TPL_ADS_CHANGE`,
+`MF_WA_TPL_ADS_WEEK`) and sends them only once Meta shows them APPROVED.
 
 `mf_testimonial_received_v1_btn` (2026-11-24) goes to the business's own WhatsApp number when a
 customer sends a testimonial through the business's public link. It reports a fact about the
