@@ -1,0 +1,21 @@
+{{ define "content" }}
+  <p>Hello {{ .name }},</p>
+  <h2>Your email hosting renewal is due</h2>
+  <p>The next month of your {{ .seats }} {{ .seat_word }} is ready to pay. We could not charge a saved card, so please pay with the link below{{ if .due_date }} by <strong>{{ .due_date }}</strong>{{ end }}.</p>
+
+  <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:16px; border-radius:6px; margin:16px 0;">
+    {{ range .plans }}<strong>Plan:</strong> {{ .plan_name }} ({{ .seats }} {{ if eq .seats 1 }}seat{{ else }}seats{{ end }})<br/>{{ end }}
+    <strong>Seats:</strong> {{ .seats }}<br/>
+    <strong>Amount due:</strong> {{ .amount }}<br/>
+    {{ if .due_date }}<strong>Due date:</strong> {{ .due_date }}{{ end }}
+  </div>
+
+  {{ if .payment_link }}
+  <p>
+    <a class="button" href="{{ .payment_link }}">Pay now</a>
+  </p>
+  {{ end }}
+
+  <p>If the payment has not arrived by the due date, your mailboxes keep working for {{ .grace_days }} more days. After that they are suspended{{ if .suspend_date }} on {{ .suspend_date }}{{ end }}, and mail stops until you pay. Paying at any time brings them back straight away.</p>
+  <p>To stop a seat renewing, turn off auto-renew for it on the Email Hosting page before the due date.</p>
+{{ end }}

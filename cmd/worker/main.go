@@ -451,6 +451,8 @@ func main() {
 	startSubscriptionConsumer(ctx, nc, js, cfg, tr, logg)
 	// Low-balance alerts for every credit and provider (billing.balance.low).
 	startBalanceLowConsumer(ctx, nc, js, cfg, tr, logg)
+	// Email hosting renewal pay link (subscriptions-api email licence lifecycle)
+	startEmailRenewalDueConsumer(ctx, nc, js, cfg, tr, logg)
 
 	// Start auth notification consumer (auth-service → welcome emails, plain NATS)
 	startAuthNotificationConsumer(ctx, nc, cfg, tr, logg)
