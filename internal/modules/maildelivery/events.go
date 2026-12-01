@@ -16,9 +16,17 @@ import (
 	"github.com/bengobox/notifications-api/internal/providers/email"
 )
 
-// EventDeliveryFailed is the only event the webhook subscribes to: a message that could not be
-// delivered and will not be retried.
-const EventDeliveryFailed = "delivery.failed"
+// EventDeliveryFailed is v0.16's event for a message that could not be delivered and will not be
+// retried. Stalwart v1.2 never sends it (rehearsal 2, 2026-12-01): a permanent failure arrives as
+// EventDSNPermFail (no SMTP code, no messageId) and a refused recipient as EventRcptRejected.
+const (
+	EventDeliveryFailed = "delivery.failed"
+	EventDSNPermFail    = "delivery.dsn-perm-fail"
+	EventRcptRejected   = "delivery.rcpt-to-rejected"
+)
+
+// BounceEvents are the event types the delivery webhook subscribes to, on both server versions.
+var BounceEvents = []string{EventDeliveryFailed, EventDSNPermFail, EventRcptRejected}
 
 // Event is one entry of a Stalwart webhook batch.
 type Event struct {
@@ -63,7 +71,9 @@ var enhancedCode = regexp.MustCompile(`\b[245]\.\d{1,3}\.\d{1,3}\b`)
 
 // BounceFrom classifies an event. It returns false for anything that is not a permanent failure.
 func BounceFrom(e Event) (Bounce, bool) {
-	if e.Type != EventDeliveryFailed {
+	switch e.Type {
+	case EventDeliveryFailed, EventDSNPermFail, EventRcptRejected:
+	default:
 		return Bounce{}, false
 	}
 	detail := firstText(e.Data, "details", "reason", "response", "error")
@@ -72,7 +82,8 @@ func BounceFrom(e Event) (Bounce, bool) {
 	if enhanced == "" {
 		enhanced = enhancedCode.FindString(firstText(e.Data, "code", "enhancedCode"))
 	}
-	permanent := (status >= 500 && status < 600) || strings.HasPrefix(enhanced, "5.")
+	// A permanent-failure DSN is permanent by definition, even when it carries no code (null MX).
+	permanent := e.Type == EventDSNPermFail || (status >= 500 && status < 600) || strings.HasPrefix(enhanced, "5.")
 	if !permanent {
 		return Bounce{}, false
 	}

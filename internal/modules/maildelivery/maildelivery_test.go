@@ -62,6 +62,20 @@ func TestBounceFrom(t *testing.T) {
 		{"generated message id carries no token", Event{Type: EventDeliveryFailed, Data: map[string]any{
 			"to": "a@x.com", "code": float64(550), "messageId": "<1760947200000000000.ab12cd34@codevertexafrica.com>"}},
 			true, "", false, "a@x.com"},
+		// Stalwart v1.2 shapes, as captured in rehearsal 2 (2026-12-01).
+		{"v1.2 permanent DSN, user unknown", Event{Type: EventDSNPermFail, Data: map[string]any{
+			"to": "Gone@Example.com", "details": "550 5.1.1 User unknown", "hostname": "mx.example.com",
+			"from": "info@codevertexafrica.com", "queueId": "abc123"}},
+			true, "", true, "gone@example.com"},
+		{"v1.2 permanent DSN with no code (null MX)", Event{Type: EventDSNPermFail, Data: map[string]any{
+			"to": "a@nullmx.example", "details": "Domain does not accept mail"}},
+			true, "", false, "a@nullmx.example"},
+		{"v1.2 recipient rejected", Event{Type: EventRcptRejected, Data: map[string]any{
+			"to": "nobody@x.com", "code": float64(550), "details": "no such user"}},
+			true, "", true, "nobody@x.com"},
+		{"v1.2 recipient rejected temporarily", Event{Type: EventRcptRejected, Data: map[string]any{
+			"to": "a@x.com", "code": float64(450), "details": "try later"}},
+			false, "", false, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
