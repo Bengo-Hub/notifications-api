@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -85,7 +86,11 @@ func (h *WhatsAppTemplates) Sync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req syncTemplatesRequest
-	_ = json.NewDecoder(r.Body).Decode(&req) // empty body is valid — defaults to a live full sync
+	// An empty body is a live full sync; a body that does not parse is refused, so a broken
+	// preview request can never turn into a real submission to Meta.
+	if !decodeSyncBody(w, r, &req) {
+		return
+	}
 
 	ctx := r.Context()
 	var wabaID, token string
@@ -296,7 +301,10 @@ func (h *WhatsAppTemplates) TenantSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req tenantSyncRequest
-	_ = json.NewDecoder(r.Body).Decode(&req) // an empty body is a live sync
+	// An empty body is a live sync; a body that does not parse is refused, never a live sync.
+	if !decodeSyncBody(w, r, &req) {
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), tenantTemplateTimeout)
 	defer cancel()
@@ -383,4 +391,14 @@ func (h *WhatsAppTemplates) RegisterWhatsAppTemplateRoutes(r chi.Router) {
 		wa.Delete("/", h.Delete)
 		wa.Get("/categories", h.Categories)
 	})
+}
+
+// decodeSyncBody reads a sync request. An empty body leaves req at its zero value; a body that is
+// not valid JSON answers 400 and returns false.
+func decodeSyncBody(w http.ResponseWriter, r *http.Request, req any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(req); err != nil && !errors.Is(err, io.EOF) {
+		jsonError(w, http.StatusBadRequest, "invalid sync request: "+err.Error())
+		return false
+	}
+	return true
 }
