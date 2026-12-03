@@ -219,8 +219,13 @@ func (s *Service) createUserFromAuthService(ctx context.Context, authServiceUser
 		status = "active"
 	}
 
-	// Default role for notifications-service is viewer
-	roles := []Role{RoleViewer}
+	// Default role for notifications-service is viewer, for staff only: a person whose auth roles
+	// are all customer-facing (customer, student, parent, member, driver) gets no local role, so
+	// a storefront customer never reads the tenant's notifications, templates, billing or inbox.
+	var roles []Role
+	if !customerOnly(rawAuthRoles(authUserData)) {
+		roles = []Role{RoleViewer}
+	}
 	rolesFromAuth := extractRolesFromAuthServiceUser(authUserData, email)
 	if len(rolesFromAuth) > 0 {
 		roles = mergeRoles(roles, rolesFromAuth)
@@ -283,7 +288,7 @@ func extractRolesFromAuthServiceUser(authUserData map[string]interface{}, email 
 					roles = append(roles, RoleAdmin)
 				case "manager":
 					roles = append(roles, RoleManager)
-				case "viewer", "user", "customer":
+				case "viewer", "user":
 					roles = append(roles, RoleViewer)
 				}
 			}
@@ -300,13 +305,31 @@ func extractRolesFromAuthServiceUser(authUserData map[string]interface{}, email 
 				roles = append(roles, RoleAdmin)
 			case "manager":
 				roles = append(roles, RoleManager)
-			case "viewer", "user", "customer":
+			case "viewer", "user":
 				roles = append(roles, RoleViewer)
 			}
 		}
 	}
 
 	return roles
+}
+
+// customerOnly reports whether every auth role is customer-facing (CustomerFacingRoles). No
+// roles at all is not customer-only: an event without roles keeps the staff default.
+func customerOnly(authRoles []string) bool {
+	if len(authRoles) == 0 {
+		return false
+	}
+	facing := map[string]bool{}
+	for _, r := range customerFacingRoles {
+		facing[r] = true
+	}
+	for _, r := range authRoles {
+		if !facing[r] {
+			return false
+		}
+	}
+	return true
 }
 
 // extractPermissionsFromAuthServiceUser extracts permissions from auth-service user data.
