@@ -109,6 +109,23 @@ A repeat with the same idempotency key returns `"status": "duplicate"` and the o
 - Auth-service base URL: `AUTH_SERVICE_BASE_URL` (environment variable)
 - JWT validation via `shared/auth-client` library
 
+**RBAC sync (2026-12-03)**:
+- `RequirePermissions` checks the token's permissions before the local ones: once a token carries
+  any permission, only its codes count. auth-api's seed therefore issues the `notifications.*`
+  codes (item 23): `notifications_admin` gets all of them, `operator` its operator set, `viewer` the
+  read-only set and `manager` the legacy manager tier. `admin` and `superuser` get every code and
+  also pass on role. `notifications.platform.providers` stays superuser only.
+- The roles and their permissions are defined once in `internal/modules/rbac` (`SystemRoles`).
+  `cmd/seed` writes them, and at every start `internal/rolesync` pushes `notifications_admin` and
+  `operator` (scope `notifications`, with their permission codes) to
+  `POST {SERVICES_AUTH_API_URL}/api/v1/s2s/roles/sync` with `X-API-Key: INTERNAL_SERVICE_KEY` as one
+  complete catalogue (`rbac.SSOCatalogue`). `viewer` is auth's core role and is not pushed.
+- The push runs in the background: 6 attempts, 15 s per call, exponential backoff with jitter from
+  2 s capped at 2 minutes. 408, 429, 5xx and network errors retry, other 4xx do not; after the last
+  attempt it logs an error and waits for the next start. Startup never waits.
+- auth records the pushed permissions only; the codes in tokens come from auth's seed. Keep
+  `SystemRoles` and auth-api `cmd/seed/seed_permissions.go` in step.
+
 ### Treasury App
 
 **Integration Type**: Events (NATS) + REST API

@@ -59,6 +59,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/platform/templates"
 	"github.com/bengobox/notifications-api/internal/providers"
 	providerconfig "github.com/bengobox/notifications-api/internal/providers/config"
+	"github.com/bengobox/notifications-api/internal/rolesync"
 	sandboxmod "github.com/bengobox/notifications-api/internal/sandbox"
 	"github.com/bengobox/notifications-api/internal/shared/logger"
 	"github.com/bengobox/notifications-api/internal/ticketing"
@@ -84,6 +85,8 @@ type App struct {
 	templateCats     *templatecat.Store
 	templateAccounts func(context.Context) ([]templatecat.Account, error)
 	templateAlert    templatecat.Alerter
+	// roleSync pushes notifications_admin and operator to auth-api in the background at start.
+	roleSync *rolesync.Syncer
 }
 
 // whatsappTemplateAccounts lists every WABA we send from with a token that can read it.
@@ -536,10 +539,14 @@ func New(ctx context.Context) (*App, error) {
 		templateCats:           templateCats,
 		templateAccounts:       whatsappTemplateAccounts(providerManager),
 		templateAlert:          templateAlert,
+		roleSync:               newRoleSync(cfg.Services.AuthAPI, cfg.Security.APIKey, log),
 	}, nil
 }
 
 func (a *App) Run(ctx context.Context) error {
+	// Push the notification roles to auth-api (bounded retries with backoff; never blocks).
+	a.roleSync.Start(ctx)
+
 	if a.whatsappInboxHub != nil {
 		a.log.Info("whatsapp inbox hub ready (cross-replica relay via shared-events Broadcaster)")
 	}

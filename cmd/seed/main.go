@@ -21,6 +21,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	enttemplate "github.com/bengobox/notifications-api/internal/ent/template"
 	"github.com/bengobox/notifications-api/internal/modules/identity"
+	"github.com/bengobox/notifications-api/internal/modules/rbac"
 	tenantmodule "github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
@@ -478,48 +479,38 @@ func globalNotifRoleUUID(roleCode string) uuid.UUID {
 func seedNotificationRoles(ctx context.Context, client *ent.Client) {
 	fmt.Println("  seeding global notification roles (shared platform-wide)...")
 
-	type roleDef struct {
-		code        string
-		name        string
-		description string
-	}
-
-	roles := []roleDef{
-		{"notifications_admin", "Notifications Admin", "Full administrative access to all notification features"},
-		{"operator", "Operator", "Can send notifications, manage templates and providers"},
-		{"viewer", "Viewer", "Read-only access to notifications, templates, and analytics"},
-	}
-
-	for _, r := range roles {
-		id := globalNotifRoleUUID(r.code)
+	// The roles and their permissions live in internal/modules/rbac (SystemRoles), which the role
+	// push to auth-api reads too.
+	for _, r := range rbac.SystemRoles() {
+		id := globalNotifRoleUUID(r.Code)
 		existing, _ := client.NotificationRole.Query().
 			Where(
 				notificationrole.TenantIDIsNil(),
-				notificationrole.RoleCode(r.code),
+				notificationrole.RoleCode(r.Code),
 			).Only(ctx)
 
 		if existing != nil {
 			_, _ = existing.Update().
-				SetName(r.name).
-				SetDescription(r.description).
+				SetName(r.Name).
+				SetDescription(r.Description).
 				SetIsSystemRole(true).
 				Save(ctx)
-			fmt.Printf("    global notification role (updated): %s\n", r.code)
+			fmt.Printf("    global notification role (updated): %s\n", r.Code)
 			continue
 		}
 
 		// Do NOT set tenant_id — NULL marks this as a global/system role shared platform-wide.
 		err := client.NotificationRole.Create().
 			SetID(id).
-			SetRoleCode(r.code).
-			SetName(r.name).
-			SetDescription(r.description).
+			SetRoleCode(r.Code).
+			SetName(r.Name).
+			SetDescription(r.Description).
 			SetIsSystemRole(true).
 			Exec(ctx)
 		if err == nil {
-			fmt.Printf("    global notification role: %s\n", r.code)
+			fmt.Printf("    global notification role: %s\n", r.Code)
 		} else {
-			fmt.Printf("    ! notification role %s: %v\n", r.code, err)
+			fmt.Printf("    ! notification role %s: %v\n", r.Code, err)
 		}
 	}
 }
@@ -528,76 +519,10 @@ func seedNotificationRoles(ctx context.Context, client *ent.Client) {
 func seedNotificationRolePermissions(ctx context.Context, client *ent.Client) {
 	fmt.Println("  seeding notification role-permission mappings...")
 
-	// Define which permissions each role gets
-	rolePermissions := map[string][]string{
-		"viewer": {
-			"notifications.notifications.view_own",
-			"notifications.templates.view",
-			"notifications.providers.view",
-			"notifications.billing.view",
-			"notifications.delivery_logs.view_own",
-			"notifications.config.view",
-			"notifications.users.view_own",
-			"notifications.analytics.view",
-			"notifications.whatsapp_inbox.view",
-		},
-		"operator": {
-			"notifications.notifications.add",
-			"notifications.notifications.view",
-			"notifications.notifications.view_own",
-			"notifications.notifications.change",
-			"notifications.templates.add",
-			"notifications.templates.view",
-			"notifications.templates.change",
-			"notifications.templates.manage",
-			"notifications.providers.view",
-			"notifications.providers.change",
-			"notifications.billing.view",
-			"notifications.delivery_logs.view",
-			"notifications.delivery_logs.view_own",
-			"notifications.config.view",
-			"notifications.users.view",
-			"notifications.users.view_own",
-			"notifications.analytics.view",
-			"notifications.analytics.manage",
-			"notifications.whatsapp_inbox.view",
-			"notifications.whatsapp_inbox.reply",
-			"notifications.broadcasts.manage",
-		},
-		"notifications_admin": {
-			"notifications.notifications.add",
-			"notifications.notifications.view",
-			"notifications.notifications.view_own",
-			"notifications.notifications.change",
-			"notifications.notifications.delete",
-			"notifications.notifications.manage",
-			"notifications.templates.add",
-			"notifications.templates.view",
-			"notifications.templates.change",
-			"notifications.templates.delete",
-			"notifications.templates.manage",
-			"notifications.providers.view",
-			"notifications.providers.change",
-			"notifications.providers.manage",
-			"notifications.billing.view",
-			"notifications.billing.manage",
-			"notifications.delivery_logs.view",
-			"notifications.delivery_logs.view_own",
-			"notifications.delivery_logs.delete",
-			"notifications.config.view",
-			"notifications.config.change",
-			"notifications.config.manage",
-			"notifications.users.view",
-			"notifications.users.view_own",
-			"notifications.users.change",
-			"notifications.users.manage",
-			"notifications.analytics.view",
-			"notifications.analytics.manage",
-			"notifications.whatsapp_inbox.view",
-			"notifications.whatsapp_inbox.reply",
-			"notifications.broadcasts.manage",
-			"notifications.broadcasts.approve",
-		},
+	// Which permissions each role gets: rbac.SystemRoles, shared with the role push to auth-api.
+	rolePermissions := map[string][]string{}
+	for _, r := range rbac.SystemRoles() {
+		rolePermissions[r.Code] = r.Permissions
 	}
 
 	// Get all tenants that have notification roles
