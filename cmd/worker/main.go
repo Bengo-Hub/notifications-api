@@ -995,8 +995,9 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 	case "whatsapp":
 		// Every tenant needs an active subscription with WhatsApp activated; the platform tenant, the
 		// demo tenant and exempt tenants are answered as exempt by subscriptions-api. A platform-scope
-		// send (invoices and reminders the platform sends a tenant) goes out on the platform's own
-		// account and is never charged to the tenant. Each message is one credit per recipient from
+		// send from the platform's own number (invoices and reminders the platform sends a tenant)
+		// is never charged to the tenant; one from the tenant's own number (a one-time code) is
+		// (whatsAppTenantBilled). Each message is one credit per recipient from
 		// the credits of its own category (owner, 12 November 2026): the Meta category of its
 		// template, or "replies to customers" for a free-form message (credits.WhatsAppServiceFor).
 		// It is refunded if the send fails.
@@ -1025,10 +1026,18 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 			logg.Info("whatsapp: number Meta could not reach is skipped, trying the backup number")
 			*msg = next
 		}
-		if msg.EffectiveSenderScope() != messaging.SenderScopePlatform {
-			if !tenantResolved || tenantID == uuid.Nil {
+		// A platform-scope message that still goes from the tenant's own number (a sign-in code to
+		// its customer or staff) is charged to the tenant too: Meta bills that conversation, so the
+		// platform must not carry it (owner, 3 December 2026). See whatsAppTenantBilled.
+		billing := whatsAppTenantBilled(msg, waTenantID, pm.PlatformID)
+		if billing != whatsAppBillNone && (!tenantResolved || tenantID == uuid.Nil) {
+			if billing != whatsAppBillTenantNeverBlock {
 				return skippedUnpaid("the sender could not be identified for WhatsApp billing")
 			}
+			logg.Warn("whatsapp sign-in code sent unbilled: sender tenant not identified", zap.String("template", msg.TemplateID))
+			billing = whatsAppBillNone
+		}
+		if billing != whatsAppBillNone {
 			units := int64(max(len(msg.To), 1))
 			waService, resolved := credits.WhatsAppServiceForMessage(*msg)
 			if !resolved {
@@ -1037,16 +1046,26 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 					zap.String("template_id", msg.TemplateID), zap.String("template_name", templateName))
 			}
 			dec, cerr := cc.Consume(ctx, tenantID, waService, units, chargeKey, "WhatsApp: "+msg.TemplateID, false)
-			if cerr != nil {
+			switch {
+			case cerr != nil && billing == whatsAppBillTenantNeverBlock:
+				logg.Warn("whatsapp sign-in code sent unbilled: credit service unreachable",
+					zap.String("tenant_id", tenantID.String()), zap.Error(cerr))
+			case cerr != nil:
 				logg.Warn("whatsapp send held: credit check failed (fail-closed)", zap.String("tenant_id", tenantID.String()), zap.Error(cerr))
 				return cerr
-			}
-			if !dec.Allowed {
+			case !dec.Allowed && billing == whatsAppBillTenantNeverBlock:
+				// A sign-in code never waits on a top-up: a customer locked out of their account
+				// costs the tenant more than one message. The empty-balance alert already went to
+				// the tenant admin when the last credit was spent.
+				logg.Warn("whatsapp sign-in code sent unbilled: tenant has no credits of this kind",
+					zap.String("tenant_id", tenantID.String()), zap.String("service", waService), zap.String("reason", dec.Reason))
+			case !dec.Allowed:
 				logg.Warn("whatsapp send skipped by credit check", zap.String("tenant_id", tenantID.String()),
 					zap.String("template", msg.TemplateID), zap.String("service", waService), zap.String("reason", dec.Reason))
 				return skippedUnpaid(credits.RefusalMessage(waService, dec.Reason))
+			default:
+				defer refundOnFailure(ctx, cc, logg, &retErr, dec, tenantID, waService, chargeKey)
 			}
-			defer refundOnFailure(ctx, cc, logg, &retErr, dec, tenantID, waService, chargeKey)
 		}
 
 		waMetadata := make(map[string]interface{})

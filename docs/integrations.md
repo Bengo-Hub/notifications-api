@@ -667,6 +667,7 @@ A tenant's own WhatsApp never goes from the Codevertex number. Only the tenants 
 
 - Sender scope decides who pays and whether a plan can block the send. Sign-in codes (auth, Hadia, Maskani, Digitika) are platform scope, so a tenant's plan never blocks a login.
 - The number is the tenant's own for anything the tenant sends to its customers or staff, sign-in codes included (`cmd/worker/whatsapp_sender_number.go`). Only Codevertex's own notices to a tenant's admins (billing, plan expiry, credits) and to platform admins use the platform number.
+- Who pays (since 3 December 2026, `whatsAppTenantBilled`): a platform-scope message that goes from the tenant's own number is a conversation Meta bills on the tenant's line, so it is charged to the tenant's credits of its kind (sign-in codes: "Login and verification codes"). Codes are never blocked: with no credits of that kind, or with the credit service unreachable, the code still goes and the send is logged as unbilled, because a customer locked out of signing in costs the tenant more than one message. The tenant admin already got the empty-balance alert when the last credit was spent. Only the platform's notices from its own number stay free.
 - A tenant with no number of its own gets no WhatsApp; the email copy still goes. On 20 November 2026 Hadia's codes had been leaving from the platform number although Hadia's number and `auth_otp` were approved on its own account.
 
 #### Notification settings cover every template

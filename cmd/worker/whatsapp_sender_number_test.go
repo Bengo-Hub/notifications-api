@@ -36,3 +36,33 @@ func TestWhatsAppNumberTenant(t *testing.T) {
 		})
 	}
 }
+
+// Who pays (owner, 3 December 2026): a code from the tenant's own number is charged to the
+// tenant but never blocked; the platform's notices from its own number stay free; a tenant-scope
+// message is the tenant's and blocks on an empty balance.
+func TestWhatsAppTenantBilled(t *testing.T) {
+	const platform, hadia = "plat-id", "hadia-id"
+	otp := map[string]interface{}{"template_name": "auth_otp"}
+	invoice := map[string]interface{}{"template_name": "subscription_invoice_ready_v1_btn"}
+	cases := []struct {
+		name   string
+		scope  string
+		meta   map[string]interface{}
+		waFrom string
+		want   whatsAppBilling
+	}{
+		{"tenant scope", messaging.SenderScopeTenant, invoice, hadia, whatsAppBillTenant},
+		{"code from the tenant number", messaging.SenderScopePlatform, otp, hadia, whatsAppBillTenantNeverBlock},
+		{"platform notice from the platform number", messaging.SenderScopePlatform, invoice, platform, whatsAppBillNone},
+		{"code from the platform number", messaging.SenderScopePlatform, otp, platform, whatsAppBillNone},
+		{"no sender number", messaging.SenderScopePlatform, otp, "", whatsAppBillNone},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			msg := &messaging.Message{Channel: "whatsapp", SenderScope: c.scope, TemplateID: "auth/otp", Metadata: c.meta}
+			if got := whatsAppTenantBilled(msg, c.waFrom, platform); got != c.want {
+				t.Fatalf("whatsAppTenantBilled = %d, want %d", got, c.want)
+			}
+		})
+	}
+}
