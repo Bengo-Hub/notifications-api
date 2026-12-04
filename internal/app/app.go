@@ -26,6 +26,7 @@ import (
 	ratelimit "github.com/Bengo-Hub/shared-ratelimit"
 	serviceclient "github.com/Bengo-Hub/shared-service-client"
 	"github.com/Bengo-Hub/shared-service-client/crm"
+	"github.com/bengobox/notifications-api/internal/channelhealth"
 	"github.com/bengobox/notifications-api/internal/config"
 	"github.com/bengobox/notifications-api/internal/contacts"
 	entdb "github.com/bengobox/notifications-api/internal/database"
@@ -228,7 +229,8 @@ func New(ctx context.Context) (*App, error) {
 	// The provider Manager (used by the worker/test paths) consumes a bare key for
 	// decryption at rest; seed it with the resolved primary key.
 	providerManager := providers.NewManager(dbPool, cfg.Postgres, cfg.Providers, keyProvider.Primary(ctx), cfg.App.Env, platformIDStr)
-	platformProviders := handlers.NewPlatformProviders(entClient, log, keyProvider, providerManager)
+	platformProviders := handlers.NewPlatformProviders(entClient, log, keyProvider, providerManager).
+		WithChannelHealth(channelhealth.NATS(natsConn, log))
 	tenantProviders := handlers.NewTenantProviders(entClient, log, platformIDStr, keyProvider, providerManager, creditsClient)
 	encryptionKeyHandler := handlers.NewEncryptionKeyHandler(entClient, log, keyProvider)
 	analyticsHandler := handlers.NewAnalyticsHandler(entClient, log)

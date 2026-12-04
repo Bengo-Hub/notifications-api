@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/zap"
 
+	"github.com/bengobox/notifications-api/internal/channelhealth"
 	"github.com/bengobox/notifications-api/internal/encryption"
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
@@ -23,6 +24,14 @@ type PlatformProviders struct {
 	logger      *zap.Logger
 	keyProvider *encryption.KeyProvider
 	manager     *providers.Manager
+	// health reports a passing SMS test send to subscriptions-api (channelhealth); nil: off.
+	health channelhealth.Publisher
+}
+
+// WithChannelHealth sets where a passing test send of a switchable channel is reported.
+func (h *PlatformProviders) WithChannelHealth(p channelhealth.Publisher) *PlatformProviders {
+	h.health = p
+	return h
 }
 
 // NewPlatformProviders creates a new PlatformProviders handler. keyProvider resolves the
@@ -521,6 +530,8 @@ func (h *PlatformProviders) TestProvider(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	awaitWhatsAppTestOutcome(ctx, setting.ProviderType, info)
+	// A working platform SMS provider switches SMS credits on (owner, 2026-12-05).
+	channelhealth.TestPassed(h.health, setting.ProviderType)
 
 	jsonResponse(w, http.StatusOK, map[string]any{
 		"success":       true,

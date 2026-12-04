@@ -27,6 +27,7 @@ import (
 	serviceclient "github.com/Bengo-Hub/shared-service-client"
 	"github.com/Bengo-Hub/shared-service-client/crm"
 
+	"github.com/bengobox/notifications-api/internal/channelhealth"
 	entdb "github.com/bengobox/notifications-api/internal/database"
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/erpcalendar"
@@ -293,6 +294,8 @@ func main() {
 
 	// Nurture steps report sent, failed and later engagement back to MarketFlow (package engagement).
 	engagementTracker := engagement.New(nilIfTyped(redisClient), nc, logg)
+	// A run of failed SMS sends switches SMS credits off in subscriptions-api (channelhealth).
+	channelHealth := channelhealth.NewTracker(channelhealth.NATS(nc, logg))
 
 	msgHandler := func(m *nats.Msg) {
 		var msg messaging.Message
@@ -388,6 +391,7 @@ func main() {
 				broadcasts.RecordOutcome(ctx, client, &msg, "failed", deliverErr)
 				publishDeliveryStatus(nc, msg, "failed", deliverErr, logg)
 				engagementTracker.MessageFailed(msg, deliverErr)
+				channelHealth.Failed(msg.Channel, deliverErr.Error())
 				_ = m.Ack() // dead-letter: do not redeliver and hammer a blocked/rate-limited provider
 			} else {
 				// NAck triggers redelivery after AckWait (30s) — only reachable if maxDeliveryAttempts is raised >1
@@ -400,6 +404,7 @@ func main() {
 		broadcasts.RecordOutcome(ctx, client, &msg, "sent", nil)
 		publishDeliveryStatus(nc, msg, "sent", nil, logg)
 		engagementTracker.MessageSent(ctx, msg)
+		channelHealth.Sent(msg.Channel)
 		logg.Info("message delivered",
 			zap.String("channel", msg.Channel),
 			zap.String("template", msg.TemplateID),
