@@ -103,7 +103,9 @@ var templateIDCategories = map[string]string{
 	"auth/otp_verification": "AUTHENTICATION",
 	"auth/password_reset":   "AUTHENTICATION",
 	"broadcast/message":     "MARKETING",
-	"whatsapp/inbox_reply":  "SERVICE",
+	// MarketFlow lead follow-ups: replies to the lead's own enquiry, never a broadcast.
+	"leads/follow_up":      "UTILITY",
+	"whatsapp/inbox_reply": "SERVICE",
 }
 
 func loadIndex() templateIndex {

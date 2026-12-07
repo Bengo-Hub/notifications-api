@@ -730,6 +730,16 @@ func ErrorDetailContainsFold(v string) predicate.DeliveryLog {
 	return predicate.DeliveryLog(sql.FieldContainsFold(FieldErrorDetail, v))
 }
 
+// MetadataIsNil applies the IsNil predicate on the "metadata" field.
+func MetadataIsNil() predicate.DeliveryLog {
+	return predicate.DeliveryLog(sql.FieldIsNull(FieldMetadata))
+}
+
+// MetadataNotNil applies the NotNil predicate on the "metadata" field.
+func MetadataNotNil() predicate.DeliveryLog {
+	return predicate.DeliveryLog(sql.FieldNotNull(FieldMetadata))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.DeliveryLog {
 	return predicate.DeliveryLog(sql.FieldEQ(FieldCreatedAt, v))

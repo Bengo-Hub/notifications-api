@@ -118,6 +118,12 @@ func (_c *DeliveryLogCreate) SetNillableErrorDetail(v *string) *DeliveryLogCreat
 	return _c
 }
 
+// SetMetadata sets the "metadata" field.
+func (_c *DeliveryLogCreate) SetMetadata(v map[string]interface{}) *DeliveryLogCreate {
+	_c.mutation.SetMetadata(v)
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *DeliveryLogCreate) SetCreatedAt(v time.Time) *DeliveryLogCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -307,6 +313,10 @@ func (_c *DeliveryLogCreate) createSpec() (*DeliveryLog, *sqlgraph.CreateSpec) {
 		_spec.SetField(deliverylog.FieldErrorDetail, field.TypeString, value)
 		_node.ErrorDetail = value
 	}
+	if value, ok := _c.mutation.Metadata(); ok {
+		_spec.SetField(deliverylog.FieldMetadata, field.TypeJSON, value)
+		_node.Metadata = value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(deliverylog.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -492,6 +502,24 @@ func (u *DeliveryLogUpsert) UpdateErrorDetail() *DeliveryLogUpsert {
 // ClearErrorDetail clears the value of the "error_detail" field.
 func (u *DeliveryLogUpsert) ClearErrorDetail() *DeliveryLogUpsert {
 	u.SetNull(deliverylog.FieldErrorDetail)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *DeliveryLogUpsert) SetMetadata(v map[string]interface{}) *DeliveryLogUpsert {
+	u.Set(deliverylog.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *DeliveryLogUpsert) UpdateMetadata() *DeliveryLogUpsert {
+	u.SetExcluded(deliverylog.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *DeliveryLogUpsert) ClearMetadata() *DeliveryLogUpsert {
+	u.SetNull(deliverylog.FieldMetadata)
 	return u
 }
 
@@ -697,6 +725,27 @@ func (u *DeliveryLogUpsertOne) UpdateErrorDetail() *DeliveryLogUpsertOne {
 func (u *DeliveryLogUpsertOne) ClearErrorDetail() *DeliveryLogUpsertOne {
 	return u.Update(func(s *DeliveryLogUpsert) {
 		s.ClearErrorDetail()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *DeliveryLogUpsertOne) SetMetadata(v map[string]interface{}) *DeliveryLogUpsertOne {
+	return u.Update(func(s *DeliveryLogUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *DeliveryLogUpsertOne) UpdateMetadata() *DeliveryLogUpsertOne {
+	return u.Update(func(s *DeliveryLogUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *DeliveryLogUpsertOne) ClearMetadata() *DeliveryLogUpsertOne {
+	return u.Update(func(s *DeliveryLogUpsert) {
+		s.ClearMetadata()
 	})
 }
 
@@ -1069,6 +1118,27 @@ func (u *DeliveryLogUpsertBulk) UpdateErrorDetail() *DeliveryLogUpsertBulk {
 func (u *DeliveryLogUpsertBulk) ClearErrorDetail() *DeliveryLogUpsertBulk {
 	return u.Update(func(s *DeliveryLogUpsert) {
 		s.ClearErrorDetail()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *DeliveryLogUpsertBulk) SetMetadata(v map[string]interface{}) *DeliveryLogUpsertBulk {
+	return u.Update(func(s *DeliveryLogUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *DeliveryLogUpsertBulk) UpdateMetadata() *DeliveryLogUpsertBulk {
+	return u.Update(func(s *DeliveryLogUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *DeliveryLogUpsertBulk) ClearMetadata() *DeliveryLogUpsertBulk {
+	return u.Update(func(s *DeliveryLogUpsert) {
+		s.ClearMetadata()
 	})
 }
 

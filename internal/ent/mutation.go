@@ -4882,6 +4882,7 @@ type DeliveryLogMutation struct {
 	provider_message_id *string
 	error_code          *string
 	error_detail        *string
+	metadata            *map[string]interface{}
 	created_at          *time.Time
 	clearedFields       map[string]struct{}
 	done                bool
@@ -5369,6 +5370,55 @@ func (m *DeliveryLogMutation) ResetErrorDetail() {
 	delete(m.clearedFields, deliverylog.FieldErrorDetail)
 }
 
+// SetMetadata sets the "metadata" field.
+func (m *DeliveryLogMutation) SetMetadata(value map[string]interface{}) {
+	m.metadata = &value
+}
+
+// Metadata returns the value of the "metadata" field in the mutation.
+func (m *DeliveryLogMutation) Metadata() (r map[string]interface{}, exists bool) {
+	v := m.metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMetadata returns the old "metadata" field's value of the DeliveryLog entity.
+// If the DeliveryLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeliveryLogMutation) OldMetadata(ctx context.Context) (v map[string]interface{}, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMetadata: %w", err)
+	}
+	return oldValue.Metadata, nil
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (m *DeliveryLogMutation) ClearMetadata() {
+	m.metadata = nil
+	m.clearedFields[deliverylog.FieldMetadata] = struct{}{}
+}
+
+// MetadataCleared returns if the "metadata" field was cleared in this mutation.
+func (m *DeliveryLogMutation) MetadataCleared() bool {
+	_, ok := m.clearedFields[deliverylog.FieldMetadata]
+	return ok
+}
+
+// ResetMetadata resets all changes to the "metadata" field.
+func (m *DeliveryLogMutation) ResetMetadata() {
+	m.metadata = nil
+	delete(m.clearedFields, deliverylog.FieldMetadata)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *DeliveryLogMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -5439,7 +5489,7 @@ func (m *DeliveryLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DeliveryLogMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.tenant_id != nil {
 		fields = append(fields, deliverylog.FieldTenantID)
 	}
@@ -5466,6 +5516,9 @@ func (m *DeliveryLogMutation) Fields() []string {
 	}
 	if m.error_detail != nil {
 		fields = append(fields, deliverylog.FieldErrorDetail)
+	}
+	if m.metadata != nil {
+		fields = append(fields, deliverylog.FieldMetadata)
 	}
 	if m.created_at != nil {
 		fields = append(fields, deliverylog.FieldCreatedAt)
@@ -5496,6 +5549,8 @@ func (m *DeliveryLogMutation) Field(name string) (ent.Value, bool) {
 		return m.ErrorCode()
 	case deliverylog.FieldErrorDetail:
 		return m.ErrorDetail()
+	case deliverylog.FieldMetadata:
+		return m.Metadata()
 	case deliverylog.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -5525,6 +5580,8 @@ func (m *DeliveryLogMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldErrorCode(ctx)
 	case deliverylog.FieldErrorDetail:
 		return m.OldErrorDetail(ctx)
+	case deliverylog.FieldMetadata:
+		return m.OldMetadata(ctx)
 	case deliverylog.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -5599,6 +5656,13 @@ func (m *DeliveryLogMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetErrorDetail(v)
 		return nil
+	case deliverylog.FieldMetadata:
+		v, ok := value.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMetadata(v)
+		return nil
 	case deliverylog.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -5648,6 +5712,9 @@ func (m *DeliveryLogMutation) ClearedFields() []string {
 	if m.FieldCleared(deliverylog.FieldErrorDetail) {
 		fields = append(fields, deliverylog.FieldErrorDetail)
 	}
+	if m.FieldCleared(deliverylog.FieldMetadata) {
+		fields = append(fields, deliverylog.FieldMetadata)
+	}
 	return fields
 }
 
@@ -5673,6 +5740,9 @@ func (m *DeliveryLogMutation) ClearField(name string) error {
 		return nil
 	case deliverylog.FieldErrorDetail:
 		m.ClearErrorDetail()
+		return nil
+	case deliverylog.FieldMetadata:
+		m.ClearMetadata()
 		return nil
 	}
 	return fmt.Errorf("unknown DeliveryLog nullable field %s", name)
@@ -5708,6 +5778,9 @@ func (m *DeliveryLogMutation) ResetField(name string) error {
 		return nil
 	case deliverylog.FieldErrorDetail:
 		m.ResetErrorDetail()
+		return nil
+	case deliverylog.FieldMetadata:
+		m.ResetMetadata()
 		return nil
 	case deliverylog.FieldCreatedAt:
 		m.ResetCreatedAt()

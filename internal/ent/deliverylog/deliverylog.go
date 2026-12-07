@@ -32,6 +32,8 @@ const (
 	FieldErrorCode = "error_code"
 	// FieldErrorDetail holds the string denoting the error_detail field in the database.
 	FieldErrorDetail = "error_detail"
+	// FieldMetadata holds the string denoting the metadata field in the database.
+	FieldMetadata = "metadata"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// Table holds the table name of the deliverylog in the database.
@@ -50,6 +52,7 @@ var Columns = []string{
 	FieldProviderMessageID,
 	FieldErrorCode,
 	FieldErrorDetail,
+	FieldMetadata,
 	FieldCreatedAt,
 }
 

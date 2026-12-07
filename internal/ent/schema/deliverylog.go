@@ -45,6 +45,9 @@ func (DeliveryLog) Fields() []ent.Field {
 		field.String("error_detail").
 			Optional().
 			Comment("Provider's reason for that refusal, in its words"),
+		field.JSON("metadata", map[string]any{}).
+			Optional().
+			Comment("Extra facts about the send, e.g. preview: the first words of the message with codes, phone numbers and emails hidden"),
 		field.Time("created_at").
 			Default(time.Now).
 			Immutable(),

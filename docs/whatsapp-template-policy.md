@@ -341,6 +341,15 @@ tenant's own lead and names the tenant, never Codevertex. It reaches a tenant's 
 |---|---|---|---|
 | `mf_lead_hello_v1_btn` (UTILITY, en_US) | `Hi {{1}},\n\nThank you for your enquiry to {{2}}. We have received it and a member of the team will contact you soon.\n\nYou can also pick a time for a call with the button below.` | `Esther`, `Jua Kali Salon` | "Book a call", `https://marketflow.codevertexafrica.com/{{1}}`, example `book/jua-kali-salon` |
 
+| `mf_lead_followup_v1_btn` (UTILITY, en_US) | `Hi {{1}},\n\nYour enquiry to {{2}} is still open with our team. Reply to this message if you have anything to add, or pick a time for a call with the button below.` | `Esther`, `Jua Kali Salon` | "Book a call", same URL as above |
+
+`mf_lead_followup_v1_btn` (7 December 2026) is the follow-up a day later, only while the lead has
+not replied, booked or been contacted. It reports the state of the person's own enquiry and offers
+nothing, so it is UTILITY like the hello. Lead follow-ups are never sent as broadcasts: a WhatsApp
+step names one of these templates, or goes free-form only inside the lead's own 24-hour window.
+They are logged under the `leads/follow_up` notification id, which bills as utility when no
+template name resolves.
+
 `{{1}}` is the lead's first name ("there" when the lead gave none), `{{2}}` the business name. The
 button opens the business's own booking page (`book/<tenant-slug>`), on the MarketFlow domain already
 in the button domain table. The message confirms the person's own enquiry and offers nothing, so it is

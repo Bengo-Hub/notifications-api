@@ -1753,5 +1753,16 @@
     "buttons": [
       {"type": "URL", "text": "Book a call", "url": "https://marketflow.codevertexafrica.com/{{1}}", "example": ["book/jua-kali-salon"]}
     ]
+  },
+  {
+    "name": "mf_lead_followup_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "MarketFlow (marketflow-api 'Instant follow-up' WhatsApp step a day after the lead's own enquiry, from the TENANT's own number, only with the lead's WhatsApp consent and only while nobody has replied or booked; params: lead first name, business name; button: the business's booking page). Replaces free-form follow-ups, which Meta refuses outside the 24-hour window. docs/whatsapp-template-policy.md section 5b",
+    "body": "Hi {{1}},\n\nYour enquiry to {{2}} is still open with our team. Reply to this message if you have anything to add, or pick a time for a call with the button below.",
+    "example": ["Esther", "Jua Kali Salon"],
+    "buttons": [
+      {"type": "URL", "text": "Book a call", "url": "https://marketflow.codevertexafrica.com/{{1}}", "example": ["book/jua-kali-salon"]}
+    ]
   }
 ]

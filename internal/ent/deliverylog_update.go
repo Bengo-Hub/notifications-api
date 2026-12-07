@@ -178,6 +178,18 @@ func (_u *DeliveryLogUpdate) ClearErrorDetail() *DeliveryLogUpdate {
 	return _u
 }
 
+// SetMetadata sets the "metadata" field.
+func (_u *DeliveryLogUpdate) SetMetadata(v map[string]interface{}) *DeliveryLogUpdate {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (_u *DeliveryLogUpdate) ClearMetadata() *DeliveryLogUpdate {
+	_u.mutation.ClearMetadata()
+	return _u
+}
+
 // Mutation returns the DeliveryLogMutation object of the builder.
 func (_u *DeliveryLogUpdate) Mutation() *DeliveryLogMutation {
 	return _u.mutation
@@ -291,6 +303,12 @@ func (_u *DeliveryLogUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.ErrorDetailCleared() {
 		_spec.ClearField(deliverylog.FieldErrorDetail, field.TypeString)
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(deliverylog.FieldMetadata, field.TypeJSON, value)
+	}
+	if _u.mutation.MetadataCleared() {
+		_spec.ClearField(deliverylog.FieldMetadata, field.TypeJSON)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -464,6 +482,18 @@ func (_u *DeliveryLogUpdateOne) ClearErrorDetail() *DeliveryLogUpdateOne {
 	return _u
 }
 
+// SetMetadata sets the "metadata" field.
+func (_u *DeliveryLogUpdateOne) SetMetadata(v map[string]interface{}) *DeliveryLogUpdateOne {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (_u *DeliveryLogUpdateOne) ClearMetadata() *DeliveryLogUpdateOne {
+	_u.mutation.ClearMetadata()
+	return _u
+}
+
 // Mutation returns the DeliveryLogMutation object of the builder.
 func (_u *DeliveryLogUpdateOne) Mutation() *DeliveryLogMutation {
 	return _u.mutation
@@ -607,6 +637,12 @@ func (_u *DeliveryLogUpdateOne) sqlSave(ctx context.Context) (_node *DeliveryLog
 	}
 	if _u.mutation.ErrorDetailCleared() {
 		_spec.ClearField(deliverylog.FieldErrorDetail, field.TypeString)
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(deliverylog.FieldMetadata, field.TypeJSON, value)
+	}
+	if _u.mutation.MetadataCleared() {
+		_spec.ClearField(deliverylog.FieldMetadata, field.TypeJSON)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &DeliveryLog{config: _u.config}

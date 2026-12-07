@@ -171,6 +171,7 @@ var (
 		{Name: "provider_message_id", Type: field.TypeString, Nullable: true},
 		{Name: "error_code", Type: field.TypeString, Nullable: true},
 		{Name: "error_detail", Type: field.TypeString, Nullable: true},
+		{Name: "metadata", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 	}
 	// DeliveryLogsTable holds the schema information for the "delivery_logs" table.
@@ -182,12 +183,12 @@ var (
 			{
 				Name:    "deliverylog_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{DeliveryLogsColumns[10]},
+				Columns: []*schema.Column{DeliveryLogsColumns[11]},
 			},
 			{
 				Name:    "deliverylog_tenant_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{DeliveryLogsColumns[1], DeliveryLogsColumns[10]},
+				Columns: []*schema.Column{DeliveryLogsColumns[1], DeliveryLogsColumns[11]},
 			},
 			{
 				Name:    "deliverylog_message_id",

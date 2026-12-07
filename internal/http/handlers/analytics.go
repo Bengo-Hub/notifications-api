@@ -228,6 +228,9 @@ type ActivityLogEntry struct {
 	// (Meta 131049, 131026 ...), from its status webhook.
 	ErrorCode   string `json:"errorCode,omitempty"`
 	ErrorDetail string `json:"errorDetail,omitempty"`
+	// Preview is the first words of the message, with contacts, codes and token links hidden
+	// (worker deliveryPreview). Older rows have none.
+	Preview string `json:"preview,omitempty"`
 }
 
 // ActivityLogsResponse wraps a page of log entries with the total matching count, so the UI's
@@ -318,6 +321,7 @@ func (h *AnalyticsHandler) Logs(w http.ResponseWriter, r *http.Request) {
 			Timestamp:    l.CreatedAt.Format(time.RFC3339),
 			ErrorCode:    l.ErrorCode,
 			ErrorDetail:  l.ErrorDetail,
+			Preview:      logPreview(l.Metadata),
 		})
 	}
 	writeAnalyticsJSON(w, resp)
@@ -382,4 +386,10 @@ func displayRecipient(channel, recipient string) string {
 func writeAnalyticsJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
+}
+
+// logPreview reads metadata.preview of a delivery log row.
+func logPreview(m map[string]any) string {
+	p, _ := m["preview"].(string)
+	return p
 }
