@@ -323,6 +323,50 @@ func (h *AnalyticsHandler) Logs(w http.ResponseWriter, r *http.Request) {
 	writeAnalyticsJSON(w, resp)
 }
 
+// LogRecipient returns the full recipient of one delivery log row, for the eye button next to the
+// masked value. Lists only ever carry the mask; this call is gated to roles that manage
+// notifications (not viewers), scoped like the list, and every reveal is logged.
+// @Summary      Reveal a delivery log recipient
+// @Tags         Analytics
+// @Produce      json
+// @Param        logId  path  string  true  "Delivery log ID"
+// @Success      200  {object}  map[string]string
+// @Router       /analytics/logs/entry/{logId}/recipient [get]
+// @Security     bearerAuth
+func (h *AnalyticsHandler) LogRecipient(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "logId"))
+	if err != nil || h.client == nil {
+		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		return
+	}
+	ctx := r.Context()
+	scope := h.resolveScope(r)
+	row, err := h.client.DeliveryLog.Query().
+		Where(scope.predicate(), deliverylog.ID(id)).
+		Select(deliverylog.FieldChannel, deliverylog.FieldRecipient, deliverylog.FieldTenantID).
+		Only(ctx)
+	if err != nil {
+		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+		return
+	}
+	actor := ""
+	if claims, ok := authclient.ClaimsFromContext(ctx); ok {
+		actor = claims.Subject
+	}
+	h.log.Info("pii.recipient_revealed",
+		zap.String("log_id", id.String()),
+		zap.String("tenant_id", row.TenantID),
+		zap.String("channel", row.Channel),
+		zap.String("actor", actor))
+	value := row.Recipient
+	if row.Channel == "push" {
+		// Push rows hold device data, never a contact; nothing to reveal.
+		value = displayRecipient(row.Channel, row.Recipient)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeAnalyticsJSON(w, map[string]string{"recipient": value})
+}
+
 // displayRecipient is what a list shows for a logged recipient. Push rows hold a device summary
 // ("2 devices"); older push rows held raw token fragments, which are never shown.
 func displayRecipient(channel, recipient string) string {

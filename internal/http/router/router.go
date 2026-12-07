@@ -259,6 +259,11 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 					analyticsRouter.Get("/delivery/{tenantId}", analytics.Delivery)
 					analyticsRouter.Get("/logs", analytics.Logs)
 					analyticsRouter.Get("/logs/{tenantId}", analytics.Logs)
+					// Full recipient behind the masked value: managers and admins only, never viewers.
+					if authenticator != nil {
+						analyticsRouter.With(authenticator.RequirePermissions(identity.PermNotificationsManage)).
+							Get("/logs/entry/{logId}/recipient", analytics.LogRecipient)
+					}
 				})
 
 				// Service-level auth/me — returns user profile with local RBAC roles & permissions
