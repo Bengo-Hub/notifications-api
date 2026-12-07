@@ -54,6 +54,22 @@ func deliveryPreview(msg *messaging.Message, rendered string) string {
 
 var previewLink = regexp.MustCompile(`https?://\S+`)
 
+// deliveryReason is a skip or failure reason for the delivery log: at most 300 characters, with
+// addresses, numbers and token links hidden (a provider's SMTP error often quotes the recipient).
+func deliveryReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	s := strings.TrimSpace(previewSpace.ReplaceAllString(err.Error(), " "))
+	s = previewEmail.ReplaceAllString(s, "[email]")
+	s = previewPhone.ReplaceAllString(s, "[number]")
+	s = hideTokenLinks(s)
+	if r := []rune(s); len(r) > 300 {
+		s = string(r[:300]) + "..."
+	}
+	return s
+}
+
 // hideTokenLinks keeps a link's host and drops its path and query, which may carry a manage or
 // sign-in token.
 func hideTokenLinks(s string) string {

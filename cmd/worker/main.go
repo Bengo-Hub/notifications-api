@@ -86,7 +86,7 @@ func maskedTo(m any) zap.Field {
 // funnels through deliver(). tenantID must be the resolved UUID. Push messages are logged as one
 // row with a device count, never the tokens themselves (a Web Push token carries the
 // subscription's keys). Best-effort: a logging failure must never affect ack/nak decisions.
-func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.Message, tenantID, status, preview string) {
+func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.Message, tenantID, status, preview string, reason error) {
 	if client == nil || len(msg.To) == 0 {
 		return
 	}
@@ -111,6 +111,11 @@ func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.M
 		}
 		if preview != "" {
 			b.SetMetadata(map[string]any{"preview": preview})
+		}
+		// Why a message was skipped or failed, so the activity modal says more than "Not sent"
+		// (owner, 7 December 2026). Addresses and numbers in a provider's error are hidden.
+		if detail := deliveryReason(reason); detail != "" {
+			b.SetErrorDetail(detail)
 		}
 		// Meta's message id, so its status webhook can move the row to delivered, read or failed.
 		if id, _ := msg.Metadata[messaging.MetaSentMessageID].(string); id != "" {
@@ -361,7 +366,7 @@ func main() {
 			// so delivery_log (and anyone reading these logs) reported every one of these as
 			// successfully sent.
 			if !isUnpaidSkip(deliverErr) {
-				recordDeliveryLog(ctx, client, &msg, gateTenant, "skipped", deliveryPreview(&msg, rendered))
+				recordDeliveryLog(ctx, client, &msg, gateTenant, "skipped", deliveryPreview(&msg, rendered), deliverErr)
 			}
 			broadcasts.RecordOutcome(ctx, client, &msg, "skipped", deliverErr)
 			logg.Info("message skipped (not delivered)",
@@ -390,7 +395,7 @@ func main() {
 					zap.Uint64("attempts", attempt),
 					zap.Error(deliverErr),
 				)
-				recordDeliveryLog(ctx, client, &msg, gateTenant, "failed", deliveryPreview(&msg, rendered))
+				recordDeliveryLog(ctx, client, &msg, gateTenant, "failed", deliveryPreview(&msg, rendered), deliverErr)
 				broadcasts.RecordOutcome(ctx, client, &msg, "failed", deliverErr)
 				publishDeliveryStatus(nc, msg, "failed", deliverErr, logg)
 				engagementTracker.MessageFailed(msg, deliverErr)
@@ -403,7 +408,7 @@ func main() {
 			return
 		}
 
-		recordDeliveryLog(ctx, client, &msg, gateTenant, "sent", deliveryPreview(&msg, rendered))
+		recordDeliveryLog(ctx, client, &msg, gateTenant, "sent", deliveryPreview(&msg, rendered), nil)
 		broadcasts.RecordOutcome(ctx, client, &msg, "sent", nil)
 		publishDeliveryStatus(nc, msg, "sent", nil, logg)
 		engagementTracker.MessageSent(ctx, msg)

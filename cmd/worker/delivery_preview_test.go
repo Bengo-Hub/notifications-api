@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -33,5 +34,22 @@ func TestDeliveryPreview(t *testing.T) {
 	long := deliveryPreview(&messaging.Message{TemplateID: "x/y", Channel: "sms"}, strings.Repeat("word ", 100))
 	if !strings.HasSuffix(long, "...") || len([]rune(long)) > previewMax+3 {
 		t.Fatalf("long preview not cut: %d runes", len([]rune(long)))
+	}
+}
+
+// A skip or failure reason reaches the activity modal without the recipient's address or number.
+func TestDeliveryReason(t *testing.T) {
+	if deliveryReason(nil) != "" {
+		t.Fatal("no error, no reason")
+	}
+	got := deliveryReason(errors.New("550 5.1.1 <jane.doe@example.com>: mailbox unavailable, call +254 712 345 678"))
+	if strings.Contains(got, "jane") || strings.Contains(got, "712") || !strings.Contains(got, "mailbox unavailable") {
+		t.Fatalf("reason not scrubbed: %q", got)
+	}
+	if got := deliveryReason(skipped("email address not verified: the account holder has not confirmed it yet")); got != "email address not verified: the account holder has not confirmed it yet" {
+		t.Fatalf("skip reason changed: %q", got)
+	}
+	if n := len([]rune(deliveryReason(errors.New(strings.Repeat("x", 500))))); n != 303 {
+		t.Fatalf("long reason not cut: %d", n)
 	}
 }
