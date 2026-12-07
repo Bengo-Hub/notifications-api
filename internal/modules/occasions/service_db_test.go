@@ -124,3 +124,62 @@ func TestCustomisedOccasionKeepsCatalogueID(t *testing.T) {
 		t.Fatal("the enabled tenant occasion should be due within its lead days")
 	}
 }
+
+// A gift registry tenant sees and sends gift registry wording for Jamhuri Day; a tenant with no
+// business type keeps the catalogue's (owner, 7 December 2026).
+func TestOccasionWordingFollowsBusinessType(t *testing.T) {
+	client := testClient(t)
+	ctx := context.Background()
+	svc := NewService(client, zap.NewNop())
+	if err := svc.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	gift, plain := uuid.New(), uuid.New()
+	if err := client.Tenant.Create().SetID(gift).SetName("Hadia").SetSlug("hadia-it").SetUseCase("gift_registry").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []uuid.UUID{gift, plain} {
+		if err := svc.Save(ctx, &id, "jamhuri_day", Update{Settings: &Settings{Enabled: true, Channels: []string{"email"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	loc, _ := time.LoadLocation("Africa/Nairobi")
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, loc)
+	want := ProfileVariants("gift_registry", "jamhuri_day")[0].Body
+	listed, err := svc.Get(ctx, &gift, "jamhuri_day", now, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed.Settings.Variants[0].Body != want {
+		t.Fatalf("listed wording: %q", listed.Settings.Variants[0].Body)
+	}
+	catalog, err := svc.Get(ctx, nil, "jamhuri_day", now, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := svc.DueSoon(ctx, now, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, d := range due {
+		if d.TenantID == nil || d.View.Key != "jamhuri_day" {
+			continue
+		}
+		switch *d.TenantID {
+		case gift:
+			seen++
+			if d.View.Settings.Variants[0].Body != want {
+				t.Fatalf("gift registry sends %q", d.View.Settings.Variants[0].Body)
+			}
+		case plain:
+			seen++
+			if d.View.Settings.Variants[0].Body != catalog.Settings.Variants[0].Body {
+				t.Fatalf("tenant without a business type sends %q", d.View.Settings.Variants[0].Body)
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("both tenants' Jamhuri Day should be due, saw %d", seen)
+	}
+}

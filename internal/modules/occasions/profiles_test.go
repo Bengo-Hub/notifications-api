@@ -1,0 +1,75 @@
+package occasions
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// Every profile occasion exists in the catalogue, every variant is complete, and the text uses
+// only the placeholders the drafter fills.
+func TestProfilesParse(t *testing.T) {
+	var p map[string]map[string][]Variant
+	if err := json.Unmarshal(profilesJSON, &p); err != nil {
+		t.Fatalf("profiles.json: %v", err)
+	}
+	var catalog []struct {
+		Key string `json:"key"`
+	}
+	if err := json.Unmarshal(catalogJSON, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]bool{}
+	for _, c := range catalog {
+		keys[c.Key] = true
+	}
+	allowed := strings.NewReplacer("{first_name}", "", "{sender_name}", "", "{year}", "")
+	for uc, occ := range p {
+		for key, vs := range occ {
+			if !keys[key] {
+				t.Errorf("%s/%s: not a catalogue occasion", uc, key)
+			}
+			if len(vs) == 0 {
+				t.Errorf("%s/%s: no variants", uc, key)
+			}
+			for i, v := range vs {
+				if v.Subject == "" || v.Body == "" || v.SMS == "" {
+					t.Errorf("%s/%s[%d]: subject, body and sms are all needed", uc, key, i)
+				}
+				for _, s := range []string{v.Subject, v.Body, v.SMS} {
+					if rest := allowed.Replace(s); strings.ContainsAny(rest, "{}") {
+						t.Errorf("%s/%s[%d]: unknown placeholder in %q", uc, key, i, s)
+					}
+					if strings.Contains(s, "—") {
+						t.Errorf("%s/%s[%d]: em dash in %q", uc, key, i, s)
+					}
+				}
+			}
+		}
+	}
+	if len(ProfileVariants("gift_registry", "jamhuri_day")) == 0 || len(ProfileVariants("Hospitality", "christmas")) == 0 {
+		t.Fatal("gift_registry and hospitality wording must load")
+	}
+}
+
+func TestTailorVariants(t *testing.T) {
+	catalog := []Variant{{Subject: "s", Body: "building your business", SMS: "x"}}
+	own := []Variant{{Subject: "mine", Body: "my words", SMS: "y"}}
+	gift := ProfileVariants("gift_registry", "christmas")
+
+	if got := tailorVariants(catalog, nil, "gift_registry", "christmas"); got[0].Body != gift[0].Body {
+		t.Fatal("an untouched gift registry tenant gets the gift registry wording")
+	}
+	if got := tailorVariants(catalog, catalog, "gift_registry", "christmas"); got[0].Body != gift[0].Body {
+		t.Fatal("a saved copy of the catalogue wording counts as untouched")
+	}
+	if got := tailorVariants(catalog, own, "gift_registry", "christmas"); got[0].Body != "my words" {
+		t.Fatal("a tenant's own words always win")
+	}
+	if got := tailorVariants(catalog, nil, "retail", "christmas"); got[0].Body != catalog[0].Body {
+		t.Fatal("a business type with no wording keeps the catalogue")
+	}
+	if got := tailorVariants(catalog, nil, "", "christmas"); got[0].Body != catalog[0].Body {
+		t.Fatal("an unknown business type keeps the catalogue")
+	}
+}

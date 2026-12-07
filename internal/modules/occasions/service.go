@@ -239,6 +239,10 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 		byKey[o.Key] = o
 	}
 	fill := s.gazettedFill(ctx, now)
+	useCase := ""
+	if tenantID != nil {
+		useCase = s.tenantUseCase(ctx, *tenantID)
+	}
 	var out []View
 	for _, c := range catalog {
 		v := withGazetted(toView(c), fill)
@@ -246,12 +250,16 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 		if tenantID != nil {
 			v.Settings.Enabled = false
 			v.Settings.AutoSend = false
+			catalogVariants := v.Settings.Variants
+			var own Settings
 			if o, ok := byKey[c.Key]; ok {
-				v.Settings = mergeSettings(v.Settings, settingsFromMap(o.Metadata))
+				own = settingsFromMap(o.Metadata)
+				v.Settings = mergeSettings(v.Settings, own)
 				v.Customised = true
 				v.TenantRowID = o.ID
 				delete(byKey, c.Key)
 			}
+			v.Settings.Variants = tailorVariants(catalogVariants, own.Variants, useCase, c.Key)
 		}
 		out = append(out, withNextDate(v, now, loc))
 	}
@@ -426,11 +434,19 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 		catalogByKey[c.Key] = c
 		add(toView(c), nil)
 	}
+	useCases := map[uuid.UUID]string{}
 	for _, o := range tenantRows {
 		v := toView(o)
 		if c, ok := catalogByKey[o.Key]; ok {
 			base := toView(c)
+			own := v.Settings.Variants
 			base.Settings = mergeSettings(Settings{Variants: base.Settings.Variants, Channels: base.Settings.Channels, WhatsAppTemplate: base.Settings.WhatsAppTemplate}, v.Settings)
+			uc, seen := useCases[*o.TenantID]
+			if !seen {
+				uc = s.tenantUseCase(ctx, *o.TenantID)
+				useCases[*o.TenantID] = uc
+			}
+			base.Settings.Variants = tailorVariants(toView(c).Settings.Variants, own, uc, o.Key)
 			// Keep the catalogue id: a tenant's customised occasion is the same occasion, and the
 			// one-broadcast-per-occasion-year guard keys on it. Using the tenant row's id here (as
 			// List and DraftNow do not) let the planner and "Prepare this year's" make two drafts.
