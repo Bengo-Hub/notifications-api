@@ -1,0 +1,5 @@
+Hello {{ or .name "there" }},
+
+The hosts changed your reserved gift from *{{ .from_item }}* to *{{ .item }}* on {{ .registry }}. Your hold stays the same.
+
+Use the button to manage it or let it go.

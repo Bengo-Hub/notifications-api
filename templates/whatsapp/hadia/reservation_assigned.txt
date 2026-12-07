@@ -1,0 +1,5 @@
+Hello {{ or .name "there" }},
+
+{{ .owner }} reserved *{{ .item }}* on {{ .registry }} for you to buy. We hold it for you until {{ .expires_at }}.
+
+Use the button to mark it as bought, extend once, or let it go.

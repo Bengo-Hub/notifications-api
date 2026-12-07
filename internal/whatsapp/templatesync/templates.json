@@ -1051,6 +1051,28 @@
     "example": ["Amina", "+254 7** *** 901", "+254 7** *** 345", "20 Nov 2026 14:00"]
   },
   {
+    "name": "hadia_reservation_assigned_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hadia/reservation_assigned.txt (params: name, owner, item, registry, expires_at; button: r/<code>/reserved/<token>)",
+    "body": "Hello {{1}},\n\n{{2}} reserved *{{3}}* on {{4}} for you to buy. We hold it for you until {{5}}.\n\nUse the button to mark it as bought, extend once, or let it go.",
+    "example": ["Jane", "Amina", "Dinner set", "Amina and Brian's wedding", "18 Nov 2026"],
+    "buttons": [
+      {"type": "URL", "text": "Manage reservation", "url": "https://hadiafrica.com/{{1}}", "example": ["r/AB12CD34/reserved/tok123"]}
+    ]
+  },
+  {
+    "name": "hadia_reservation_moved_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hadia/reservation_moved.txt (params: name, from_item, item, registry; button: r/<code>/reserved/<token>)",
+    "body": "Hello {{1}},\n\nThe hosts changed your reserved gift from *{{2}}* to *{{3}}* on {{4}}. Your hold stays the same.\n\nUse the button to manage it or let it go.",
+    "example": ["Jane", "Dinner set", "Kettle", "Amina and Brian's wedding"],
+    "buttons": [
+      {"type": "URL", "text": "Manage reservation", "url": "https://hadiafrica.com/{{1}}", "example": ["r/AB12CD34/reserved/tok123"]}
+    ]
+  },
+  {
     "name": "hadia_reservation_released_v1",
     "category": "UTILITY",
     "language": "en_US",

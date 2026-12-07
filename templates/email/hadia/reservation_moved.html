@@ -1,0 +1,11 @@
+{{ define "content" }}
+  <p>Hello {{ or .name "there" }},</p>
+  <h2>Your reserved gift was changed</h2>
+  <p>The hosts of {{ .registry }} changed your reservation from <strong>{{ .from_item }}</strong> to <strong>{{ .item }}</strong>. Your hold is the same: until {{ .expires_at }}.</p>
+  <p>If this does not suit you, you can let the gift go or pick another one from the link below.</p>
+  {{ if .action_link }}
+  <p>
+    <a class="button" href="{{ .action_link }}">Manage your reservation</a>
+  </p>
+  {{ end }}
+{{ end }}

@@ -251,6 +251,8 @@ var hadiaMappings = map[string][]hadiaMessage{
 			Data:       hadiaGuestData,
 			WATemplate: "hadia_reservation_created_v1_btn",
 			WAParams:   func(d map[string]any) []string { return mParams(d, "name", "item", "registry", "expires_at") },
+			// A gift the hosts gave this guest gets the reservation_assigned message below instead.
+			Skip: func(p map[string]any) bool { b, _ := p["by_owner"].(bool); return b },
 		}},
 		{PathKey: "owner_url", maskaniMapping: maskaniMapping{
 			TemplateID: "hadia/reservation_owner_alert", PhoneKey: "owner_phone", EmailKey: "owner_email",
@@ -265,9 +267,38 @@ var hadiaMappings = map[string][]hadiaMessage{
 			},
 			WATemplate: "hadia_reservation_owner_alert_v2_btn",
 			WAParams:   func(d map[string]any) []string { return mParams(d, "name", "guest", "item") },
-			Skip:       func(p map[string]any) bool { return mStr(p, "owner_phone") == "" && mStr(p, "owner_email") == "" },
+			// by_owner: the owner gave the gift to this guest themselves, so there is nothing to alert.
+			Skip: func(p map[string]any) bool {
+				if b, _ := p["by_owner"].(bool); b {
+					return true
+				}
+				return mStr(p, "owner_phone") == "" && mStr(p, "owner_email") == ""
+			},
+		}},
+		// The hosts gave this guest a gift someone else let go (by_owner). Kept last so the
+		// idempotency indexes of the two messages above do not move.
+		{PathKey: "manage_url", maskaniMapping: maskaniMapping{
+			TemplateID: "hadia/reservation_assigned", PhoneKey: "guest_phone", EmailKey: "guest_email",
+			Subject:    func(map[string]any) string { return "A gift was reserved for you" },
+			Data:       hadiaGuestData,
+			WATemplate: "hadia_reservation_assigned_v1_btn",
+			WAParams:   func(d map[string]any) []string { return mParams(d, "name", "owner", "item", "registry", "expires_at") },
+			Skip:       func(p map[string]any) bool { b, _ := p["by_owner"].(bool); return !b },
 		}},
 	},
+	// The owner moved a guest's reservation to another gift (owner, 7 December 2026). The guest
+	// keeps their link and hold; they are told which gift they now hold, on every active channel.
+	"reservation.moved": {{PathKey: "manage_url", maskaniMapping: maskaniMapping{
+		TemplateID: "hadia/reservation_moved", PhoneKey: "guest_phone", EmailKey: "guest_email",
+		Subject: func(map[string]any) string { return "Your reserved gift was changed" },
+		Data: func(p map[string]any, ti *tenantInfo) map[string]any {
+			d := hadiaGuestData(p, ti)
+			d["from_item"] = mStr(p, "from_item_title")
+			return d
+		},
+		WATemplate: "hadia_reservation_moved_v1_btn",
+		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "from_item", "item", "registry") },
+	}}},
 	// A legal document changed materially (hadia-api legal notices, 8 November 2026): one event per
 	// owner. hadia-api sends no phone yet, so it goes by email; the WhatsApp template is declared for
 	// when Meta approves it.
@@ -751,7 +782,7 @@ func startHadiaConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 		ti, err := tr.resolve(ctx, tenantID)
 		if err != nil {
 			log.Error("hadia event: failed to resolve tenant", zap.String("tenant_id", tenantID), zap.Error(err))
-			_ = m.Nak()
+			nakHadia(m, log, evt.EventType)
 			return
 		}
 		for i, msg := range msgs {
@@ -762,7 +793,7 @@ func startHadiaConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 				// Held once per event id, so a redelivery holds nothing new.
 				if err := digest.hold(ctx, ti, evt); err != nil {
 					log.Error("hadia event: gift not held for the daily summary", zap.String("type", evt.EventType), zap.Error(err))
-					_ = m.Nak()
+					nakHadia(m, log, evt.EventType)
 					return
 				}
 				continue
@@ -771,7 +802,7 @@ func startHadiaConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 			// and the guest and owner messages of one event never collide.
 			if err := dispatchHadia(ctx, nc, cfg, ti, tenantID, evt, msg, i); err != nil {
 				log.Error("hadia event: dispatch failed", zap.String("type", evt.EventType), zap.Error(err))
-				_ = m.Nak()
+				nakHadia(m, log, evt.EventType)
 				return
 			}
 		}

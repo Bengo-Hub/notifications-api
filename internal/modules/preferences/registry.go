@@ -165,6 +165,8 @@ var Registry = []Type{
 	{Key: "hadia/reservation_reminder", Label: "Gift reservation ending soon", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/reservation_released", Label: "Gift reservation ended", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/reservation_released_owner", Label: "A guest let a reserved gift go", Group: "Gift registry", Class: ClassEssential},
+	{Key: "hadia/reservation_assigned", Label: "The hosts reserved a gift for you", Group: "Gift registry", Class: ClassEssential},
+	{Key: "hadia/reservation_moved", Label: "The hosts changed your reserved gift", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/fund_milestone", Label: "A gift or fund reached 50, 75 or 100 per cent", Group: "Gift registry", Class: ClassOptional},
 	{Key: "hadia/fund_over_target", Label: "A gift or fund passed its target", Group: "Gift registry", Class: ClassOptional},
 	{Key: "hadia/funds_behind", Label: "Gifts behind their target near or after the event", Group: "Gift registry", Class: ClassOptional},
