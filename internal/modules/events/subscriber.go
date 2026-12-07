@@ -591,8 +591,15 @@ func (s *Subscriber) handlePOReceived(msg *nats.Msg) {
 		_ = msg.Ack()
 		return
 	}
-	// Notify tenant admin
-	s.publish(p.TenantID, "email", "inventory/po_received", messaging.TargetTenantAdmin, nil, map[string]any{
+	// Notify the tenant's admins. This used to publish with no recipient at all, so every
+	// po_received email was skipped as "no valid email recipients" (found 7 December 2026).
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	admins := s.tenantAdmins(ctx, p.TenantID)
+	cancel()
+	if len(admins) == 0 {
+		s.log.Warn("po_received: tenant has no admin email", zap.String("tenant_id", p.TenantID), zap.String("po_number", p.PONumber))
+	}
+	s.alertTenant(p.TenantID, admins, "inventory/po_received", "Purchase order "+p.PONumber+" received", map[string]any{
 		"po_number":     p.PONumber,
 		"supplier_name": p.SupplierName,
 		"total_amount":  p.TotalAmount,
