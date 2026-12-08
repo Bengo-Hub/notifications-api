@@ -216,6 +216,8 @@ var OccasionTemplateParams = map[string][]string{
 	"occasion_idd_v2":                   {"first_name", "occasion", "sender_name"},
 	"occasion_easter_v2":                {"first_name", "sender_name"},
 	"occasion_labour_day_v2":            {"first_name", "sender_name"},
+	"occasion_labour_day_v3":            {"first_name", "sender_name"},
+	"occasion_customer_service_week_v3": {"first_name", "sender_name"},
 	"occasion_national_day_v2":          {"first_name", "occasion", "sender_name"},
 	"occasion_christmas_v2":             {"first_name", "sender_name"},
 	"broadcast_update_v1":               {"first_name", "sender_name", "message"},

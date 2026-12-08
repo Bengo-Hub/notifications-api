@@ -8,7 +8,7 @@
     "lead_days": 14,
     "enabled": true,
     "channels": ["email", "whatsapp"],
-    "whatsapp_template": "occasion_customer_service_week_v2",
+    "whatsapp_template": "occasion_customer_service_week_v3",
     "variants": [
       {
         "subject": "Happy Customer Service Week from {sender_name}",
@@ -107,7 +107,7 @@
     "lead_days": 10,
     "enabled": true,
     "channels": ["email", "whatsapp"],
-    "whatsapp_template": "occasion_labour_day_v2",
+    "whatsapp_template": "occasion_labour_day_v3",
     "variants": [
       {
         "subject": "Happy Labour Day from {sender_name}",

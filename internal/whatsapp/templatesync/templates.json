@@ -525,6 +525,15 @@
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
+    "name": "occasion_customer_service_week_v3",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion customer_service_week (params: first_name, sender_name). Neutral wording for every business type, 2026-12-08: v2 assumed the reader runs a business",
+    "body": "Dear {{1}},\n\nYou are the reason we keep going the extra mile. Thank you for choosing us, and for every question and idea you share.\n\nAll of us at {{2}} wish you a happy Customer Service Week.",
+    "example": ["Titus", "Codevertex Africa"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
     "name": "occasion_new_year_v2",
     "category": "MARKETING",
     "language": "en_US",
@@ -557,6 +566,15 @@
     "language": "en_US",
     "source": "broadcasts: occasion labour_day (params: first_name, sender_name)",
     "body": "Dear {{1}},\n\nToday we celebrate the hard work that keeps businesses going, yours included.\n\nAll of us at {{2}} wish you a happy Labour Day.",
+    "example": ["Titus", "Codevertex Africa"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_labour_day_v3",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion labour_day (params: first_name, sender_name). Neutral wording for every business type, 2026-12-08: v2 assumed the reader runs a business",
+    "body": "Dear {{1}},\n\nHappy Labour Day. We hope you get a well earned rest with the people you love.\n\nAll of us at {{2}} wish you a wonderful day.",
     "example": ["Titus", "Codevertex Africa"],
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },

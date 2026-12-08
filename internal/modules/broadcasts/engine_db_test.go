@@ -384,7 +384,7 @@ func TestDraftIsCreatedOncePerOccasionYear(t *testing.T) {
 		t.Errorf("generated drafts wait for approval, got %s", b1.Status)
 	}
 	c := ContentOf(b1)
-	if c.Email == nil || c.WhatsApp == nil || c.WhatsApp.Template != "occasion_customer_service_week_v2" {
+	if c.Email == nil || c.WhatsApp == nil || c.WhatsApp.Template != "occasion_customer_service_week_v3" {
 		t.Errorf("CSW draft channels: %+v", c)
 	}
 	if typ, _ := b1.Audience["type"].(string); typ != AudiencePlatformTenants {

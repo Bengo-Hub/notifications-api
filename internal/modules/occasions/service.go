@@ -176,12 +176,19 @@ func (s *Service) Seed(ctx context.Context) error {
 // supersededTemplates maps a WhatsApp template name Meta refused (or a retired wording) to its
 // replacement. The v1 occasion templates ended on a variable ("...at {{2}}."), which Meta rejects
 // (error 2388299), so they never existed on Meta; v2 ends with plain text.
+//
+// v3 (8 December 2026): Labour Day and Customer Service Week v2 assumed the reader runs a
+// business ("keeps businesses going", "building your business with us"), wrong for a gift
+// registry's guests or a cafe's diners. v3 reads right for every business type. Meta must approve
+// v3 (the template sync submits it) before the next Labour Day.
 var supersededTemplates = map[string]string{
-	"occasion_customer_service_week_v1": "occasion_customer_service_week_v2",
+	"occasion_customer_service_week_v1": "occasion_customer_service_week_v3",
+	"occasion_customer_service_week_v2": "occasion_customer_service_week_v3",
 	"occasion_new_year_v1":              "occasion_new_year_v2",
 	"occasion_idd_v1":                   "occasion_idd_v2",
 	"occasion_easter_v1":                "occasion_easter_v2",
-	"occasion_labour_day_v1":            "occasion_labour_day_v2",
+	"occasion_labour_day_v1":            "occasion_labour_day_v3",
+	"occasion_labour_day_v2":            "occasion_labour_day_v3",
 	"occasion_national_day_v1":          "occasion_national_day_v2",
 	"occasion_christmas_v1":             "occasion_christmas_v2",
 }

@@ -74,12 +74,17 @@ func TestSeedUpgradesSupersededTemplates(t *testing.T) {
 		return s
 	}
 	set("customer_service_week", "occasion_customer_service_week_v1")
+	set("labour_day", "occasion_labour_day_v2")
 	set("easter", "my_own_easter_template")
 	if err := svc.Seed(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := get("customer_service_week"); got != "occasion_customer_service_week_v2" {
+	if got := get("customer_service_week"); got != "occasion_customer_service_week_v3" {
 		t.Errorf("superseded name not upgraded: %s", got)
+	}
+	// v2 assumed the reader runs a business; v3 is neutral (8 December 2026).
+	if got := get("labour_day"); got != "occasion_labour_day_v3" {
+		t.Errorf("labour day v2 not upgraded to v3: %s", got)
 	}
 	if got := get("easter"); got != "my_own_easter_template" {
 		t.Errorf("a sender's own template must not change: %s", got)
