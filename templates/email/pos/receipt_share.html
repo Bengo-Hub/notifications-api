@@ -2,9 +2,14 @@
   <p>Hello {{ .name }},</p>
   <p>Thank you for your purchase at {{ or .brand_name "our store" }}!</p>
   <p><strong>Order Number:</strong> {{ .order_number }}</p>
-  <p><strong>Total:</strong> {{ .total_amount }}</p>
-  <p>
-    <a class="button" href="{{ .download_link }}">Download Receipt</a>
+  <p><strong>Total:</strong> {{ or .total_display .total_amount }}</p>
+  {{ if .etims_invoice_number }}<p><strong>KRA invoice:</strong> {{ .etims_invoice_number }}</p>{{ end }}
+  {{ if .download_link }}
+  <p style="margin:20px 0;">
+    <a href="{{ .download_link }}" style="background:{{ or .brand_primary_color "#0F766E" }};color:#ffffff !important;text-decoration:none;padding:10px 16px;border-radius:6px;display:inline-block;">Download receipt</a>
   </p>
-  <p class="muted">Tap the button above to view or download your receipt at any time.</p>
+  <p class="muted">The button opens your receipt to view or download at any time.</p>
+  {{ else }}
+  <p class="muted">Ask {{ or .brand_name "the store" }} if you need a copy of your receipt.</p>
+  {{ end }}
 {{ end }}

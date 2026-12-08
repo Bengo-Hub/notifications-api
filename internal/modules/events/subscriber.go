@@ -522,9 +522,10 @@ func (s *Subscriber) handleSaleNotification(msg *nats.Msg) {
 		"customer_name":        p.CustomerName,
 		"order_number":         p.OrderNumber,
 		"total_amount":         p.TotalAmount,
+		"total_display":        moneyfmt.Format(p.TotalAmount, currency),
 		"currency":             currency,
 		"etims_invoice_number": p.EtimsInvoiceNumber,
-		"download_link":        p.DownloadLink,
+		"download_link":        strings.TrimSpace(p.DownloadLink),
 	}
 	// A customer at the till has usually never messaged the business on WhatsApp, so a free-form
 	// send would only be delivered inside a 24h reply window. Receipt links live on the short-link
