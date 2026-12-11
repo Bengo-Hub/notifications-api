@@ -615,6 +615,14 @@
     "example": ["Titus", "Codevertex Africa", "Our systems will be down for planned maintenance on Sunday from 1am to 3am."]
   },
   {
+    "name": "gateway_downtime_report_v1",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "events/gateway_provider_ticket.go: outage ticket to the payment provider's support desk when treasury detects a PayHero leg down (params: reference, service, first failure, API answer, failed attempts, account). Falls back to broadcast_service_notice_v1 until approved",
+    "body": "Automated detection from Codevertex Treasury gateway monitoring systems.\n\nTicket {{1}}: we are seeing failed collections on {{2}} since {{3}}.\n\nAPI answer: {{4}}\nFailed attempts: {{5}}\nPayHero account: {{6}}\n\nFull details were sent to your support email. Please reply here with an update on this ticket.",
+    "example": ["CVX-GW-20261211-1030", "SasaPay wallet collections (M-Pesa STK into the PayHero wallet, network 63902)", "11 Dec 2026, 10:30 EAT", "HTTP 400 \"no valid access token found\"", "3", "553125"]
+  },
+  {
     "name": "notifications_test_message_v2",
     "category": "UTILITY",
     "language": "en_US",

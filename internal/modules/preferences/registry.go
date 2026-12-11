@@ -96,6 +96,9 @@ var Registry = []Type{
 	// (they explain late confirmations, so customers are not told to pay twice).
 	{Key: "platform/gateway_degraded", Label: "Payment provider delayed (platform ops)", Group: "Account & Security", Class: ClassLocked},
 	{Key: "platform/gateway_recovered", Label: "Payment provider recovered (platform ops)", Group: "Account & Security", Class: ClassLocked},
+	// Outage tickets to the provider's support desk (an outside address, ops in copy): never muted.
+	{Key: "platform/gateway_provider_ticket", Label: "Outage ticket to the payment provider's support", Group: "Account & Security", Class: ClassLocked},
+	{Key: "platform/gateway_provider_ticket_resolved", Label: "Outage ticket resolved, to the payment provider's support", Group: "Account & Security", Class: ClassLocked},
 	{Key: "finance/payments_delayed", Label: "Payments are delayed by the provider", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/payments_restored", Label: "Payments back to normal", Group: "Billing & Payments", Class: ClassEssential},
 	// Platform-ops alert: a visitor sent the codevertexafrica.com contact form.

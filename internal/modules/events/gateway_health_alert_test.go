@@ -51,3 +51,32 @@ func TestProviderLabelAndList(t *testing.T) {
 		t.Fatalf("list %v", got)
 	}
 }
+
+// The 11 December SasaPay outage, as PayHero's support reads the ticket and its follow-up.
+func TestProviderTicketTemplatesRender(t *testing.T) {
+	tk := providerTicket{Reference: "CVX-GW-20261211-0730", Label: "Automated detection from Codevertex Treasury gateway monitoring systems",
+		AccountID: "553125", Leg: "sasapay", Network: "63902", Endpoint: "POST /api/v2/payments", HTTPStatus: 400,
+		Message: "no valid access token found", Reason: "signal", FirstSeen: "2026-12-11T07:30:00Z", LastSeen: "2026-12-11T07:41:00Z",
+		Failures: 3, SampleRefs: []string{"9f1c-intent"}, PaymentsPaused: true}
+	html := renderEmail(t, providerTicketTemplate, providerTicketData(tk, nil))
+	for _, want := range []string{"Automated detection from Codevertex Treasury gateway monitoring systems", "CVX-GW-20261211-0730",
+		"553125", "network 63902", "POST /api/v2/payments", "no valid access token found", "11 Dec 2026, 10:30 EAT",
+		"9f1c-intent", "several different payers", "paused new collections"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("ticket lacks %q", want)
+		}
+	}
+	html = renderEmail(t, providerTicketResolvedTemplate, providerTicketData(tk, map[string]any{"recovered_at": readableTime("2026-12-11T09:00:00Z"), "minutes": 90}))
+	for _, want := range []string{"CVX-GW-20261211-0730", "working again", "12:00 EAT", "about 90 minutes"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("resolved lacks %q", want)
+		}
+	}
+	if got := tk.errorSummary(); got != `HTTP 400 "no valid access token found"` {
+		t.Errorf("summary %q", got)
+	}
+	paused := renderEmail(t, paymentsDelayedTemplate, map[string]any{"name": "Titus", "provider_label": "M-Pesa", "paused": true, "reason": "signal"})
+	if !strings.Contains(paused, "paused the M-Pesa prompt") || strings.Contains(paused, "Please do not pay again") {
+		t.Error("tenant note while paused")
+	}
+}

@@ -1,0 +1,23 @@
+{{ define "content" }}
+  <p style="margin:0 0 12px;padding:8px 12px;background:#f3f4f6;border-left:3px solid #6b7280;font-size:13px">
+    <strong>{{ .label }}</strong><br>
+    Ticket reference: <strong>{{ .reference }}</strong>
+  </p>
+  <p>Hello PayHero Support team,</p>
+  <p>
+    A follow-up on ticket <strong>{{ .reference }}</strong>: {{ .service }} on PayHero account
+    <strong>{{ .account_id }}</strong> is working again for us since {{ .recovered_at }},
+    after about {{ .minutes }} minutes{{ if .cleared_by }} (resumed by our operations team){{ end }}.
+  </p>
+  <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">
+    <tbody>
+      <tr><td style="padding:6px 12px 6px 0;width:38%"><strong>Outage started</strong></td><td style="padding:6px 0">{{ .first_seen }}</td></tr>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Working again</strong></td><td style="padding:6px 0">{{ .recovered_at }}</td></tr>
+    </tbody>
+  </table>
+  <p>
+    If you found a cause on your side, we would be grateful for a short note on it, so we can tell our
+    merchants. No further action is needed on this ticket otherwise.
+  </p>
+  <p>Thank you,<br>Codevertex Treasury operations</p>
+{{ end }}

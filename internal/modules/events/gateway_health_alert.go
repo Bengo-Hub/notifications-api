@@ -37,17 +37,22 @@ const (
 type gatewayEvent struct {
 	TenantID string `json:"tenant_id"`
 	Payload  struct {
-		Provider        string   `json:"provider"`
-		Upstream        string   `json:"upstream"`
-		Reason          string   `json:"reason"`
-		Message         string   `json:"message"`
-		Since           string   `json:"since"`
-		RecoveredAt     string   `json:"recovered_at"`
-		Minutes         int      `json:"minutes"`
-		TenantID        string   `json:"tenant_id"`
-		OutageStarted   bool     `json:"outage_started"`
-		FirstForTenant  bool     `json:"first_for_tenant"`
-		AffectedTenants []string `json:"affected_tenants"`
+		Provider        string          `json:"provider"`
+		Upstream        string          `json:"upstream"`
+		Reason          string          `json:"reason"`
+		Message         string          `json:"message"`
+		Since           string          `json:"since"`
+		RecoveredAt     string          `json:"recovered_at"`
+		Minutes         int             `json:"minutes"`
+		TenantID        string          `json:"tenant_id"`
+		OutageStarted   bool            `json:"outage_started"`
+		FirstForTenant  bool            `json:"first_for_tenant"`
+		AffectedTenants []string        `json:"affected_tenants"`
+		Key             string          `json:"key"`
+		Leg             string          `json:"leg"`
+		Paused          bool            `json:"paused"`
+		ClearedBy       string          `json:"cleared_by"`
+		Ticket          *providerTicket `json:"ticket"`
 	} `json:"payload"`
 }
 
@@ -83,7 +88,11 @@ func (s *Subscriber) handleGatewayDegraded(msg *nats.Msg) {
 	label := providerLabel(p.Provider, p.Upstream)
 	data := map[string]any{
 		"provider": p.Provider, "provider_label": label, "upstream": p.Upstream, "reason": p.Reason,
-		"message": p.Message, "since": readableTime(p.Since),
+		"message": p.Message, "since": readableTime(p.Since), "paused": p.Paused, "leg": p.Leg,
+	}
+	if p.Ticket != nil {
+		data["ticket_reference"] = p.Ticket.Reference
+		data["ticket_to"] = strings.TrimSpace(strings.Join([]string{p.Ticket.ToEmail, p.Ticket.ToWhatsApp}, " "))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
@@ -98,7 +107,19 @@ func (s *Subscriber) handleGatewayDegraded(msg *nats.Msg) {
 		}
 		text := fmt.Sprintf("%s payments are delayed since %s (%s). Payers are sent to the paybill; payments still settle late. Treasury will report recovery.",
 			label, readableTime(p.Since), p.Reason)
-		s.alertOps(ctx, tid, gatewayDegradedTemplate, label+" payments are delayed", data, text)
+		subject := label + " payments are delayed"
+		if p.Paused {
+			text = fmt.Sprintf("%s is down since %s (%s: %s). Checkout prompts and paybill on this leg are paused; one payment is let through every 5 to 15 minutes to test it. Treasury will report recovery.",
+				legLabel(p.Leg, p.Upstream, ""), readableTime(p.Since), p.Reason, p.Message)
+			subject = legLabel(p.Leg, p.Upstream, "") + " is down; payments paused"
+		}
+		if p.Ticket != nil {
+			text += fmt.Sprintf(" PayHero support ticket %s sent to %s.", p.Ticket.Reference, data["ticket_to"])
+		}
+		s.alertOps(ctx, tid, gatewayDegradedTemplate, subject, data, text)
+		if p.Ticket != nil {
+			s.sendProviderTicket(ctx, tid, *p.Ticket)
+		}
 	}
 	if p.FirstForTenant && tid != "" {
 		s.alertTenant(tid, admins, paymentsDelayedTemplate, label+" payments are slower than usual right now", data)
@@ -125,7 +146,13 @@ func (s *Subscriber) handleGatewayRecovered(msg *nats.Msg) {
 	defer cancel()
 	text := fmt.Sprintf("%s payments are working again since %s, after about %d minutes. %d tenant(s) were affected.",
 		label, readableTime(p.RecoveredAt), p.Minutes, len(p.AffectedTenants))
+	if p.ClearedBy != "" {
+		text += " Cleared by " + p.ClearedBy + "."
+	}
 	s.alertOps(ctx, firstNonEmpty(e.TenantID, ""), gatewayRecoveredTemplate, label+" payments are working again", data, text)
+	if p.Ticket != nil {
+		s.sendProviderTicketResolved(ctx, firstNonEmpty(e.TenantID, ""), *p.Ticket, p.RecoveredAt, p.Minutes, p.ClearedBy)
+	}
 	for _, tid := range p.AffectedTenants {
 		s.alertTenant(tid, s.tenantAdmins(ctx, tid), paymentsRestoredTemplate, label+" payments are back to normal", data)
 	}

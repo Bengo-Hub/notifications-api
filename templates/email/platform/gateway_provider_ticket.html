@@ -1,0 +1,56 @@
+{{ define "content" }}
+  <p style="margin:0 0 12px;padding:8px 12px;background:#f3f4f6;border-left:3px solid #6b7280;font-size:13px">
+    <strong>{{ .label }}</strong><br>
+    Ticket reference: <strong>{{ .reference }}</strong>
+  </p>
+  <p>Hello PayHero Support team,</p>
+  <p>
+    Our monitoring has detected an outage on <strong>{{ .service }}</strong> for PayHero account
+    <strong>{{ .account_id }}</strong>, starting at {{ .first_seen }}. {{ .reason_text }}
+    Could you please check it on your side and let us know what you find and when it is expected to be fixed?
+  </p>
+
+  <h3 style="margin:20px 0 8px">What we saw</h3>
+  <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">
+    <tbody>
+      <tr><td style="padding:6px 12px 6px 0;width:38%"><strong>PayHero account</strong></td><td style="padding:6px 0">{{ .account_id }}</td></tr>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Affected service</strong></td><td style="padding:6px 0">{{ .service }}</td></tr>
+      {{ if .upstream }}<tr><td style="padding:6px 12px 6px 0"><strong>Provider named in your response</strong></td><td style="padding:6px 0">{{ .upstream }}</td></tr>{{ end }}
+      {{ if .network }}<tr><td style="padding:6px 12px 6px 0"><strong>Network code sent</strong></td><td style="padding:6px 0">{{ .network }}</td></tr>{{ end }}
+      {{ if .endpoint }}<tr><td style="padding:6px 12px 6px 0"><strong>API call</strong></td><td style="padding:6px 0"><code>{{ .endpoint }}</code></td></tr>{{ end }}
+      {{ if .http_status }}<tr><td style="padding:6px 12px 6px 0"><strong>HTTP status</strong></td><td style="padding:6px 0">{{ .http_status }}</td></tr>{{ end }}
+      {{ if .error_code }}<tr><td style="padding:6px 12px 6px 0"><strong>Error code</strong></td><td style="padding:6px 0"><code>{{ .error_code }}</code></td></tr>{{ end }}
+      {{ if .message }}<tr><td style="padding:6px 12px 6px 0"><strong>Error message</strong></td><td style="padding:6px 0">"{{ .message }}"</td></tr>{{ end }}
+      <tr><td style="padding:6px 12px 6px 0"><strong>First failure</strong></td><td style="padding:6px 0">{{ .first_seen }} ({{ .first_seen_utc }})</td></tr>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Latest failure</strong></td><td style="padding:6px 0">{{ .last_seen }}</td></tr>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Failed attempts so far</strong></td><td style="padding:6px 0">{{ .failures }}</td></tr>
+    </tbody>
+  </table>
+
+  {{ if .sample_refs }}
+  <h3 style="margin:20px 0 8px">Sample transactions</h3>
+  <p style="margin:0 0 6px">These are the <code>external_reference</code> values we sent on the failed requests, so you can find them in your logs:</p>
+  <ul style="margin:0;padding-left:20px">
+    {{ range .sample_refs }}<li><code>{{ . }}</code></li>{{ end }}
+  </ul>
+  {{ end }}
+
+  <h3 style="margin:20px 0 8px">How we detected it</h3>
+  <p>
+    {{ if .detection_method }}{{ .detection_method }}.{{ else }}From failed payment requests seen by Codevertex Treasury.{{ end }}
+    The same failure came back for several different payers in a short time, so it points to the
+    service rather than to one customer's phone or balance.
+  </p>
+  {{ if .payments_paused }}
+  <p>
+    To protect our customers, we have paused new collections on this service. Every few minutes we
+    let one real payment through to test it, and we will resume as soon as one succeeds.
+  </p>
+  {{ end }}
+
+  <p>
+    Please reply to this email with the reference <strong>{{ .reference }}</strong> in the subject. We
+    will also send a follow-up on this ticket as soon as we see the service working again.
+  </p>
+  <p>Thank you,<br>Codevertex Treasury operations</p>
+{{ end }}
