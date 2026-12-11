@@ -376,6 +376,10 @@ func buildBadgeAwarded(p map[string]any) (digitikaNotice, bool) {
 	emoji, desc := str(p, "badgeEmoji"), str(p, "badgeDescription")
 	link := str(p, "badgeLink")
 	title := strings.TrimSpace(emoji + " " + badge)
+	issued := prettyDate(str(p, "badgeIssuedOn"))
+	if issued == "" {
+		issued = time.Now().Format("2 Jan 2006")
+	}
 	return digitikaNotice{
 		TemplateID: "digitika/badge_awarded",
 		Subject:    "New badge: " + badge,
@@ -384,14 +388,20 @@ func buildBadgeAwarded(p map[string]any) (digitikaNotice, bool) {
 			"course_name":       course,
 			"badge_name":        badge,
 			"badge_title":       title,
+			"badge_issued":      issued,
 			"badge_emoji":       emoji,
 			"badge_description": desc,
 			"badge_link":        link,
 		},
+		// Utility wording (whatsapp-template-policy 3b): a dated entry on the learner's own record,
+		// no celebration and no invitation to share.
 		Parties: people.parties(messaging.TargetCustomer, func(r recipient) *partyWhatsApp {
 			return &partyWhatsApp{
-				Name:   "digitika_badge_awarded_v1_btn",
-				Params: []string{waParam(r.Name, "there"), r.Who(), waParam(title, "a badge"), waParam(course, "the course")},
+				Name: "digitika_badge_awarded_v2_btn",
+				Params: []string{
+					waParam(r.Name, "there"), waParam(people.StudentName, "the learner"),
+					waParam(badge, "a badge"), waParam(course, "the course"), waParam(issued, "today"),
+				},
 				Button: digitikaButton(link),
 			}
 		}),

@@ -1,5 +1,5 @@
 Hello {{ .name }},
 
-Great news! {{ if .for_student }}{{ .for_student }}{{ else }}You{{ end }} earned the *{{ .badge_title }}* badge in *{{ .course_name }}*.
+The *{{ .badge_name }}* badge for *{{ .course_name }}* was added to the learner record of {{ .student_name }} on {{ .badge_issued }}.
 
-Use the button below to view and share it.
+The badge record lists the criteria it was issued for.

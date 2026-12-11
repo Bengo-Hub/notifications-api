@@ -922,8 +922,20 @@
     ]
   },
   {
+    "name": "digitika_badge_awarded_v2_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/digitika/badge_awarded.txt (params: name, learner, badge, course, issued date; button: badges/<token>)",
+    "body": "Hello {{1}},\n\nThe *{{3}}* badge for *{{4}}* was added to the learner record of {{2}} on {{5}}.\n\nThe badge record lists the criteria it was issued for.",
+    "example": ["Sarah", "Clara Jessica", "Scratch Explorer", "Scratch Programming Level 1", "27 Nov 2026"],
+    "buttons": [
+      {"type": "URL", "text": "View badge record", "url": "https://codevertexafrica.com/{{1}}", "example": ["badges/c1b2a3d4e5f6a7b8c9d0e1f2"]}
+    ]
+  },
+  {
     "name": "digitika_badge_awarded_v1_btn",
     "category": "UTILITY",
+    "meta_category": "MARKETING",
     "language": "en_US",
     "source": "whatsapp/digitika/badge_awarded.txt (params: name, who, badge, course; button: badges/<token>)",
     "body": "Hello {{1}},\n\nGreat news! {{2}} earned the *{{3}}* badge in *{{4}}*.\n\nUse the button below to view and share it.",

@@ -22,7 +22,7 @@ func minorPayload(extra map[string]any) map[string]any {
 		"dueDate": "2026-11-15", "daysUntilDue": 3.0, "paymentPlan": "2-installments",
 		"certificateNumber": "DGT-2026-000123", "certificateLink": "https://codevertexafrica.com/certificates/9f4c2a7e",
 		"badgeKey": "scratch-l1-explorer", "badgeName": "Scratch Explorer", "badgeKind": "level", "badgeEmoji": "🏆",
-		"badgeDescription": "Completed all ten sessions of Level 1.", "badgeLink": "https://codevertexafrica.com/badges/c1b2a3",
+		"badgeDescription": "Completed all ten sessions of Level 1.", "badgeIssuedOn": "2026-11-27", "badgeLink": "https://codevertexafrica.com/badges/c1b2a3",
 	}
 	for k, v := range extra {
 		p[k] = v
@@ -367,7 +367,7 @@ func TestDigitikaEmailsRenderForTheLearnerAndTheParent(t *testing.T) {
 		return d
 	}
 	parentBadge := render(badge.TemplateID, badgeData("guardian"))
-	for _, want := range []string{"Hello Sarah Digo", "Clara Jessica Otieno earned", "Scratch Explorer", "Tech Explorers", "badges/c1b2a3"} {
+	for _, want := range []string{"Hello Sarah Digo", "learner record of Clara Jessica Otieno", "27 Nov 2026", "Scratch Explorer", "Tech Explorers", "badges/c1b2a3"} {
 		if !strings.Contains(parentBadge, want) {
 			t.Errorf("parent badge email lacks %q", want)
 		}
@@ -382,7 +382,7 @@ func TestBadgeAwardedReachesTheFamily(t *testing.T) {
 		t.Fatal("the guardian hears about the badge")
 	}
 	g := partyByKey(n, "guardian").WhatsApp
-	if g.Button != "badges/c1b2a3" || g.Params[1] != "Clara Jessica Otieno" || g.Params[2] != "🏆 Scratch Explorer" {
+	if g.Button != "badges/c1b2a3" || g.Params[1] != "Clara Jessica Otieno" || g.Params[2] != "Scratch Explorer" || g.Params[4] != "27 Nov 2026" {
 		t.Errorf("guardian WhatsApp: %+v", g)
 	}
 	if _, ok := buildBadgeAwarded(minorPayload(map[string]any{"badgeName": ""})); ok {

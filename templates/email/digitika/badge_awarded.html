@@ -1,10 +1,6 @@
 {{ define "content" }}
   <p>Hello {{ .name }},</p>
-  {{ if .for_student }}
-  <p>Great news! {{ .for_student }} earned a new badge in <strong>{{ .course_name }}</strong>.</p>
-  {{ else }}
-  <p>Great news! You earned a new badge in <strong>{{ .course_name }}</strong>.</p>
-  {{ end }}
+  <p>A badge was added to the learner record of {{ .student_name }} for <strong>{{ .course_name }}</strong> on {{ .badge_issued }}.</p>
   <table style="width:100%; border-collapse:collapse; margin:16px 0; background:#fdf8ec; border-radius:12px;">
     <tr>
       <td style="padding:16px; width:64px; font-size:40px; text-align:center;">{{ if .badge_emoji }}{{ .badge_emoji }}{{ else }}&#127941;{{ end }}</td>
@@ -15,7 +11,7 @@
     </tr>
   </table>
   <p>
-    <a class="button" href="{{ .badge_link }}">View Badge</a>
+    <a class="button" href="{{ .badge_link }}">View badge record</a>
   </p>
-  <p class="muted">The badge page shows what was achieved and that Digitika Academy issued it, so it can be shared with family, a school or on LinkedIn. Contact us at support@codevertexafrica.com if you need help.</p>
+  <p class="muted">The badge record shows the criteria, the date and that Digitika Academy issued it. It can be added to a LinkedIn profile from that page. Contact us at support@codevertexafrica.com if you need help.</p>
 {{ end }}

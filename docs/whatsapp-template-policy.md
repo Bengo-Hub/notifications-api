@@ -153,6 +153,7 @@ Urban Loft's numbers. What tipped each one, and what the rewrite does:
 | `pos_loyalty_referral_v1` | "Use them on your next visit" | `pos_loyalty_referral_v2`: an account credit with the balance |
 | `ispbilling_expiry_reminder` | "renew and stay connected", "thank you for staying with us" | `ispbilling_expiry_reminder_v2` (not sent yet: ISP notices go by SMS and email) |
 | `ispbilling_subscription_expiring` | "Renew now to stay connected" | `ispbilling_subscription_expiring_v2` (same) |
+| `digitika_badge_awarded_v1_btn` (11 Dec 2026) | "Great news!", "earned the badge" and "view and share it" | `digitika_badge_awarded_v2_btn`: the badge was added to the learner's record on a date, "View badge record"; v1 kept as the fallback with `meta_category` MARKETING |
 | `broadcast_service_notice_v1` | the whole body is a free text variable sent to many people | kept, recorded as `"meta_category": "MARKETING"` so credits bill it as marketing |
 
 Rules that follow:

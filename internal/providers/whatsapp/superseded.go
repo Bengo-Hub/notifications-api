@@ -29,6 +29,9 @@ var superseded = map[string]supersededTemplate{
 	"ordering_order_completed_v6_btn":    {old: "ordering_order_completed_v2_btn"},
 	"codevertex_enquiry_received_v2_btn": {old: "codevertex_enquiry_received_v1_btn"},
 	"provider_balance_low_v3_btn":        {old: "provider_balance_low_v1_btn"},
+	// 11 December 2026: Meta held the badge notice as MARKETING ("Great news", "view and share
+	// it"). v2 states the record entry with its date; v1 takes name, learner, badge and course.
+	"digitika_badge_awarded_v2_btn": {old: "digitika_badge_awarded_v1_btn", order: []int{0, 1, 2, 3}},
 }
 
 // addSupersededFallback sets the fallback for a rewritten template. A fallback the caller set is
