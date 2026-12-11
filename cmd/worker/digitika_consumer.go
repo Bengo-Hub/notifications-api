@@ -98,6 +98,7 @@ var digitikaBuilders = map[string]func(p map[string]any) (digitikaNotice, bool){
 	"access_code.requested": buildAccessCode,
 	"contact.received":      buildContactReceived,
 	"certificate.issued":    buildCertificateIssued,
+	"badge.awarded":         buildBadgeAwarded,
 }
 
 func buildEnrollmentConfirmed(p map[string]any) (digitikaNotice, bool) {
@@ -364,6 +365,37 @@ func buildCertificateIssued(p map[string]any) (digitikaNotice, bool) {
 			}
 		}),
 	}, hasContact(people)
+}
+
+// buildBadgeAwarded tells the learner and guardian about a milestone badge (a finished level,
+// a presented project, a recognition). The website only publishes milestones; per-session
+// badges stay in the portal.
+func buildBadgeAwarded(p map[string]any) (digitikaNotice, bool) {
+	people := peopleFromPayload(p)
+	course, badge := str(p, "courseName"), str(p, "badgeName")
+	emoji, desc := str(p, "badgeEmoji"), str(p, "badgeDescription")
+	link := str(p, "badgeLink")
+	title := strings.TrimSpace(emoji + " " + badge)
+	return digitikaNotice{
+		TemplateID: "digitika/badge_awarded",
+		Subject:    "New badge: " + badge,
+		Data: map[string]any{
+			"student_name":      people.StudentName,
+			"course_name":       course,
+			"badge_name":        badge,
+			"badge_title":       title,
+			"badge_emoji":       emoji,
+			"badge_description": desc,
+			"badge_link":        link,
+		},
+		Parties: people.parties(messaging.TargetCustomer, func(r recipient) *partyWhatsApp {
+			return &partyWhatsApp{
+				Name:   "digitika_badge_awarded_v1_btn",
+				Params: []string{waParam(r.Name, "there"), r.Who(), waParam(title, "a badge"), waParam(course, "the course")},
+				Button: digitikaButton(link),
+			}
+		}),
+	}, badge != "" && hasContact(people)
 }
 
 // hasContact reports whether anyone in the notice can be reached at all.

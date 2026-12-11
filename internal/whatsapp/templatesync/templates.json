@@ -922,6 +922,17 @@
     ]
   },
   {
+    "name": "digitika_badge_awarded_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/digitika/badge_awarded.txt (params: name, who, badge, course; button: badges/<token>)",
+    "body": "Hello {{1}},\n\nGreat news! {{2}} earned the *{{3}}* badge in *{{4}}*.\n\nUse the button below to view and share it.",
+    "example": ["Sarah", "Clara", "Scratch Explorer", "Scratch Level 1"],
+    "buttons": [
+      {"type": "URL", "text": "View Badge", "url": "https://codevertexafrica.com/{{1}}", "example": ["badges/c1b2a3d4e5f6a7b8c9d0e1f2"]}
+    ]
+  },
+  {
     "name": "digitika_contact_received_v1",
     "category": "UTILITY",
     "language": "en_US",

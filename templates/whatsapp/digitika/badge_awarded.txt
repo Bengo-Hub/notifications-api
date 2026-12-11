@@ -1,0 +1,5 @@
+Hello {{ .name }},
+
+Great news! {{ if .for_student }}{{ .for_student }}{{ else }}You{{ end }} earned the *{{ .badge_title }}* badge in *{{ .course_name }}*.
+
+Use the button below to view and share it.

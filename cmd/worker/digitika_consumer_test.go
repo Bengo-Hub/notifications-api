@@ -21,6 +21,8 @@ func minorPayload(extra map[string]any) map[string]any {
 		"installmentNo": 2.0, "totalInstallments": 2.0, "amount": 4000.0, "amountPaid": 4000.0, "remainingBalance": 4000.0,
 		"dueDate": "2026-11-15", "daysUntilDue": 3.0, "paymentPlan": "2-installments",
 		"certificateNumber": "DGT-2026-000123", "certificateLink": "https://codevertexafrica.com/certificates/9f4c2a7e",
+		"badgeKey": "scratch-l1-explorer", "badgeName": "Scratch Explorer", "badgeKind": "level", "badgeEmoji": "🏆",
+		"badgeDescription": "Completed all ten sessions of Level 1.", "badgeLink": "https://codevertexafrica.com/badges/c1b2a3",
 	}
 	for k, v := range extra {
 		p[k] = v
@@ -254,12 +256,13 @@ func TestDigitikaWhatsAppTemplatesMatchTheManifest(t *testing.T) {
 		"installment.reminder": minorPayload(nil),
 		"installment.overdue":  minorPayload(map[string]any{"daysUntilDue": -2.0}),
 		"certificate.issued":   minorPayload(nil),
+		"badge.awarded":        minorPayload(nil),
 		"contact.received":     enquiryPayload(nil),
 	}
 	builders := map[string]func(map[string]any) (digitikaNotice, bool){
 		"enrollment.confirmed": buildEnrollmentConfirmed, "payment.succeeded": buildInstallmentReceipt, "payment.complete": buildInstallmentReceipt,
 		"installment.reminder": buildInstallmentReminder, "installment.overdue": buildInstallmentReminder, "certificate.issued": buildCertificateIssued,
-		"contact.received": buildContactReceived,
+		"contact.received": buildContactReceived, "badge.awarded": buildBadgeAwarded,
 	}
 	for name, p := range payloads {
 		n, _ := builders[name](p)
@@ -350,6 +353,40 @@ func TestDigitikaEmailsRenderForTheLearnerAndTheParent(t *testing.T) {
 	cert, _ := buildCertificateIssued(minorPayload(nil))
 	if out := render(cert.TemplateID, cert.Data); !strings.Contains(out, "DGT-2026-000123") {
 		t.Error("the certificate email shows its number")
+	}
+
+	badge, _ := buildBadgeAwarded(minorPayload(nil))
+	badgeData := func(key string) map[string]any {
+		d := map[string]any{}
+		for k, v := range badge.Data {
+			d[k] = v
+		}
+		for k, v := range partyByKey(badge, key).Data {
+			d[k] = v
+		}
+		return d
+	}
+	parentBadge := render(badge.TemplateID, badgeData("guardian"))
+	for _, want := range []string{"Hello Sarah Digo", "Clara Jessica Otieno earned", "Scratch Explorer", "Tech Explorers", "badges/c1b2a3"} {
+		if !strings.Contains(parentBadge, want) {
+			t.Errorf("parent badge email lacks %q", want)
+		}
+	}
+}
+
+// A badge reaches the learner and the guardian with a button on the Digitika site, and a
+// notice without a badge name is never sent.
+func TestBadgeAwardedReachesTheFamily(t *testing.T) {
+	n, ok := buildBadgeAwarded(minorPayload(nil))
+	if !ok || partyByKey(n, "guardian") == nil {
+		t.Fatal("the guardian hears about the badge")
+	}
+	g := partyByKey(n, "guardian").WhatsApp
+	if g.Button != "badges/c1b2a3" || g.Params[1] != "Clara Jessica Otieno" || g.Params[2] != "🏆 Scratch Explorer" {
+		t.Errorf("guardian WhatsApp: %+v", g)
+	}
+	if _, ok := buildBadgeAwarded(minorPayload(map[string]any{"badgeName": ""})); ok {
+		t.Error("a badge notice without a badge is not sent")
 	}
 }
 

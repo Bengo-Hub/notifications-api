@@ -322,6 +322,7 @@ var Registry = []Type{
 	{Key: "digitika/installment_reminder", Label: "Installment reminder and overdue notice", Group: "Education", Class: ClassEssential},
 	{Key: "digitika/portal_account", Label: "Student or parent portal account", Group: "Education", Class: ClassEssential},
 	{Key: "digitika/certificate_issued", Label: "Certificate issued", Group: "Education", Class: ClassEssential},
+	{Key: "digitika/badge_awarded", Label: "Badge or milestone earned", Group: "Education", Class: ClassEssential},
 	{Key: "digitika/contact_form_reply", Label: "Contact form acknowledgement", Group: "Education", Class: ClassEssential},
 
 	// ── Generic passthrough (ERP payslips/vouchers/HR mail and other raw branded

@@ -1,0 +1,21 @@
+{{ define "content" }}
+  <p>Hello {{ .name }},</p>
+  {{ if .for_student }}
+  <p>Great news! {{ .for_student }} earned a new badge in <strong>{{ .course_name }}</strong>.</p>
+  {{ else }}
+  <p>Great news! You earned a new badge in <strong>{{ .course_name }}</strong>.</p>
+  {{ end }}
+  <table style="width:100%; border-collapse:collapse; margin:16px 0; background:#fdf8ec; border-radius:12px;">
+    <tr>
+      <td style="padding:16px; width:64px; font-size:40px; text-align:center;">{{ if .badge_emoji }}{{ .badge_emoji }}{{ else }}&#127941;{{ end }}</td>
+      <td style="padding:16px 16px 16px 0;">
+        <div style="font-size:18px; font-weight:700;">{{ .badge_name }}</div>
+        {{ if .badge_description }}<div style="color:#6b7280; margin-top:4px;">{{ .badge_description }}</div>{{ end }}
+      </td>
+    </tr>
+  </table>
+  <p>
+    <a class="button" href="{{ .badge_link }}">View Badge</a>
+  </p>
+  <p class="muted">The badge page shows what was achieved and that Digitika Academy issued it, so it can be shared with family, a school or on LinkedIn. Contact us at support@codevertexafrica.com if you need help.</p>
+{{ end }}
