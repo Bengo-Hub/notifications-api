@@ -216,6 +216,15 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 			return taxProposalsData(payload)
 		},
 	},
+	// Customer refund paid from a branch account: delivered by sendRefundNotice to the recipients
+	// in the payload (handled before the customer email logic below).
+	refundNoticeEvent: {
+		TemplateID:   refundNoticeTemplate,
+		EmailSubject: "Customer refund",
+		DataBuilder: func(payload map[string]any, _ string) map[string]any {
+			return map[string]any{"title": payload["title"], "message": payload["message"]}
+		},
+	},
 	// AR dunning: treasury's dunning worker emits one reminder per invoice per overdue tier.
 	// Reuses the existing invoice_overdue template (same fields). Recipient is the invoice's
 	// customer_email (carried in the event payload). pay_url/pdf_url are the same durable public
@@ -330,6 +339,15 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 
 		if tenantID == "" {
 			logg.Warn("treasury event: no tenant_id, skipping", zap.String("type", eventType))
+			_ = m.Ack()
+			return
+		}
+
+		// Refund notices go to the people the tenant named in treasury's refund setting, on the
+		// channels it chose; never to the customer or the tenant fallback contact.
+		if eventType == refundNoticeEvent {
+			n := sendRefundNotice(ctx, nc, cfg, gate, templateChannels, tenantID, aggregateID, payload, logg)
+			logg.Info("refund notice dispatched", zap.String("tenant_id", tenantID), zap.Int("recipients", n))
 			_ = m.Ack()
 			return
 		}
