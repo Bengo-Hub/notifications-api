@@ -36,7 +36,7 @@ func DefaultResolvers(c ResolverConfig) map[string]Resolver {
 	return map[string]Resolver{
 		AudiencePlatformTenants: auth,
 		AudienceTenantUsers:     &AuthStaff{Reach: auth},
-		AudienceTenantCustomers: &MarketflowContacts{BaseURL: c.MarketflowAPI, APIKey: c.APIKey, HTTP: client},
+		AudienceTenantCustomers: &MarketflowContacts{BaseURL: c.MarketflowAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID},
 		AudienceMaskaniResidents: &MaskaniResidents{BaseURL: c.MaskaniAPI, APIKey: c.APIKey, HTTP: client},
 	}
 }
@@ -144,11 +144,14 @@ func (a *AuthStaff) Page(ctx context.Context, audience map[string]any, senderTen
 }
 
 // MarketflowContacts resolves tenant_customers from MarketFlow, which owns customer contacts and
-// their marketing consent: GET /api/v1/internal/contacts/reach.
+// their marketing consent: GET /api/v1/internal/contacts/reach. A platform broadcast to contacts
+// reaches the platform tenant's own CRM (Codevertex's customers, prospects and leads).
 type MarketflowContacts struct {
 	BaseURL string
 	APIKey  string
 	HTTP    *http.Client
+	// PlatformTenantID stands in as the sending tenant for platform broadcasts.
+	PlatformTenantID string
 }
 
 type mfReachResponse struct {
@@ -170,7 +173,11 @@ type mfReachResponse struct {
 // Page implements Resolver for AudienceTenantCustomers.
 func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, senderTenant *uuid.UUID, after string, limit int) ([]Person, string, error) {
 	if senderTenant == nil {
-		return nil, "", errors.New("customer messages need a sending tenant")
+		if pid, err := uuid.Parse(m.PlatformTenantID); err == nil {
+			senderTenant = &pid
+		} else {
+			return nil, "", errors.New("customer messages need a sending tenant")
+		}
 	}
 	if m.BaseURL == "" || m.APIKey == "" {
 		return nil, "", ErrAudienceUnavailable
@@ -183,6 +190,16 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 	}
 	if seg, _ := audience["segment_id"].(string); seg != "" {
 		q.Set("segment_id", seg)
+	}
+	// Customers, prospects and leads (owner, 13 December 2026): contact types, only contacts from
+	// a lead, and lead statuses, all optional.
+	for _, k := range []string{"contact_types", "lead_statuses"} {
+		if vs := stringList(audience[k]); len(vs) > 0 {
+			q.Set(k, strings.Join(vs, ","))
+		}
+	}
+	if b, _ := audience["from_leads"].(bool); b {
+		q.Set("from_leads", "true")
 	}
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()

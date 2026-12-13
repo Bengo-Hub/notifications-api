@@ -37,6 +37,9 @@ type ServicesConfig struct {
 	// MarketflowServiceURL is the CRM base URL for the shared crm client: customer name, email
 	// and phone are looked up there at send time. Same env name as the other services. In-cluster.
 	MarketflowServiceURL string `envconfig:"MARKETFLOW_SERVICE_URL" default:"http://marketflow-api.marketflow.svc.cluster.local:4000"`
+	// MarketflowAI writes broadcast copy ("Generate with AI" and "Optimise with AI" in the
+	// composer) through its service-key field writer. In-cluster.
+	MarketflowAI string `envconfig:"MARKETFLOW_AI_URL" default:"http://marketflow-ai.marketflow.svc.cluster.local:4001"`
 	// TicketingWhatsAppReplies sends agent replies on WhatsApp tickets to the customer on WhatsApp
 	// too: the reply as text inside the 24-hour window, the ticketing_ticket_reply_v1_btn notice
 	// after it. Off by owner decision of 2026-11-17: ticket replies go by email only for now.

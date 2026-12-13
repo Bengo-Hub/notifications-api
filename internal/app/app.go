@@ -257,7 +257,7 @@ func New(ctx context.Context) (*App, error) {
 		occasionSvc,
 		suppressionSvc,
 		broadcasts.DefaultResolvers(broadcasts.ResolverConfig{AuthAPI: cfg.Services.AuthAPI, MarketflowAPI: cfg.Services.MarketflowAPI, MaskaniAPI: cfg.Services.MaskaniAPI, APIKey: cfg.Security.APIKey, PlatformTenantID: platformIDStr, ExcludedTenants: cfg.Services.BroadcastExcludedTenants}),
-		log)
+		log).WithCompose(cfg.Services.MarketflowAPI, cfg.Services.MarketflowAI, cfg.Security.APIKey)
 
 	deviceTokenHandler := handlers.NewDeviceTokenHandler(log, entClient)
 	deviceTokenHandler.SetPushResolver(providerManager)

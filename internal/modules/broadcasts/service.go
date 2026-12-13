@@ -197,9 +197,12 @@ func (s *Service) Validate(in Input, sender Sender) error {
 		if !sender.Platform {
 			return errors.New("only the platform can message all tenants")
 		}
-	case AudienceTenantCustomers, AudienceTenantUsers, AudienceMaskaniResidents:
+	case AudienceTenantCustomers:
+		// The platform may also message its own CRM: Codevertex's customers, prospects and leads
+		// (owner, 13 December 2026). The resolver sends as the platform tenant.
+	case AudienceTenantUsers, AudienceMaskaniResidents:
 		if sender.Platform && sender.TenantID == nil {
-			return errors.New("the platform messages tenants; choose the tenants audience")
+			return errors.New("the platform messages tenants or its own contacts; choose one of those audiences")
 		}
 	case "":
 		if !(len(in.Channels) == 1 && in.Channels[0] == "in_app") {
@@ -383,6 +386,12 @@ func (s *Service) Act(ctx context.Context, id uuid.UUID, action string, sender S
 	if action == ActionApprove {
 		if err := s.Validate(inputFrom(b), sender); err != nil {
 			return nil, Invalid(err)
+		}
+	}
+	// A draft may keep a starter's [gaps]; nothing goes for approval or out with one left in.
+	if action == ActionSubmit || action == ActionApprove {
+		if gaps := UnfilledGaps(ContentOf(b), b.Channels); len(gaps) > 0 {
+			return nil, Invalid(fmt.Errorf("fill in or remove %s before sending", strings.Join(gaps, ", ")))
 		}
 	}
 

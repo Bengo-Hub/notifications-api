@@ -34,6 +34,7 @@ type BroadcastHandler struct {
 	resolvers map[string]broadcasts.Resolver
 	client    *ent.Client
 	log       *zap.Logger
+	compose   *composeDeps // starters, segments and AI copy for the composer
 }
 
 // NewBroadcastHandler builds the handler.
@@ -49,6 +50,10 @@ func (h *BroadcastHandler) RegisterRoutes(r chi.Router, approve func(http.Handle
 	r.Post("/broadcasts", h.Create)
 	r.Get("/broadcasts/summary", h.Summary)
 	r.Get("/broadcasts/whatsapp-templates", h.WhatsAppTemplates)
+	// Static paths before /broadcasts/{id}.
+	r.Get("/broadcasts/starters", h.Starters)
+	r.Get("/broadcasts/segments", h.Segments)
+	r.Post("/broadcasts/ai/write", h.AIWrite)
 	r.Post("/broadcasts/preview", h.Preview)
 	r.Get("/broadcasts/{id}", h.Get)
 	r.Put("/broadcasts/{id}", h.Update)
