@@ -2,6 +2,7 @@ package broadcasts
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Bengo-Hub/httpware/contact"
 	"github.com/Bengo-Hub/httpware/pii"
@@ -21,6 +22,7 @@ type candidate struct {
 	reason     string // why nothing will be sent ("" = it will be)
 	suppressed bool   // the address opted out
 	excluded   bool   // the sender left this person out
+	verified   bool   // the audience source (auth-api) vouches the email is the holder's own
 }
 
 // sendable is true when this candidate will actually be sent to.
@@ -43,25 +45,65 @@ func excludedKeys(b *ent.Broadcast) map[string]bool {
 // first), then picks channels from what is valid (personChannels). Someone with neither a valid
 // email nor a valid phone is not in the list at all. Marketing consent and the sender's
 // exclusions are applied on top.
-func selectCandidates(b *ent.Broadcast, people []Person, channels []string) []candidate {
+//
+// taken holds, per channel, the address hashes already given to someone in this broadcast and
+// whose (person key) they went to. An address another person already holds is passed over for the
+// next one on file, and the choice is recorded in taken as it goes. Without this, one admin who sits
+// in many tenants (an FBO upline in each downline's tenant) was every tenant's first address, the
+// recipient table kept one row per address, and every other tenant was dropped without a trace
+// (Jamhuri broadcast, 12 Dec 2026). A person's own earlier row never counts as taken, so a page
+// that is processed again picks the same address. nil means nothing is taken yet.
+func selectCandidates(b *ent.Broadcast, people []Person, channels []string, taken map[string]map[string]string) []candidate {
 	marketing := b.Class == entbroadcast.ClassMarketing
 	attested, _ := b.Metadata["consent_attested"].(bool)
 	excluded := excludedKeys(b)
+	if taken == nil {
+		taken = map[string]map[string]string{}
+	}
+	free := func(ch, addr, key string) bool {
+		holder, ok := taken[ch][pii.HashAddress(addr)]
+		return !ok || holder == key
+	}
+	claim := func(ch, addr, key string) {
+		if taken[ch] == nil {
+			taken[ch] = map[string]string{}
+		}
+		taken[ch][pii.HashAddress(addr)] = key
+	}
 	var cands []candidate
 	for _, p := range people {
-		email, emailFirst := firstValidEmail(p)
-		phones, phoneFirst := validPhones(p)
+		email, emailFirst, emailVerified := firstValidEmail(p, func(a string) bool { return free("email", a, p.Key) })
+		allPhones, phoneFirst := validPhones(p)
+		phoneFree := map[string]bool{}
+		for _, ch := range []string{"whatsapp", "sms"} {
+			if contains(channels, ch) {
+				for _, n := range allPhones {
+					if free(ch, n, p.Key) {
+						phoneFree[n] = true
+					}
+				}
+			}
+		}
+		var phones []string
+		for _, n := range allPhones {
+			if phoneFree[n] {
+				phones = append(phones, n)
+			}
+		}
 		for _, ch := range personChannels(channels, email != "", len(phones) > 0) {
 			c := candidate{person: p, channel: ch, excluded: excluded[p.Key]}
 			consent := p.SMSConsent
 			if ch == "email" {
 				consent = p.EmailConsent
-				c.address, c.first = email, emailFirst
+				c.address, c.first, c.verified = email, emailFirst, emailVerified
 			} else {
 				c.address, c.first, c.backups = phones[0], phoneFirst, phones[1:]
 			}
 			if reason := marketingBlocked(consent, p.ConsentRecorded, attested); marketing && reason != "" {
 				c.address, c.backups, c.reason = "", nil, reason
+			}
+			if c.address != "" {
+				claim(ch, c.address, p.Key)
 			}
 			cands = append(cands, c)
 		}
@@ -90,14 +132,31 @@ func personChannels(channels []string, hasEmail, hasPhone bool) []string {
 	return nil
 }
 
-// firstValidEmail is the person's first email that normalises, with the name behind it.
-func firstValidEmail(p Person) (string, string) {
+// firstValidEmail is the person's first email that normalises and that ok accepts (nil accepts
+// all), with the name behind it. Addresses we mint ourselves (a phone sign-up's
+// p2547...@placeholder.local) are never mailboxes and are passed over, so the person's next
+// address or their phone is used instead.
+func firstValidEmail(p Person, ok func(string) bool) (addr, first string, verified bool) {
 	for _, a := range p.Emails {
-		if addr, err := contact.NormalizeEmail(a.Value); err == nil {
-			return addr, a.FirstName
+		addr, err := contact.NormalizeEmail(a.Value)
+		if err != nil || placeholderEmail(addr) || (ok != nil && !ok(addr)) {
+			continue
+		}
+		return addr, a.FirstName, a.Verified
+	}
+	return "", "", false
+}
+
+// placeholderEmail is true for the synthetic addresses auth-api mints for phone and social
+// sign-ups, and for reserved test domains: none of them receive mail.
+func placeholderEmail(addr string) bool {
+	e := strings.ToLower(addr)
+	for _, suffix := range []string{".local", ".invalid", ".test", "@example.com"} {
+		if strings.HasSuffix(e, suffix) {
+			return true
 		}
 	}
-	return "", ""
+	return false
 }
 
 // validPhones is every distinct valid number of the person in order (the first is used, the rest
@@ -172,11 +231,11 @@ func Review(ctx context.Context, res Resolver, supp *suppression.Service, b *ent
 	if err != nil {
 		return nil, "", err
 	}
-	cands := selectCandidates(b, people, channels)
+	cands := selectCandidates(b, people, channels, nil)
 	if err := markSuppressed(ctx, supp, b, cands, channels); err != nil {
 		return nil, "", err
 	}
-	rows := make([]ReviewRow, 0, len(people))
+	rows :=make([]ReviewRow, 0, len(people))
 	index := map[string]int{}
 	for _, c := range cands {
 		i, ok := index[c.person.Key]

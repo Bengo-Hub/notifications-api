@@ -848,7 +848,10 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// user hasn't proven, and they are being pushed to verify at login. Addresses with
 		// no user row (customers, tenant contacts, suppliers) pass untouched, and the
 		// verify/welcome/reset templates are always allowed so users can still verify.
-		if !verificationExemptTemplate(msg.TemplateID) {
+		// A broadcast address auth-api already vouched for (it lists only verified addresses) is
+		// not second-guessed: our users table is a projection that can lag behind auth, and on
+		// 12 Dec 2026 it held back a Jamhuri greeting from an owner who had confirmed her email.
+		if authVerified, _ := msg.Metadata[broadcasts.MetaAddressVerified].(bool); !authVerified && !verificationExemptTemplate(msg.TemplateID) {
 			if drop := unverifiedUserRecipients(ctx, dbPool, validTo); len(drop) > 0 {
 				kept := make([]string, 0, len(validTo))
 				for _, e := range validTo {

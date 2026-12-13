@@ -45,7 +45,7 @@ func TestSelectCandidatesSkipsUnreachablePeople(t *testing.T) {
 		{Key: "none", Region: "KE", Emails: []Address{{Value: "broken"}}, Phones: []Address{{Value: "12"}}},
 	}
 	got := map[string][]string{}
-	for _, c := range selectCandidates(b, people, []string{"email", "whatsapp"}) {
+	for _, c := range selectCandidates(b, people, []string{"email", "whatsapp"}, nil) {
 		got[c.person.Key] = append(got[c.person.Key], c.channel)
 	}
 	want := map[string][]string{"both": {"email", "whatsapp"}, "email": {"email"}, "phone": {"whatsapp"}}
@@ -77,5 +77,37 @@ func TestAuthReachLeavesOutThePlatformTenant(t *testing.T) {
 	}
 	if next == "" {
 		t.Error("paging cursor must still advance past a filtered page")
+	}
+}
+
+// One admin who sits in several tenants (an FBO upline in each downline's tenant) must not swallow
+// the other tenants' copies: the second tenant falls through to its own address. A placeholder
+// login email is never chosen. A page processed again picks the same addresses as the first time.
+func TestSelectCandidatesSharedAdminPlaceholderAndRerun(t *testing.T) {
+	b := &ent.Broadcast{Class: entbroadcast.ClassTransactional, Metadata: map[string]any{}}
+	people := []Person{
+		{Key: "upline", Region: "KE", Emails: []Address{{Value: "upline@gmail.com", Verified: true}}},
+		{Key: "downline", Region: "KE", Emails: []Address{{Value: "upline@gmail.com", Verified: true}, {Value: "downline@gmail.com", Verified: true}}},
+		{Key: "phone-signup", Region: "KE", Emails: []Address{{Value: "p254700000001@placeholder.local", Verified: true}, {Value: "real@gmail.com", Verified: true}}},
+	}
+	pick := func(taken map[string]map[string]string) map[string]string {
+		out := map[string]string{}
+		for _, c := range selectCandidates(b, people, []string{"email"}, taken) {
+			out[c.person.Key] = c.address
+			if c.address != "" && !c.verified {
+				t.Errorf("%s: verified flag lost", c.person.Key)
+			}
+		}
+		return out
+	}
+	taken := map[string]map[string]string{}
+	first := pick(taken)
+	want := map[string]string{"upline": "upline@gmail.com", "downline": "downline@gmail.com", "phone-signup": "real@gmail.com"}
+	if !reflect.DeepEqual(first, want) {
+		t.Fatalf("first pass got %v, want %v", first, want)
+	}
+	// taken now holds what the first pass claimed, as the recipient table would.
+	if again := pick(taken); !reflect.DeepEqual(again, want) {
+		t.Errorf("re-run got %v, want %v", again, want)
 	}
 }

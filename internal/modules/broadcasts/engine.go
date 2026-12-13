@@ -15,6 +15,7 @@ import (
 	"go.uber.org/zap"
 
 	sharedcache "github.com/Bengo-Hub/cache"
+	"github.com/Bengo-Hub/httpware/contact"
 	"github.com/Bengo-Hub/httpware/pii"
 	ratelimit "github.com/Bengo-Hub/shared-ratelimit"
 
@@ -32,6 +33,9 @@ import (
 const (
 	MetaRecipientID = "broadcast_recipient_id"
 	MetaBroadcastID = "broadcast_id"
+	// MetaAddressVerified tells the worker the audience source (auth-api) already vouched for this
+	// email, so its own users table, a projection that can lag behind auth, must not gate it.
+	MetaAddressVerified = "address_verified"
 	MetaUnsubscribe = "list_unsubscribe_url"
 	// TemplateID is the template every broadcast message renders through.
 	TemplateID = "broadcast/message"
@@ -242,6 +246,60 @@ func deliverableChannels(channels []string) []string {
 	return out
 }
 
+// Recipient vars the engine keeps for itself (never template placeholders).
+const (
+	// varPersonKey is the audience key of the person a row was chosen for, so a page processed
+	// again recognises its own rows and a second person never takes the same address.
+	varPersonKey = "person_key"
+	// varAddressVerified marks an email the audience source vouched for (auth-api lists only
+	// verified addresses), passed to the worker as MetaAddressVerified.
+	varAddressVerified = "address_verified"
+)
+
+// takenAddresses is, per channel, the address hashes this broadcast already holds among the
+// addresses of these people, with the person key each was chosen for ("" for rows from before
+// person keys were kept).
+func (e *Engine) takenAddresses(ctx context.Context, broadcastID uuid.UUID, people []Person) (map[string]map[string]string, error) {
+	taken := map[string]map[string]string{}
+	if e.Pool == nil {
+		return taken, nil
+	}
+	var hashes []string
+	for _, p := range people {
+		for _, a := range p.Emails {
+			if addr, err := contact.NormalizeEmail(a.Value); err == nil {
+				hashes = append(hashes, pii.HashAddress(addr))
+			}
+		}
+		for _, a := range p.Phones {
+			if num, err := contact.NormalizePhone(a.Value, p.Region); err == nil {
+				hashes = append(hashes, pii.HashAddress(num))
+			}
+		}
+	}
+	if len(hashes) == 0 {
+		return taken, nil
+	}
+	rows, err := e.Pool.Query(ctx, `
+		SELECT channel, address_hash, coalesce(vars->>'person_key', '')
+		FROM broadcast_recipients WHERE broadcast_id = $1 AND address_hash = ANY($2)`, broadcastID, hashes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ch, hash, key string
+		if err := rows.Scan(&ch, &hash, &key); err != nil {
+			return nil, err
+		}
+		if taken[ch] == nil {
+			taken[ch] = map[string]string{}
+		}
+		taken[ch][hash] = key
+	}
+	return taken, rows.Err()
+}
+
 // insertRecipients turns one page of people into recipient rows (selectCandidates decides the
 // address per channel; opt-outs and the sender's exclusions applied), one row per address per
 // channel. Re-running a page inserts nothing new.
@@ -255,7 +313,11 @@ func (e *Engine) insertRecipients(ctx context.Context, b *ent.Broadcast, people 
 	if b.OccasionYear != nil {
 		year = *b.OccasionYear
 	}
-	cands := selectCandidates(b, people, channels)
+	taken, err := e.takenAddresses(ctx, b.ID, people)
+	if err != nil {
+		return err
+	}
+	cands := selectCandidates(b, people, channels, taken)
 	if err := markSuppressed(ctx, e.Suppress, b, cands, channels); err != nil {
 		return err
 	}
@@ -266,6 +328,10 @@ func (e *Engine) insertRecipients(ctx context.Context, b *ent.Broadcast, people 
 		vm := vars.Map()
 		if len(c.backups) > 0 {
 			vm["backups"] = c.backups
+		}
+		vm[varPersonKey] = c.person.Key
+		if c.verified {
+			vm[varAddressVerified] = true
 		}
 		r := e.Client.BroadcastRecipient.Create().
 			SetBroadcastID(b.ID).SetChannel(c.channel).SetDisplayName(firstNonEmpty(c.first, c.person.BusinessName, c.person.Name)).SetVars(vm)
@@ -506,6 +572,9 @@ func (e *Engine) buildMessage(b *ent.Broadcast, content Content, r claimedRow) (
 		RequestID:      "bcr-" + r.ID.String(),
 		IdempotencyKey: "broadcast-recipient-" + r.ID.String(),
 		QueuedAt:       time.Now(),
+	}
+	if v, _ := r.Vars[varAddressVerified].(bool); v && r.Channel == "email" {
+		msg.Metadata[MetaAddressVerified] = true
 	}
 	if b.TenantID == nil {
 		msg.Target = messaging.TargetTenantAdmin
