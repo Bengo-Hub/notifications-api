@@ -214,7 +214,8 @@ func (s *Subscriber) sendProviderTicketResolved(ctx context.Context, tenantID st
 	s.publishTicketEmail(tenantID, providerTicketResolvedTemplate, t.ToEmail, s.platformAlertRecipients(), subject, data)
 }
 
-// publishTicketEmail sends one email to an outside support desk with ops in copy; replies go to
+// publishTicketEmail sends one email to an outside support desk (to may list several addresses,
+// comma separated) with ops in copy; replies go to
 // the first ops address so the conversation stays with ops.
 func (s *Subscriber) publishTicketEmail(tenantID, template, to string, cc []string, subject string, data map[string]any) {
 	msg := messaging.Message{
@@ -223,7 +224,7 @@ func (s *Subscriber) publishTicketEmail(tenantID, template, to string, cc []stri
 		TemplateID:  template,
 		SenderScope: "platform",
 		Target:      messaging.TargetPlatformAdmin,
-		To:          []string{to},
+		To:          splitList(to), // a provider may have more than one support address (13 December 2026)
 		Cc:          cc,
 		Data:        data,
 		Metadata:    map[string]any{"subject": subject},

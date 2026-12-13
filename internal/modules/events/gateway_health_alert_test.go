@@ -107,3 +107,9 @@ func TestProviderTicketOtherProvider(t *testing.T) {
 		t.Error("card terminal label")
 	}
 }
+
+func TestTicketEmailListsSeveralAddresses(t *testing.T) {
+	if got := splitList("support@paystack.com, techsupport@paystack.com"); len(got) != 2 || got[1] != "techsupport@paystack.com" {
+		t.Fatalf("addresses %v", got)
+	}
+}
