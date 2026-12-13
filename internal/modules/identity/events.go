@@ -56,15 +56,21 @@ type AuthUserUpdatedEvent struct {
 	UpdatedAt     time.Time              `json:"updated_at"`
 }
 
-// userData is the update as the sync service reads it; email_verified only when the event says.
+// userData is the update as the sync service reads it: phone, status and email_verified only when
+// the event says. The sync copies phone and status even when empty, so passing an absent one on
+// blanked the stored value with every update that left it out (the verify-email event among them).
 func (e *AuthUserUpdatedEvent) userData() map[string]interface{} {
 	d := map[string]interface{}{
 		"id":        e.UserID,
 		"email":     e.Email,
 		"full_name": e.FullName,
-		"phone":     e.Phone,
-		"status":    e.Status,
 		"metadata":  e.Metadata,
+	}
+	if e.Phone != "" {
+		d["phone"] = e.Phone
+	}
+	if e.Status != "" {
+		d["status"] = e.Status
 	}
 	if e.EmailVerified != nil {
 		d["email_verified"] = *e.EmailVerified
