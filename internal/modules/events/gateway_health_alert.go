@@ -61,6 +61,8 @@ func providerLabel(provider, upstream string) string {
 	switch {
 	case provider == "payhero" || provider == "mpesa" || upstream == "sasapay":
 		return "M-Pesa"
+	case provider == "card_terminal":
+		return "Card terminal"
 	case provider != "":
 		return strings.ToUpper(provider[:1]) + provider[1:]
 	}
@@ -109,12 +111,12 @@ func (s *Subscriber) handleGatewayDegraded(msg *nats.Msg) {
 			label, readableTime(p.Since), p.Reason)
 		subject := label + " payments are delayed"
 		if p.Paused {
-			text = fmt.Sprintf("%s is down since %s (%s: %s). Checkout prompts and paybill on this leg are paused; one payment is let through every 5 to 15 minutes to test it. Treasury will report recovery.",
-				legLabel(p.Leg, p.Upstream, ""), readableTime(p.Since), p.Reason, p.Message)
-			subject = legLabel(p.Leg, p.Upstream, "") + " is down; payments paused"
+			text = fmt.Sprintf("%s is down since %s (%s: %s). New payments on it are paused and payers are offered another method; it is offered again after the retry window, or at once when the provider reports it fixed. Treasury will report recovery.",
+				legLabel(p.Provider, p.Leg, p.Upstream, ""), readableTime(p.Since), p.Reason, p.Message)
+			subject = legLabel(p.Provider, p.Leg, p.Upstream, "") + " is down; payments paused"
 		}
 		if p.Ticket != nil {
-			text += fmt.Sprintf(" PayHero support ticket %s sent to %s.", p.Ticket.Reference, data["ticket_to"])
+			text += fmt.Sprintf(" %s support ticket %s sent to %s.", p.Ticket.name(), p.Ticket.Reference, data["ticket_to"])
 		}
 		s.alertOps(ctx, tid, gatewayDegradedTemplate, subject, data, text)
 		if p.Ticket != nil {

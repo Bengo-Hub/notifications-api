@@ -80,3 +80,30 @@ func TestProviderTicketTemplatesRender(t *testing.T) {
 		t.Error("tenant note while paused")
 	}
 }
+
+// A ticket to another provider names that provider; an old event with no provider is PayHero's.
+func TestProviderTicketOtherProvider(t *testing.T) {
+	tk := providerTicket{Reference: "CVX-GW-20261213-0900", Provider: "paystack", ProviderName: "Paystack",
+		AccountID: "ACCT_1", Reason: "errors", FirstSeen: "2026-12-13T06:00:00Z", Failures: 3}
+	html := renderEmail(t, providerTicketTemplate, providerTicketData(tk, nil))
+	for _, want := range []string{"Hello Paystack Support team", "Paystack collections", "Paystack account", "ACCT_1"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("paystack ticket lacks %q", want)
+		}
+	}
+	if strings.Contains(html, "PayHero") {
+		t.Error("a Paystack ticket names PayHero")
+	}
+	if tk.payhero() || !(providerTicket{}).payhero() || (providerTicket{}).name() != "PayHero" {
+		t.Error("provider of a ticket")
+	}
+	if got := legLabel("sasapay", "63902", "", ""); got != "SasaPay collections (network 63902)" {
+		t.Errorf("sasapay label %q", got)
+	}
+	if got := legLabel("payhero", "sasapay", "", "63902"); !strings.Contains(got, "SasaPay wallet collections") {
+		t.Errorf("payhero leg label %q", got)
+	}
+	if providerLabel("card_terminal", "") != "Card terminal" {
+		t.Error("card terminal label")
+	}
+}

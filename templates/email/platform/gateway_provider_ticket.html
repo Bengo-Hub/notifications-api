@@ -3,9 +3,9 @@
     <strong>{{ .label }}</strong><br>
     Ticket reference: <strong>{{ .reference }}</strong>
   </p>
-  <p>Hello PayHero Support team,</p>
+  <p>Hello {{ .provider_name }} Support team,</p>
   <p>
-    Our monitoring has detected an outage on <strong>{{ .service }}</strong> for PayHero account
+    Our monitoring has detected an outage on <strong>{{ .service }}</strong> for {{ .provider_name }} account
     <strong>{{ .account_id }}</strong>, starting at {{ .first_seen }}. {{ .reason_text }}
     Could you please check it on your side and let us know what you find and when it is expected to be fixed?
   </p>
@@ -13,7 +13,7 @@
   <h3 style="margin:20px 0 8px">What we saw</h3>
   <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">
     <tbody>
-      <tr><td style="padding:6px 12px 6px 0;width:38%"><strong>PayHero account</strong></td><td style="padding:6px 0">{{ .account_id }}</td></tr>
+      <tr><td style="padding:6px 12px 6px 0;width:38%"><strong>{{ .provider_name }} account</strong></td><td style="padding:6px 0">{{ .account_id }}</td></tr>
       <tr><td style="padding:6px 12px 6px 0"><strong>Affected service</strong></td><td style="padding:6px 0">{{ .service }}</td></tr>
       {{ if .upstream }}<tr><td style="padding:6px 12px 6px 0"><strong>Provider named in your response</strong></td><td style="padding:6px 0">{{ .upstream }}</td></tr>{{ end }}
       {{ if .network }}<tr><td style="padding:6px 12px 6px 0"><strong>Network code sent</strong></td><td style="padding:6px 0">{{ .network }}</td></tr>{{ end }}
@@ -43,8 +43,9 @@
   </p>
   {{ if .payments_paused }}
   <p>
-    To protect our customers, we have paused new collections on this service. Every few minutes we
-    let one real payment through to test it, and we will resume as soon as one succeeds.
+    To protect our customers, we have paused new collections on this service and offer them another
+    payment method. We offer the service again after a short wait, or at once when you tell us it is
+    fixed, and the outage ends when a payment succeeds.
   </p>
   {{ end }}
 
