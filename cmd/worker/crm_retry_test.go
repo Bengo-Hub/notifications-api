@@ -45,7 +45,7 @@ func TestRetryCRMLookupNaksBeforeTheLastDelivery(t *testing.T) {
 	if gaveUp := retryCRMLookup(m, zap.New(core), "pos", "loyalty.points.earned", "t1", "c1"); gaveUp {
 		t.Fatal("must not give up on the first delivery")
 	}
-	if !m.naked || m.nakDelay != crmRetryDelay || m.acked {
+	if !m.naked || m.nakDelay < crmRetryDelay || m.nakDelay > crmRetryDelay*5/4 || m.acked {
 		t.Fatalf("naked=%v delay=%v acked=%v, want a delayed nak", m.naked, m.nakDelay, m.acked)
 	}
 	if logs.FilterMessageSnippet("gave up").Len() != 0 {
@@ -75,6 +75,24 @@ func TestRetryCRMLookupGivesUpOnTheLastDelivery(t *testing.T) {
 		default:
 			t.Errorf("unexpected log field %q (ids only)", k)
 		}
+	}
+}
+
+// The wait doubles per delivery, gets at most a quarter of jitter on top, and stops growing.
+func TestCRMRetryBackoffDoublesWithJitter(t *testing.T) {
+	none := func(int64) int64 { return 0 }
+	most := func(n int64) int64 { return n - 1 }
+	if got := crmRetryBackoff(1, none); got != crmRetryDelay {
+		t.Fatalf("first wait %v, want %v", got, crmRetryDelay)
+	}
+	if got := crmRetryBackoff(2, none); got != 2*crmRetryDelay {
+		t.Fatalf("second wait %v, want %v", got, 2*crmRetryDelay)
+	}
+	if got := crmRetryBackoff(2, most); got != 2*crmRetryDelay+2*crmRetryDelay/4 {
+		t.Fatalf("second wait with full jitter %v", got)
+	}
+	if crmRetryBackoff(50, none) != crmRetryBackoff(4, none) {
+		t.Fatal("the wait must stop growing")
 	}
 }
 

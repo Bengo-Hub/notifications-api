@@ -131,6 +131,7 @@ var Registry = []Type{
 
 	// ── Orders (customer-facing lifecycle) ───────────────────────────────────
 	{Key: "ordering/order_placed", Label: "Order placed confirmation", Group: "Orders", Class: ClassEssential},
+	{Key: "ordering/order_accepted", Label: "Order accepted by the outlet", Group: "Orders", Class: ClassEssential},
 	{Key: "ordering/order_ready", Label: "Order ready", Group: "Orders", Class: ClassEssential},
 	{Key: "ordering/order_for_pickup", Label: "Order ready for pickup", Group: "Orders", Class: ClassEssential},
 	{Key: "ordering/order_out_for_delivery", Label: "Order out for delivery", Group: "Orders", Class: ClassEssential},

@@ -9,10 +9,12 @@ import (
 	"time"
 
 	eventslib "github.com/Bengo-Hub/shared-events"
+	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 
 	"github.com/bengobox/notifications-api/internal/config"
+	"github.com/bengobox/notifications-api/internal/contacts"
 	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/modules/preferences"
 	"github.com/bengobox/notifications-api/internal/moneyfmt"
@@ -540,9 +542,47 @@ var orderMappings = map[string]orderNotificationMapping{
 	},
 }
 
+// orderRecipient is the customer an order notice goes to. The event's customer_email,
+// customer_phone and customer_name come first: they are what the customer gave for this order.
+// When one is missing and the event carries crm_contact_id, the CRM contact fills it (a signed-in
+// customer's account often has no phone, but the CRM has the number they paid with). The CRM is
+// only asked when something is missing. The error is set when the CRM could not answer.
+//
+// Order notices are transactional: nothing here looks at marketing consent or the contact's
+// subscribed_email / subscribed_sms flags, and it must not.
+func orderRecipient(ctx context.Context, res *contacts.Resolver, data map[string]interface{}, tenantID string, ti *tenantInfo) (contacts.Recipient, error) {
+	str := func(k string) string {
+		s, _ := data[k].(string)
+		return strings.TrimSpace(s)
+	}
+	rec := contacts.Recipient{Name: str("customer_name"), Email: str("customer_email"), Phone: str("customer_phone")}
+	if rec.Email != "" && rec.Phone != "" && rec.Name != "" {
+		return rec, nil
+	}
+	contactID := contacts.ParseID(str("crm_contact_id"))
+	if res == nil || contactID == uuid.Nil {
+		return rec, nil
+	}
+	tid := contacts.ParseID(tenantID)
+	if ti != nil && ti.ID != uuid.Nil {
+		tid = ti.ID
+	}
+	fromCRM, err := res.Lookup(ctx, tid, contactID, contacts.Recipient{})
+	if rec.Name == "" {
+		rec.Name = fromCRM.Name
+	}
+	if rec.Email == "" {
+		rec.Email = fromCRM.Email
+	}
+	if rec.Phone == "" {
+		rec.Phone = fromCRM.Phone
+	}
+	return rec, err
+}
+
 // startOrderConsumer subscribes to ordering.order.> events and dispatches
 // customer notifications for order status changes.
-func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamContext, cfg *config.Config, tr *tenantResolver, gate *preferences.Gate, templateChannels map[string][]string, logg *zap.Logger) {
+func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamContext, cfg *config.Config, tr *tenantResolver, gate *preferences.Gate, templateChannels map[string][]string, crmContacts *contacts.Resolver, logg *zap.Logger) {
 	if nc == nil || js == nil {
 		logg.Warn("skipping order consumer: NATS not available")
 		return
@@ -586,18 +626,6 @@ func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 			return
 		}
 
-		// Extract customer contact info from event data — ordering-service's publisher
-		// includes customer_phone on every order event alongside customer_email (verified
-		// against internal/platform/events/publisher.go), so SMS/WhatsApp fan-out has a real
-		// recipient to use, not a guessed field.
-		email, _ := evtData["customer_email"].(string)
-		phone, _ := evtData["customer_phone"].(string)
-		if email == "" && phone == "" {
-			logg.Warn("order event: no customer contact info in data, skipping", zap.String("type", evtType))
-			_ = m.Ack()
-			return
-		}
-
 		// Resolve tenant info for building order links
 		var ti *tenantInfo
 		tenantWebsite := ""
@@ -608,6 +636,26 @@ func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 			tenantSlug = ti.Slug
 		} else {
 			logg.Warn("order event: could not resolve tenant, using empty website", zap.String("tenant_id", evtTenantID), zap.Error(err))
+		}
+
+		// The customer's email and phone: the event's own fields (what the customer typed at
+		// checkout), with the CRM contact filling whatever is missing. A signed-in customer's
+		// order carried only the account email, so WhatsApp never went (14 Dec 2026).
+		cust, lookupErr := orderRecipient(ctx, crmContacts, evtData, evtTenantID, ti)
+		email, phone := cust.Email, cust.Phone
+		if email == "" && phone == "" {
+			contactID, _ := evtData["crm_contact_id"].(string)
+			if lookupErr != nil {
+				retryCRMLookup(m, logg, "ordering", evtType, evtTenantID, contactID)
+				return
+			}
+			logg.Warn("order event: no customer email or phone, skipping",
+				zap.String("type", evtType), zap.String("crm_contact_id", contactID))
+			_ = m.Ack()
+			return
+		}
+		if name, _ := evtData["customer_name"].(string); strings.TrimSpace(name) == "" && cust.Name != "" {
+			evtData["customer_name"] = cust.Name
 		}
 
 		// Use per-tenant ordering app URL when available, otherwise fall back to env/website.
@@ -701,6 +749,8 @@ func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 		nats.Durable("notifications-ordering-status"),
 		nats.ManualAck(),
 		nats.AckWait(30*time.Second),
-		nats.MaxDeliver(3),
+		// Same count as crmRetryMaxDeliver (3): a notice whose recipient is in the CRM is retried
+		// while the CRM is down and given up on the last delivery.
+		nats.MaxDeliver(crmRetryMaxDeliver),
 	)
 }

@@ -457,7 +457,7 @@ func main() {
 	startLibraryConsumer(ctx, nc, js, cfg, tr, crmContacts, logg)
 
 	// Start order status event consumer (ordering-service → customer notifications)
-	startOrderConsumer(ctx, nc, js, cfg, tr, prefGate, templateChannels, logg)
+	startOrderConsumer(ctx, nc, js, cfg, tr, prefGate, templateChannels, crmContacts, logg)
 
 	// Start subscription lifecycle event consumer (subscriptions-service → tenant admin
 	// notifications, and custom-addon fulfillment for SMS credits / WhatsApp plans)

@@ -238,6 +238,17 @@ and check-out the CRM details are used for the notice only; the guest register i
 CRM link still arrives with the payload fields in the table above (and `email`/`name` for library events), and those are
 used as they are. When both are present the CRM wins field by field.
 
+**Order notices and the CRM (14 Dec 2026).** Ordering's order events carry `crm_contact_id` next to
+`customer_email`, `customer_phone` and `customer_name`. For orders the event's own fields come first (they are what the
+customer gave for this order) and the CRM contact only fills what is missing (`orderRecipient`, `cmd/worker/order_consumer.go`).
+This is what gives a signed-in customer a WhatsApp copy: their account often has no phone, but the CRM holds the number
+they paid with. Before this, those orders only ever got email. When the event has no email or phone and the CRM cannot be
+reached, the event is retried (`retryCRMLookup`: 30 s then 60 s plus up to a quarter of random jitter, at most 3
+deliveries, then one "gave up" log line with ids only). Order notices are transactional (`ClassEssential`): nothing on
+this path reads marketing consent or `subscribed_email` / `subscribed_sms`. A tenant can still switch an order notice off
+under Settings > Notifications, and that override is silent: Urban Loft had `ordering/order_placed` and
+`ordering/order_ready` switched off, so its customers got no "order received" or "order ready" message at all.
+
 When an event names a CRM contact and has no email or phone of its own:
 - If the CRM cannot be reached, the message is redelivered after 30 seconds, up to 3 deliveries in all
   (`cmd/worker/crm_retry.go`). On the last delivery it is acknowledged and dropped with one "gave up after max
