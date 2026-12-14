@@ -145,6 +145,21 @@ func (a *AuthStaff) Page(ctx context.Context, audience map[string]any, senderTen
 	return a.Reach.page(ctx, q, after, limit)
 }
 
+// intOf reads a number from an audience map, which holds ints when built in memory and float64
+// once read back from the database.
+func intOf(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case float64:
+		return int(n)
+	case json.Number:
+		i, _ := n.Int64()
+		return int(i)
+	}
+	return 0
+}
+
 // MarketflowContacts resolves tenant_customers from MarketFlow, which owns customer contacts and
 // their marketing consent: GET /api/v1/internal/contacts/reach. A platform broadcast to contacts
 // reaches the platform tenant's own CRM (Codevertex's customers, prospects and leads).
@@ -170,6 +185,9 @@ type mfReachResponse struct {
 		EmailConfirmed  bool   `json:"email_verified"`
 	} `json:"data"`
 	Next string `json:"next"`
+	// BirthdayFilter is MarketFlow confirming it applied birth_month and birth_day. Without it a
+	// MarketFlow that predates the filter would return every contact for a birthday greeting.
+	BirthdayFilter bool `json:"birthday_filter"`
 }
 
 // Page implements Resolver for AudienceTenantCustomers.
@@ -203,6 +221,13 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 	if b, _ := audience["from_leads"].(bool); b {
 		q.Set("from_leads", "true")
 	}
+	// A birthday broadcast: only the contacts born on that month and day.
+	birthday := false
+	if m, d := intOf(audience["birth_month"]), intOf(audience["birth_day"]); m > 0 || d > 0 {
+		birthday = true
+		q.Set("birth_month", strconv.Itoa(m))
+		q.Set("birth_day", strconv.Itoa(d))
+	}
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, strings.TrimRight(m.BaseURL, "/")+"/api/v1/internal/contacts/reach?"+q.Encode(), nil)
@@ -229,6 +254,9 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 	var out mfReachResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, "", err
+	}
+	if birthday && !out.BirthdayFilter {
+		return nil, "", fmt.Errorf("%w: MarketFlow does not filter contacts by birthday yet", ErrAudienceUnavailable)
 	}
 	people := make([]Person, 0, len(out.Data))
 	for _, c := range out.Data {

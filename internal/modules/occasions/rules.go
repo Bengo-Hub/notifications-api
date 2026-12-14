@@ -16,7 +16,14 @@ const (
 	RuleFirstFullWeek = "first_full_week" // {month}: Monday of the first Monday-to-Sunday week inside the month
 	RuleEasterOffset  = "easter_offset"   // {days}: days from Western Easter Sunday (Good Friday = -2)
 	RuleExplicit      = "explicit"        // {dates: {"2026": "2026-03-20"}}: dates confirmed per year (lunar holidays)
+	// RuleDaily is a per-person occasion (a birthday): it is due every day, and each day's
+	// broadcast reaches only the people whose own date is that day.
+	RuleDaily = "daily"
 )
+
+// DayKey stands in for the year on a daily occasion's broadcast (20261214), so the one broadcast
+// per sender, occasion and year guard becomes one per day.
+func DayKey(d time.Time) int { return d.Year()*10000 + int(d.Month())*100 + d.Day() }
 
 // ErrNoDate means the rule has no date for that year (an explicit rule nobody has confirmed yet).
 var ErrNoDate = errors.New("no date set for this year")
@@ -80,6 +87,7 @@ func (r Rule) Validate() error {
 				return fmt.Errorf("explicit date %q is not YYYY-MM-DD", d)
 			}
 		}
+	case RuleDaily:
 	default:
 		return fmt.Errorf("unknown rule type %q", r.Type)
 	}
@@ -116,6 +124,8 @@ func (r Rule) DateIn(year int, loc *time.Location) (time.Time, error) {
 			return time.Time{}, ErrNoDate
 		}
 		return d, nil
+	case RuleDaily:
+		return time.Time{}, ErrNoDate // no yearly date; NextOccurrence answers today
 	}
 	return time.Time{}, fmt.Errorf("unknown rule type %q", r.Type)
 }
@@ -128,6 +138,9 @@ func (r Rule) NextOccurrence(after time.Time, loc *time.Location) (time.Time, er
 	}
 	a := after.In(loc)
 	today := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, loc)
+	if r.Type == RuleDaily {
+		return today, nil
+	}
 	for _, y := range []int{a.Year(), a.Year() + 1} {
 		d, err := r.DateIn(y, loc)
 		if errors.Is(err, ErrNoDate) {

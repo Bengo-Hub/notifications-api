@@ -94,3 +94,23 @@ func TestRuleFromMapDecodesJSONNumbers(t *testing.T) {
 		t.Fatalf("decoded %+v", r)
 	}
 }
+
+// A daily occasion (birthdays) is due every day, and its day key keeps one broadcast per day.
+func TestDailyRule(t *testing.T) {
+	r := Rule{Type: RuleDaily}
+	if err := r.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	loc := time.FixedZone("EAT", 3*3600)
+	now := time.Date(2026, 12, 14, 22, 30, 0, 0, time.UTC) // already 15 December in Nairobi
+	got, err := r.NextOccurrence(now, loc)
+	if err != nil || got.Format("2006-01-02") != "2026-12-15" {
+		t.Fatalf("got %v %v", got, err)
+	}
+	if DayKey(got) != 20261215 {
+		t.Fatalf("day key %d", DayKey(got))
+	}
+	if _, err := r.DateIn(2026, loc); !errors.Is(err, ErrNoDate) {
+		t.Fatalf("a daily rule has no yearly date, got %v", err)
+	}
+}

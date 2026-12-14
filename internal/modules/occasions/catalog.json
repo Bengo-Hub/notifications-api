@@ -317,5 +317,33 @@
         "sms": "Dear {first_name}, happy Father's Day from all of us at {sender_name}."
       }
     ]
+  },
+  {
+    "key": "birthday",
+    "tenant_default_on": true,
+    "name": "Customer birthdays",
+    "country": "",
+    "rule": {"type": "daily"},
+    "lead_days": 0,
+    "enabled": false,
+    "channels": ["email", "whatsapp"],
+    "whatsapp_template": "occasion_birthday_v1",
+    "variants": [
+      {
+        "subject": "Happy birthday, {first_name}!",
+        "body": "Dear {first_name}, happy birthday! Today is all about you, and all of us at {sender_name} wanted to be among the first to say it. Thank you for being part of our story. May this new year of yours bring good health, good news and plenty of reasons to smile. Siku njema ya kuzaliwa, and enjoy every moment of your day.",
+        "sms": "Happy birthday {first_name}! Good health and many smiles this year. Siku njema from {sender_name}."
+      },
+      {
+        "subject": "A birthday wish from {sender_name}",
+        "body": "Dear {first_name}, heri ya siku ya kuzaliwa! Birthdays are a good time to say thank you, so here it is: thank you for choosing us and for the trust you give us. We wish you a year full of blessings, laughter with the people you love, and every goal you are chasing. Have a wonderful day.",
+        "sms": "Heri ya siku ya kuzaliwa {first_name}! A blessed year ahead, from {sender_name}."
+      },
+      {
+        "subject": "It's your day, {first_name}",
+        "body": "Dear {first_name}, happy birthday from the whole team at {sender_name}. We hope today is as warm and generous as you are, and that the year ahead brings you peace, success and many happy moments. Celebrate well, you deserve it.",
+        "sms": "It's your day {first_name}! Happy birthday from {sender_name}. Celebrate well."
+      }
+    ]
   }
 ]

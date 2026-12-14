@@ -79,7 +79,7 @@ type Engine struct {
 }
 
 func (e *Engine) drafter() *Drafter {
-	return &Drafter{Client: e.Client, Occasions: e.Occasions, PlatformID: e.PlatformID, Log: e.Log}
+	return &Drafter{Client: e.Client, Occasions: e.Occasions, PlatformID: e.PlatformID, Log: e.Log, Resolvers: e.Resolvers}
 }
 
 // upgradeTemplates points broadcasts that have not started sending at the replacement of a
@@ -312,6 +312,9 @@ func (e *Engine) insertRecipients(ctx context.Context, b *ent.Broadcast, people 
 	year := time.Now().Year()
 	if b.OccasionYear != nil {
 		year = *b.OccasionYear
+		if year > 9999 { // a daily occasion's day key (20261214)
+			year /= 10000
+		}
 	}
 	taken, err := e.takenAddresses(ctx, b.ID, people)
 	if err != nil {

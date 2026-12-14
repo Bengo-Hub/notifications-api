@@ -22,6 +22,9 @@ type Drafter struct {
 	Occasions  *occasions.Service
 	PlatformID string
 	Log        *zap.Logger
+	// Resolvers lets the planner check a daily occasion has anyone to greet before drafting it,
+	// so a tenant gets a birthday broadcast only on days a customer has a birthday.
+	Resolvers map[string]Resolver
 }
 
 // ErrNoOccurrence means the occasion has no date this year that is still ahead or under way.
@@ -42,6 +45,11 @@ func (dr *Drafter) Plan(ctx context.Context) error {
 		if d.TenantID != nil && d.TenantID.String() == dr.PlatformID {
 			continue
 		}
+		if d.View.Rule.Type == occasions.RuleDaily {
+			if d.TenantID == nil || !dr.anyoneToGreet(ctx, d) {
+				continue // the planner runs hourly, so a failed check is tried again next hour
+			}
+		}
 		_, ok, err := dr.Draft(ctx, d, loc)
 		if err != nil {
 			dr.Log.Warn("occasion draft failed", zap.String("occasion", d.View.Key), zap.Error(err))
@@ -57,6 +65,34 @@ func (dr *Drafter) Plan(ctx context.Context) error {
 	return nil
 }
 
+// birthdayAudience narrows a tenant's customers to the people born on the occurrence's day.
+func birthdayAudience(audience map[string]any, day time.Time) map[string]any {
+	audience["birth_month"] = int(day.Month())
+	audience["birth_day"] = day.Day()
+	return audience
+}
+
+// anyoneToGreet reports whether a daily occasion's audience has at least one person today. Errors
+// count as no: nothing is drafted and the next hourly run asks again.
+func (dr *Drafter) anyoneToGreet(ctx context.Context, d occasions.Due) bool {
+	if dr.Client != nil {
+		// Already drafted today: Draft returns it without asking anyone.
+		if n, err := dr.Client.Broadcast.Query().Where(entbroadcast.OccasionID(d.View.ID), entbroadcast.OccasionYear(d.Year), entbroadcast.TenantID(*d.TenantID)).Count(ctx); err == nil && n > 0 {
+			return true
+		}
+	}
+	r := dr.Resolvers[AudienceTenantCustomers]
+	if r == nil {
+		return false
+	}
+	people, _, err := r.Page(ctx, birthdayAudience(map[string]any{"type": AudienceTenantCustomers}, d.Start), d.TenantID, "", 1)
+	if err != nil {
+		dr.Log.Warn("birthday check failed", zap.String("tenant", d.TenantID.String()), zap.Error(err))
+		return false
+	}
+	return len(people) > 0
+}
+
 // DraftNow creates (or returns) this year's broadcast for one of the sender's occasions, even
 // before its lead time, and also while the occasion is under way (Customer Service Week runs five
 // days, so a greeting on day three is still on time).
@@ -66,6 +102,9 @@ func (dr *Drafter) DraftNow(ctx context.Context, tenantID *uuid.UUID, key string
 	v, err := dr.Occasions.Get(ctx, tenantID, key, now, loc)
 	if err != nil {
 		return nil, err
+	}
+	if v.Rule.Type == occasions.RuleDaily {
+		return nil, ErrNoOccurrence // birthdays go out on their own each day
 	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	start, err := v.Rule.DateIn(now.Year(), loc)
@@ -137,11 +176,14 @@ func (dr *Drafter) Draft(ctx context.Context, d occasions.Due, loc *time.Locatio
 // occasionInput builds the draft for one occasion and year: the year's wording, the sender's
 // channels and audience, and the send time on the send day.
 func (dr *Drafter) occasionInput(ctx context.Context, d occasions.Due, loc *time.Location) (Input, error) {
+	return dr.occasionInputFor(d, loc, dr.SenderName(ctx, d.TenantID))
+}
+
+func (dr *Drafter) occasionInputFor(d occasions.Due, loc *time.Location, senderName string) (Input, error) {
 	v, _ := occasions.PickVariant(d.View.Settings.Variants, d.Year)
 	if strings.TrimSpace(v.Body) == "" {
 		return Input{}, errors.New("occasion has no wording")
 	}
-	senderName := dr.SenderName(ctx, d.TenantID)
 	channels := d.View.Settings.Channels
 	if len(channels) == 0 {
 		channels = []string{"email"}
@@ -187,6 +229,13 @@ func (dr *Drafter) occasionInput(ctx context.Context, d occasions.Due, loc *time
 		if d.View.Settings.SegmentID != "" {
 			audience["segment_id"] = d.View.Settings.SegmentID
 		}
+		if d.View.Rule.Type == occasions.RuleDaily {
+			audience = birthdayAudience(map[string]any{"type": AudienceTenantCustomers}, d.Start)
+		}
+	}
+	title := fmt.Sprintf("%s %d", d.View.Name, d.Year)
+	if d.View.Rule.Type == occasions.RuleDaily {
+		title = fmt.Sprintf("%s %s", d.View.Name, d.Start.Format("2 Jan 2006"))
 	}
 	sendTime := d.View.Settings.SendTime
 	if sendTime == "" {
@@ -198,7 +247,7 @@ func (dr *Drafter) occasionInput(ctx context.Context, d occasions.Due, loc *time
 		sendAt = time.Now()
 	}
 	return Input{
-		Title:      fmt.Sprintf("%s %d", d.View.Name, d.Year),
+		Title:      title,
 		Kind:       "greeting",
 		Channels:   kept,
 		Content:    content,

@@ -486,7 +486,11 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 		if sendOn.Before(today) || sendOn.After(today.AddDate(0, 0, v.LeadDays)) {
 			return
 		}
-		out = append(out, Due{View: v, TenantID: tenantID, Start: start, SendOn: sendOn, Year: start.Year()})
+		year := start.Year()
+		if v.Rule.Type == RuleDaily {
+			year = DayKey(start)
+		}
+		out = append(out, Due{View: v, TenantID: tenantID, Start: start, SendOn: sendOn, Year: year})
 	}
 	for _, c := range catalog {
 		catalogByKey[c.Key] = c
