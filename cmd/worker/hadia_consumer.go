@@ -424,7 +424,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		},
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
 			return map[string]any{"name": waParam(p["owner_name"], "there"), "title": waParam(p["title"], "terms"),
-				"summary": mStr(p, "summary"), "effective": mStr(p, "effective_at")}
+				"summary": mStr(p, "summary"), "effective": mStr(p, "effective_at"), "change_summary": p["change_summary"]}
 		},
 		WATemplate: "hadia_legal_updated_v2_btn",
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "title") },

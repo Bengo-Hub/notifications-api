@@ -1,7 +1,7 @@
 {{ define "content" }}
   <p>Hello {{ or .name "there" }},</p>
   <h2>We have updated our {{ .title }}</h2>
-  {{ if .summary }}<p><strong>What changed:</strong> {{ .summary }}</p>{{ end }}
+  {{ if .change_summary }}<p><strong>What changed:</strong></p><ul>{{ range .change_summary }}<li>{{ . }}</li>{{ end }}</ul>{{ else if .summary }}<p><strong>What changed:</strong> {{ .summary }}</p>{{ end }}
   <p>Please take a moment to read the new version. The next time you sign in to Hadia, we will ask you to confirm it before you continue.</p>
   {{ if .action_link }}
   <p>

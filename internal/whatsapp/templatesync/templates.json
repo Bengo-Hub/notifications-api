@@ -597,6 +597,33 @@
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
+    "name": "occasion_christmas_v3",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion christmas, warmer wording for every business type (params: first_name, sender_name)",
+    "body": "Dear {{1}},\n\nMerry Christmas and Heri ya Krismasi! This season is about the people we love, the laughter we share and the moments we remember. We are truly grateful you are part of our community this year.\n\nMay your home be full of warmth, rest and good company. Karibu anytime, we are always happy to see you.\n\nWarm wishes from all of us at {{2}}. Happy holidays!",
+    "example": ["Wanjiku", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_new_year_v3",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, warmer wording for every business type (params: first_name, year, sender_name)",
+    "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! Thank you for being part of our story this year. Whatever {{2}} holds for you, the big wins and the quiet moments, we hope it brings good health, peace and plenty to celebrate.\n\nWe look forward to seeing you again soon. All of us at {{3}} wish you a happy New Year!",
+    "example": ["Wanjiku", "2027", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_birthday_v1",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: a contact's birthday greeting (params: first_name, sender_name)",
+    "body": "Happy birthday, {{1}}!\n\nToday is all about you. We hope your day is full of laughter, love and the people who matter most to you. Thank you for being part of our community, it truly means a lot to us.\n\nHeri ya siku ya kuzaliwa from all of us at {{2}}. Have a wonderful year ahead!",
+    "example": ["Wanjiku", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
     "name": "broadcast_update_v1",
     "category": "MARKETING",
     "language": "en_US",

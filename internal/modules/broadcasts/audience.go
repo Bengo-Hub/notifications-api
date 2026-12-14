@@ -89,15 +89,18 @@ type AuthReach struct {
 	// ExcludedTenants are partner and internal tenants platform broadcasts never reach: a tenant
 	// whose slug or name contains one of these (case-insensitive) is left out.
 	ExcludedTenants []string
+	// MoreExcluded, when set, adds the platform setting broadcasts.excluded_tenants (edited on the
+	// platform settings page), read once per page so a change applies to the next page sent.
+	MoreExcluded func(ctx context.Context) []string
 }
 
-// excluded is true for the platform tenant and for any tenant matching ExcludedTenants.
-func (a *AuthReach) excluded(p Person) bool {
+// excluded is true for the platform tenant and for any tenant matching ExcludedTenants or more.
+func (a *AuthReach) excluded(p Person, more []string) bool {
 	if p.RecipientTenantID != nil && p.RecipientTenantID.String() == a.PlatformTenantID {
 		return true
 	}
 	hay := strings.ToLower(p.Slug + " " + p.BusinessName)
-	for _, term := range a.ExcludedTenants {
+	for _, term := range append(append([]string(nil), a.ExcludedTenants...), more...) {
 		if term = strings.ToLower(strings.TrimSpace(term)); term != "" && strings.Contains(hay, term) {
 			return true
 		}
@@ -136,9 +139,13 @@ func (a *AuthReach) Page(ctx context.Context, audience map[string]any, _ *uuid.U
 	if err != nil {
 		return nil, "", err
 	}
+	var more []string
+	if a.MoreExcluded != nil {
+		more = a.MoreExcluded(ctx)
+	}
 	kept := people[:0]
 	for _, p := range people {
-		if !a.excluded(p) {
+		if !a.excluded(p, more) {
 			kept = append(kept, p)
 		}
 	}

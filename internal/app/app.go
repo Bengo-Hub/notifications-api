@@ -34,6 +34,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/fxrate"
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/erpcalendar"
+	entserviceconfig "github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	enttenant "github.com/bengobox/notifications-api/internal/ent/tenant"
 	handlers "github.com/bengobox/notifications-api/internal/http/handlers"
 	identityhandler "github.com/bengobox/notifications-api/internal/http/handlers/identity"
@@ -256,7 +257,15 @@ func New(ctx context.Context) (*App, error) {
 		&broadcasts.Drafter{Client: entClient, Occasions: occasionSvc, PlatformID: platformIDStr, Log: log},
 		occasionSvc,
 		suppressionSvc,
-		broadcasts.DefaultResolvers(broadcasts.ResolverConfig{AuthAPI: cfg.Services.AuthAPI, MarketflowAPI: cfg.Services.MarketflowAPI, MaskaniAPI: cfg.Services.MaskaniAPI, APIKey: cfg.Security.APIKey, PlatformTenantID: platformIDStr, ExcludedTenants: cfg.Services.BroadcastExcludedTenants}),
+		broadcasts.DefaultResolvers(broadcasts.ResolverConfig{AuthAPI: cfg.Services.AuthAPI, MarketflowAPI: cfg.Services.MarketflowAPI, MaskaniAPI: cfg.Services.MaskaniAPI, APIKey: cfg.Security.APIKey, PlatformTenantID: platformIDStr, ExcludedTenants: cfg.Services.BroadcastExcludedTenants,
+			MoreExcluded: func(ctx context.Context) []string {
+				// Platform setting broadcasts.excluded_tenants: comma separated slugs or names.
+				row, err := entClient.ServiceConfig.Query().Where(entserviceconfig.ConfigKey("broadcasts.excluded_tenants"), entserviceconfig.TenantIDIsNil()).Only(ctx)
+				if err != nil {
+					return nil
+				}
+				return strings.Split(row.ConfigValue, ",")
+			}}),
 		log).WithCompose(cfg.Services.MarketflowAPI, cfg.Services.MarketflowAI, cfg.Security.APIKey)
 
 	deviceTokenHandler := handlers.NewDeviceTokenHandler(log, entClient)

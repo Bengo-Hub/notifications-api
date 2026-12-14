@@ -16,6 +16,7 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/ent"
 	entoccasion "github.com/bengobox/notifications-api/internal/ent/occasion"
+	enttenant "github.com/bengobox/notifications-api/internal/ent/tenant"
 )
 
 //go:embed catalog.json
@@ -38,7 +39,16 @@ type Settings struct {
 	SendTime         string    `json:"send_time,omitempty"`  // HH:MM local, default 09:00
 	WhatsAppTemplate string    `json:"whatsapp_template,omitempty"`
 	Variants         []Variant `json:"variants"`
+	// TenantDefaultOn (catalogue rows only): every tenant that has not saved its own choice gets
+	// this occasion switched on with auto send, inherited, never copied into a tenant row (owner,
+	// 14 December 2026). Credits and plan limits still gate each channel at send time.
+	// A pointer, so an update that leaves it out keeps the stored value and an explicit false
+	// switches it off.
+	TenantDefaultOn *bool `json:"tenant_default_on,omitempty"`
 }
+
+// DefaultOnForTenants reports the catalogue flag.
+func (s Settings) DefaultOnForTenants() bool { return s.TenantDefaultOn != nil && *s.TenantDefaultOn }
 
 // View is an occasion as a sender sees it: the catalogue row merged with their own settings.
 type View struct {
@@ -76,6 +86,7 @@ type catalogEntry struct {
 	Channels         []string       `json:"channels"`
 	WhatsAppTemplate string         `json:"whatsapp_template"`
 	Variants         []Variant      `json:"variants"`
+	TenantDefaultOn  bool           `json:"tenant_default_on"`
 }
 
 // Service reads and writes occasions.
@@ -154,6 +165,9 @@ func (s *Service) Seed(ctx context.Context) error {
 	if err := s.upgradeTemplates(ctx); err != nil {
 		return err
 	}
+	if err := s.backfillTenantDefaults(ctx, entries); err != nil {
+		return err
+	}
 	for _, e := range entries {
 		if have[e.Key] {
 			continue
@@ -161,7 +175,7 @@ func (s *Service) Seed(ctx context.Context) error {
 		if err := RuleFromMap(e.Rule).Validate(); err != nil {
 			return fmt.Errorf("catalog %s: %w", e.Key, err)
 		}
-		meta := settingsToMap(Settings{Enabled: e.Enabled, Channels: e.Channels, WhatsAppTemplate: e.WhatsAppTemplate, Variants: e.Variants})
+		meta := settingsToMap(Settings{Enabled: e.Enabled, Channels: e.Channels, WhatsAppTemplate: e.WhatsAppTemplate, Variants: e.Variants, TenantDefaultOn: &e.TenantDefaultOn})
 		c := s.client.Occasion.Create().
 			SetKey(e.Key).SetName(e.Name).SetCountry(e.Country).SetRule(e.Rule).
 			SetLeadDays(orDefault(e.LeadDays, 14)).SetDurationDays(orDefault(e.DurationDays, 1)).
@@ -184,13 +198,48 @@ func (s *Service) Seed(ctx context.Context) error {
 var supersededTemplates = map[string]string{
 	"occasion_customer_service_week_v1": "occasion_customer_service_week_v3",
 	"occasion_customer_service_week_v2": "occasion_customer_service_week_v3",
-	"occasion_new_year_v1":              "occasion_new_year_v2",
+	"occasion_new_year_v1":              "occasion_new_year_v3",
+	"occasion_new_year_v2":              "occasion_new_year_v3",
 	"occasion_idd_v1":                   "occasion_idd_v2",
 	"occasion_easter_v1":                "occasion_easter_v2",
 	"occasion_labour_day_v1":            "occasion_labour_day_v3",
 	"occasion_labour_day_v2":            "occasion_labour_day_v3",
 	"occasion_national_day_v1":          "occasion_national_day_v2",
-	"occasion_christmas_v1":             "occasion_christmas_v2",
+	"occasion_christmas_v1":             "occasion_christmas_v3",
+	"occasion_christmas_v2":             "occasion_christmas_v3",
+}
+
+// backfillTenantDefaults writes tenant_default_on onto existing catalogue rows that have never
+// carried the key, so the catalogue's default reaches rows seeded before it existed. A row whose
+// metadata already has the key (a platform admin switched it either way) is never touched.
+func (s *Service) backfillTenantDefaults(ctx context.Context, entries []catalogEntry) error {
+	want := map[string]bool{}
+	for _, e := range entries {
+		if e.TenantDefaultOn {
+			want[e.Key] = true
+		}
+	}
+	rows, err := s.client.Occasion.Query().Where(entoccasion.TenantIDIsNil()).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, o := range rows {
+		if !want[o.Key] {
+			continue
+		}
+		if _, set := o.Metadata["tenant_default_on"]; set {
+			continue
+		}
+		meta := map[string]any{}
+		for k, v := range o.Metadata {
+			meta[k] = v
+		}
+		meta["tenant_default_on"] = true
+		if err := s.client.Occasion.UpdateOneID(o.ID).SetMetadata(meta).Exec(ctx); err != nil {
+			return fmt.Errorf("default occasion %s on for tenants: %w", o.Key, err)
+		}
+	}
+	return nil
 }
 
 // ReplacementTemplate returns the template that replaces a superseded name.
@@ -255,8 +304,10 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 		v := withGazetted(toView(c), fill)
 		v.CatalogRowID = c.ID
 		if tenantID != nil {
-			v.Settings.Enabled = false
-			v.Settings.AutoSend = false
+			on := v.Settings.DefaultOnForTenants() // the catalogue's Enabled is the platform's own send
+			v.Settings.Enabled = on
+			v.Settings.AutoSend = on
+			v.Settings.TenantDefaultOn = nil
 			catalogVariants := v.Settings.Variants
 			var own Settings
 			if o, ok := byKey[c.Key]; ok {
@@ -461,6 +512,52 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 		}
 		tid := *o.TenantID
 		add(v, &tid)
+	}
+	// Inherited defaults: catalogue occasions marked tenant_default_on reach every active tenant
+	// that has no row of its own for them. Only occasions due now are expanded, so the work is
+	// (due occasions x tenants), a handful of rows a day.
+	var dueDefaults []*ent.Occasion
+	for _, c := range catalog {
+		cv := toView(c)
+		if !cv.Settings.DefaultOnForTenants() {
+			continue
+		}
+		cv.Settings.Enabled = true // probe the date only; the platform's own switch is separate
+		before := len(out)
+		add(cv, nil)
+		if len(out) > before {
+			out = out[:before]
+			dueDefaults = append(dueDefaults, c)
+		}
+	}
+	if len(dueDefaults) == 0 {
+		return out, nil
+	}
+	has := map[string]bool{}
+	for _, o := range tenantRows {
+		has[o.TenantID.String()+"/"+o.Key] = true
+	}
+	tenants, err := s.client.Tenant.Query().Where(enttenant.Status("active")).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tenants {
+		for _, c := range dueDefaults {
+			if has[t.ID.String()+"/"+c.Key] {
+				continue
+			}
+			v := toView(c)
+			v.Settings.Enabled = true
+			v.Settings.AutoSend = true
+			v.Settings.TenantDefaultOn = nil
+			uc := ""
+			if t.UseCase != nil {
+				uc = *t.UseCase
+			}
+			v.Settings.Variants = tailorVariants(v.Settings.Variants, nil, uc, c.Key)
+			tid := t.ID
+			add(v, &tid)
+		}
 	}
 	return out, nil
 }

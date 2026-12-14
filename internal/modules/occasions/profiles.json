@@ -117,100 +117,161 @@
   "hospitality": {
     "new_year": [
       {
-        "subject": "Happy New Year from {sender_name}",
-        "body": "Dear {first_name}, happy New Year. Thank you for every meal, drink and evening you shared with us. We look forward to hosting you again in {year}.",
-        "sms": "Happy New Year, {first_name}. Thank you for dining with us. We look forward to hosting you in {year}. {sender_name}"
+        "subject": "Heri ya Mwaka Mpya, {first_name}",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! A fresh year is a fresh table, and we are holding a seat for you. Whatever {year} brings, the big wins and the quiet Sundays, we hope you get to celebrate them with good food and the people who make you laugh. Thank you for being part of the {sender_name} family. We cannot wait to see you soon.",
+        "sms": "Heri ya Mwaka Mpya {first_name}! To good food, good people and big wins in {year}. Your seat is waiting. {sender_name}"
+      },
+      {
+        "subject": "A seat for you in {year}, {first_name}",
+        "body": "Dear {first_name}, happy New Year! New goals, new plans, same good vibes. Whenever you want to mark a win, catch up with friends or simply treat yourself, our doors are open and the kitchen is warm. From all of us at {sender_name}, karibu {year}.",
+        "sms": "Happy New Year {first_name}! New goals, same good vibes. Whenever you need a treat in {year}, karibu sana. {sender_name}"
       }
     ],
     "christmas": [
       {
-        "subject": "Merry Christmas from {sender_name}",
-        "body": "Dear {first_name}, merry Christmas. Thank you for spending your evenings with us this year. We wish you a festive season full of good food and good company.",
-        "sms": "Merry Christmas, {first_name}. Thank you for spending your evenings with us. {sender_name}"
+        "subject": "Merry Christmas, {first_name}",
+        "body": "Dear {first_name}, Merry Christmas and Heri ya Krismasi! This season is about the people around your table, the laughter, the stories and that one dish everyone waits for. We are grateful you are part of the {sender_name} family, and we hope your home is full of warmth, good food and good company. Whenever you want to celebrate, karibu sana. We will be happy to see you.",
+        "sms": "Heri ya Krismasi {first_name}! May your table be full of laughter, good food and the people you love. Karibu! {sender_name}"
+      },
+      {
+        "subject": "Warm wishes for the festive season",
+        "body": "Dear {first_name}, as the year winds down, we are thinking of you and wishing you a festive season full of rest, joy and good company. Thank you for being part of our story this year. Celebrate well, eat well and if you are around, pass by and let us spoil you a little. Merry Christmas from all of us at {sender_name}.",
+        "sms": "Merry Christmas {first_name}! Rest, eat well and celebrate with your people. Pass by and let us spoil you. {sender_name}"
       }
     ],
     "easter": [
       {
         "subject": "Happy Easter, {first_name}",
-        "body": "Dear {first_name}, we wish you a peaceful Easter with the people you love. From all of us at {sender_name}.",
-        "sms": "A peaceful Easter to you and your family, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Easter! May this weekend bring you peace, hope and long, slow meals with the people you love. Whether you are travelling upcountry or staying in town, we wish you a restful holiday. Pasaka njema from all of us at {sender_name}.",
+        "sms": "Pasaka njema {first_name}! Peace, hope and long meals with your people this Easter. With love, {sender_name}"
       }
     ],
     "idd_ul_fitr": [
       {
         "subject": "Eid Mubarak, {first_name}",
-        "body": "Dear {first_name}, Eid Mubarak. May this Idd-ul-Fitr bring peace, joy and blessings to you and your family. Warm wishes from {sender_name}.",
-        "sms": "Eid Mubarak, {first_name}. Warm wishes from {sender_name}."
+        "body": "Dear {first_name}, Eid Mubarak! As the month of Ramadhan ends, may this Idd-ul-Fitr fill your home with peace, blessings and a table full of the people you love. We are grateful to share this season with you. Warm wishes from all of us at {sender_name}.",
+        "sms": "Eid Mubarak {first_name}! May Idd-ul-Fitr bring peace, blessings and a full table to your home. {sender_name}"
       }
     ],
     "idd_ul_azha": [
       {
         "subject": "Eid Mubarak, {first_name}",
-        "body": "Dear {first_name}, Eid Mubarak. May this Idd-ul-Azha bring you and your family peace, joy and blessings. Warm wishes from {sender_name}.",
-        "sms": "Eid Mubarak, {first_name}. Warm wishes from {sender_name}."
+        "body": "Dear {first_name}, Eid Mubarak! May this Idd-ul-Azha bring you and your family peace, gratitude and plenty to share. We are thankful to have you in our community. Warm wishes from all of us at {sender_name}.",
+        "sms": "Eid Mubarak {first_name}! Peace, gratitude and plenty to share this Idd-ul-Azha. {sender_name}"
       }
     ],
     "labour_day": [
       {
         "subject": "Happy Labour Day, {first_name}",
-        "body": "Dear {first_name}, happy Labour Day. You have earned a good rest and a good meal today. From all of us at {sender_name}.",
-        "sms": "Happy Labour Day, {first_name}. Enjoy a well earned rest. {sender_name}"
+        "body": "Dear {first_name}, happy Labour Day! You work hard, and today is for resting, recharging and treating yourself to something good. Put your feet up, enjoy the holiday, and remember you deserve it. From all of us at {sender_name}.",
+        "sms": "Happy Labour Day {first_name}! You work hard, so rest well and treat yourself today. You deserve it. {sender_name}"
       }
     ],
     "madaraka_day": [
       {
         "subject": "Happy Madaraka Day, {first_name}",
-        "body": "Dear {first_name}, happy Madaraka Day. Enjoy the holiday with family and friends. From all of us at {sender_name}.",
-        "sms": "Happy Madaraka Day, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Madaraka Day! Today we celebrate the freedom to build our own way, and we are proud to be a small part of your Kenya. Enjoy the holiday with family and friends. From all of us at {sender_name}.",
+        "sms": "Happy Madaraka Day {first_name}! Enjoy the holiday with your people. Proud to be part of your Kenya. {sender_name}"
       }
     ],
     "mazingira_day": [
       {
         "subject": "Happy Mazingira Day, {first_name}",
-        "body": "Dear {first_name}, happy Mazingira Day. Here is to a greener Kenya, from all of us at {sender_name}.",
-        "sms": "Happy Mazingira Day, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Mazingira Day! Here is to clean air, green spaces and a Kenya our children will love. Plant a tree, take a walk, enjoy the outdoors. From all of us at {sender_name}.",
+        "sms": "Happy Mazingira Day {first_name}! Here is to a greener Kenya. Enjoy the outdoors today. {sender_name}"
       }
     ],
     "mashujaa_day": [
       {
         "subject": "Happy Mashujaa Day, {first_name}",
-        "body": "Dear {first_name}, happy Mashujaa Day. Today we honour Kenya's heroes. Enjoy the holiday with the people you love. From all of us at {sender_name}.",
-        "sms": "Happy Mashujaa Day, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Mashujaa Day! Today we honour Kenya's heroes, and the everyday heroes too: the parents, friends and hustlers who keep things moving. That includes you. Enjoy the holiday with the people you love. From all of us at {sender_name}.",
+        "sms": "Happy Mashujaa Day {first_name}! Today we honour Kenya's heroes, everyday heroes like you included. {sender_name}"
       }
     ],
     "jamhuri_day": [
       {
         "subject": "Happy Jamhuri Day, {first_name}",
-        "body": "Dear {first_name}, happy Jamhuri Day. We celebrate Kenya's independence with you and wish you a relaxed holiday with good food and good company. From all of us at {sender_name}.",
-        "sms": "Happy Jamhuri Day, {first_name}. Enjoy the holiday. {sender_name}"
+        "body": "Dear {first_name}, happy Jamhuri Day! We celebrate Kenya's independence with you and wish you a relaxed holiday full of good food, good music and good company. Thank you for being part of the {sender_name} family.",
+        "sms": "Happy Jamhuri Day {first_name}! Good food, good music and good company to you today. {sender_name}"
       }
     ],
     "customer_service_week": [
       {
         "subject": "Thank you, {first_name}",
-        "body": "Dear {first_name}, this Customer Service Week we want to thank you for choosing us. Every visit and every bit of feedback helps us serve you better. From the whole team at {sender_name}.",
-        "sms": "Dear {first_name}, thank you for every visit and every bit of feedback. {sender_name}"
+        "body": "Dear {first_name}, this Customer Service Week we simply want to say asante. Every visit, every order and every bit of feedback helps us serve you better, and we take none of it for granted. From the whole team at {sender_name}.",
+        "sms": "Asante {first_name}! Every visit and every bit of feedback helps us serve you better. Happy Customer Service Week. {sender_name}"
       }
     ],
     "valentines_day": [
       {
         "subject": "Happy Valentine's Day, {first_name}",
-        "body": "Dear {first_name}, happy Valentine's Day. We hope you spend it with someone special. From all of us at {sender_name}.",
-        "sms": "Happy Valentine's Day, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Valentine's Day! Love comes in many flavours: a partner, a best friend, family or a little time for yourself. However you celebrate, we hope today feels special. From all of us at {sender_name}.",
+        "sms": "Happy Valentine's {first_name}! Partner, friends, family or self love, we hope today feels special. {sender_name}"
       }
     ],
     "mothers_day": [
       {
         "subject": "Happy Mother's Day, {first_name}",
-        "body": "Dear {first_name}, happy Mother's Day to you and to the mothers in your life. From all of us at {sender_name}.",
-        "sms": "Happy Mother's Day, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Mother's Day to you and to every mum, aunty and grandma who keeps the family together. They deserve to be spoilt today. From all of us at {sender_name}.",
+        "sms": "Happy Mother's Day {first_name}! To every mum, aunty and shosh who holds the family together. {sender_name}"
       }
     ],
     "fathers_day": [
       {
         "subject": "Happy Father's Day, {first_name}",
-        "body": "Dear {first_name}, happy Father's Day to you and to the fathers in your life. From all of us at {sender_name}.",
-        "sms": "Happy Father's Day, {first_name}. {sender_name}"
+        "body": "Dear {first_name}, happy Father's Day to you and to every dad, uncle and guka who shows up for the family. Today is a good day to say thank you over a good meal. From all of us at {sender_name}.",
+        "sms": "Happy Father's Day {first_name}! To every dad, uncle and guka who shows up for the family. {sender_name}"
+      }
+    ]
+  },
+  "retail": {
+    "new_year": [
+      {
+        "subject": "Heri ya Mwaka Mpya, {first_name}",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Thank you for trusting {sender_name} this past year. We hope {year} brings you good health, new wins and everything on your list. Whenever you need something, we will be right here, ready to help you find it.",
+        "sms": "Heri ya Mwaka Mpya {first_name}! Good health and new wins in {year}. We are here whenever you need us. {sender_name}"
+      }
+    ],
+    "christmas": [
+      {
+        "subject": "Merry Christmas, {first_name}",
+        "body": "Dear {first_name}, Merry Christmas and Heri ya Krismasi! This season is about family, gifts given with love and moments you will remember. We are grateful to have you as part of the {sender_name} family, and we wish you a joyful, restful holiday. Karibu anytime.",
+        "sms": "Heri ya Krismasi {first_name}! Wishing you family, joy and gifts given with love. Karibu anytime. {sender_name}"
+      }
+    ],
+    "easter": [
+      {
+        "subject": "Happy Easter, {first_name}",
+        "body": "Dear {first_name}, happy Easter! May this season bring you peace, hope and time with the people you love. Pasaka njema from all of us at {sender_name}.",
+        "sms": "Pasaka njema {first_name}! Peace and hope to you and your family. {sender_name}"
+      }
+    ],
+    "jamhuri_day": [
+      {
+        "subject": "Happy Jamhuri Day, {first_name}",
+        "body": "Dear {first_name}, happy Jamhuri Day! We celebrate Kenya's independence with you and wish you a relaxed holiday with your family. Thank you for being part of the {sender_name} family.",
+        "sms": "Happy Jamhuri Day {first_name}! Enjoy the holiday with your family. {sender_name}"
+      }
+    ],
+    "valentines_day": [
+      {
+        "subject": "Happy Valentine's Day, {first_name}",
+        "body": "Dear {first_name}, happy Valentine's Day! Whoever you are celebrating today, a partner, family, friends or yourself, we hope it feels special. From all of us at {sender_name}.",
+        "sms": "Happy Valentine's {first_name}! Partner, family, friends or self love, we hope today feels special. {sender_name}"
+      }
+    ],
+    "mothers_day": [
+      {
+        "subject": "Happy Mother's Day, {first_name}",
+        "body": "Dear {first_name}, happy Mother's Day to you and to every mum, aunty and grandma who holds the family together. From all of us at {sender_name}.",
+        "sms": "Happy Mother's Day {first_name}! To every mum, aunty and shosh who holds the family together. {sender_name}"
+      }
+    ],
+    "fathers_day": [
+      {
+        "subject": "Happy Father's Day, {first_name}",
+        "body": "Dear {first_name}, happy Father's Day to you and to every dad, uncle and guka who shows up for the family. From all of us at {sender_name}.",
+        "sms": "Happy Father's Day {first_name}! To every dad, uncle and guka who shows up for the family. {sender_name}"
       }
     ]
   }

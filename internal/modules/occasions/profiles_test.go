@@ -66,7 +66,7 @@ func TestTailorVariants(t *testing.T) {
 	if got := tailorVariants(catalog, own, "gift_registry", "christmas"); got[0].Body != "my words" {
 		t.Fatal("a tenant's own words always win")
 	}
-	if got := tailorVariants(catalog, nil, "retail", "christmas"); got[0].Body != catalog[0].Body {
+	if got := tailorVariants(catalog, nil, "axle_load_enforcement", "christmas"); got[0].Body != catalog[0].Body {
 		t.Fatal("a business type with no wording keeps the catalogue")
 	}
 	if got := tailorVariants(catalog, nil, "", "christmas"); got[0].Body != catalog[0].Body {

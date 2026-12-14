@@ -26,13 +26,15 @@ type ResolverConfig struct {
 	PlatformTenantID string
 	// ExcludedTenants never receive platform broadcasts (see AuthReach.ExcludedTenants).
 	ExcludedTenants []string
+	// MoreExcluded reads the platform setting broadcasts.excluded_tenants (see AuthReach).
+	MoreExcluded func(ctx context.Context) []string
 }
 
 // DefaultResolvers is the one place audience types are wired, used by both the API (estimates)
 // and the worker (sending), so the two never disagree about who an audience is.
 func DefaultResolvers(c ResolverConfig) map[string]Resolver {
 	client := &http.Client{Timeout: 25 * time.Second}
-	auth := &AuthReach{BaseURL: c.AuthAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID, ExcludedTenants: c.ExcludedTenants}
+	auth := &AuthReach{BaseURL: c.AuthAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID, ExcludedTenants: c.ExcludedTenants, MoreExcluded: c.MoreExcluded}
 	return map[string]Resolver{
 		AudiencePlatformTenants: auth,
 		AudienceTenantUsers:     &AuthStaff{Reach: auth},

@@ -29,6 +29,7 @@
   },
   {
     "key": "new_year",
+    "tenant_default_on": true,
     "name": "New Year",
     "country": "",
     "rule": {"type": "fixed", "month": 1, "day": 1},
@@ -56,6 +57,7 @@
   },
   {
     "key": "idd_ul_fitr",
+    "tenant_default_on": true,
     "name": "Idd-ul-Fitr",
     "country": "KE",
     "rule": {"type": "explicit", "dates": {"2026": "2026-03-20"}},
@@ -78,6 +80,7 @@
   },
   {
     "key": "easter",
+    "tenant_default_on": true,
     "name": "Easter",
     "country": "",
     "rule": {"type": "easter_offset", "days": -2},
@@ -101,6 +104,7 @@
   },
   {
     "key": "labour_day",
+    "tenant_default_on": true,
     "name": "Labour Day",
     "country": "KE",
     "rule": {"type": "fixed", "month": 5, "day": 1},
@@ -123,6 +127,7 @@
   },
   {
     "key": "idd_ul_azha",
+    "tenant_default_on": true,
     "name": "Idd-ul-Azha",
     "country": "KE",
     "rule": {"type": "explicit", "dates": {"2026": "2026-05-27"}},
@@ -145,6 +150,7 @@
   },
   {
     "key": "madaraka_day",
+    "tenant_default_on": true,
     "name": "Madaraka Day",
     "country": "KE",
     "rule": {"type": "fixed", "month": 6, "day": 1},
@@ -184,6 +190,7 @@
   },
   {
     "key": "mashujaa_day",
+    "tenant_default_on": true,
     "name": "Mashujaa Day",
     "country": "KE",
     "rule": {"type": "fixed", "month": 10, "day": 20},
@@ -206,6 +213,7 @@
   },
   {
     "key": "jamhuri_day",
+    "tenant_default_on": true,
     "name": "Jamhuri Day",
     "country": "KE",
     "rule": {"type": "fixed", "month": 12, "day": 12},
@@ -228,6 +236,7 @@
   },
   {
     "key": "christmas",
+    "tenant_default_on": true,
     "name": "Christmas and Utamaduni Day",
     "country": "",
     "rule": {"type": "fixed", "month": 12, "day": 25},
@@ -257,6 +266,7 @@
   },
   {
     "key": "valentines_day",
+    "tenant_default_on": true,
     "name": "Valentine's Day",
     "country": "",
     "rule": {"type": "fixed", "month": 2, "day": 14},
@@ -274,6 +284,7 @@
   },
   {
     "key": "mothers_day",
+    "tenant_default_on": true,
     "name": "Mother's Day",
     "country": "",
     "rule": {"type": "nth_weekday", "month": 5, "weekday": 0, "n": 2},
@@ -291,6 +302,7 @@
   },
   {
     "key": "fathers_day",
+    "tenant_default_on": true,
     "name": "Father's Day",
     "country": "",
     "rule": {"type": "nth_weekday", "month": 6, "weekday": 0, "n": 3},
