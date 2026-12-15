@@ -301,6 +301,7 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 						wa.Get("/", whatsappInbox.ListConversations)
 						wa.Get("/stream", whatsappInbox.StreamInbox)
 						wa.Get("/ticketing", whatsappInbox.TicketingStatus)
+						wa.Get("/{conversationId}", whatsappInbox.GetConversation)
 						wa.Get("/{conversationId}/messages", whatsappInbox.ListMessages)
 						wa.Post("/{conversationId}/read", whatsappInbox.MarkRead)
 						wa.Group(func(reply chi.Router) {

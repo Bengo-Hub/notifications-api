@@ -447,6 +447,10 @@ func main() {
 	}
 	broadcastEngine.Start(ctx)
 
+	// Monthly WhatsApp inbox archive: last month's messages zipped, emailed to the tenant's
+	// admins, then deleted (docs/whatsapp-inbox-archive.md).
+	startInboxArchive(ctx, client, pm, cfg, platformIDStr, nilIfTyped(redisClient), logg)
+
 	// Start fleet lifecycle event consumer (logistics-service → email notifications)
 	startFleetConsumer(ctx, nc, js, cfg, tr, logg)
 

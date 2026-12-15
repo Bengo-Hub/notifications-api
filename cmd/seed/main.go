@@ -96,6 +96,7 @@ func main() {
 
 	// ── Phase 6: Service configs ────────────────────────────────────────
 	seedServiceConfigs(ctx, client)
+	seedSettingsOnce(ctx, client)
 
 	// ── Phase 7: Templates — scan filesystem and seed into DB ───────────
 	seedTemplates(ctx, client, cfg.Templates.Directory)
@@ -672,6 +673,28 @@ func seedServiceConfigs(ctx context.Context, client *ent.Client) {
 			fmt.Printf("    service config: %s = %s\n", c.configKey, c.configValue)
 		} else {
 			fmt.Printf("    ! service config %s: %v\n", c.configKey, err)
+		}
+	}
+}
+
+// seedSettingsOnce creates platform settings that an admin may change later. Unlike the list
+// above, an existing row is never overwritten, so a reseed cannot undo the admin's choice.
+func seedSettingsOnce(ctx context.Context, client *ent.Client) {
+	rows := []struct{ key, value, typ, desc string }{
+		{"whatsapp.inbox_archive.enabled", "true", "bool", "Monthly WhatsApp inbox archive: on the 1st each tenant's messages older than the retention are emailed to its admins as a zip, then deleted. A tenant row overrides this default."},
+		{"whatsapp.inbox_archive.retention_months", "1", "int", "Calendar months of WhatsApp inbox messages kept, the current month included (1 = archive and delete last month on the 1st; maximum 24). A tenant row overrides this default."},
+	}
+	for _, r := range rows {
+		exists, err := client.ServiceConfig.Query().
+			Where(serviceconfig.ConfigKey(r.key), serviceconfig.TenantIDIsNil()).
+			Exist(ctx)
+		if err != nil || exists {
+			continue
+		}
+		if err := client.ServiceConfig.Create().
+			SetConfigKey(r.key).SetConfigValue(r.value).SetConfigType(r.typ).SetDescription(r.desc).
+			Exec(ctx); err != nil {
+			fmt.Printf("    ! service config %s: %v\n", r.key, err)
 		}
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/config"
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/devicetoken"
+	"github.com/bengobox/notifications-api/internal/ent/predicate"
 	entrole "github.com/bengobox/notifications-api/internal/ent/role"
 	entuser "github.com/bengobox/notifications-api/internal/ent/user"
 	"github.com/bengobox/notifications-api/internal/ent/whatsappconversation"
@@ -213,7 +214,9 @@ func (s *Service) RecordInbound(ctx context.Context, tenantID uuid.UUID, phoneNu
 
 // RecordStatusUpdate updates an outbound message's delivery status from Meta's status webhook.
 // Best-effort: a status event for a message sent through the template/notification pipeline
-// (not through this inbox) simply won't be found, which is expected, not an error.
+// (not through this inbox) simply won't be found, which is expected, not an error. Meta does not
+// promise ordered delivery of status webhooks, so a late "delivered" never replaces "read" (see
+// statusAdvances). The open inbox is told so its ticks update live.
 func (s *Service) RecordStatusUpdate(ctx context.Context, waMessageID, status string) error {
 	if waMessageID == "" {
 		return nil
@@ -224,8 +227,35 @@ func (s *Service) RecordStatusUpdate(ctx context.Context, waMessageID, status st
 	if err != nil {
 		return nil // not found (or not ours) — no-op, not an error
 	}
-	_, err = msg.Update().SetStatus(status).Save(ctx)
-	return err
+	if !statusAdvances(msg.Status, status) {
+		return nil
+	}
+	if _, err = msg.Update().SetStatus(status).Save(ctx); err != nil {
+		return err
+	}
+	s.broadcast(msg.TenantID, msg.ConversationID)
+	return nil
+}
+
+// statusRank orders Meta's outbound statuses. failed is final from any earlier state.
+var statusRank = map[string]int{"queued": 1, "sent": 2, "delivered": 3, "read": 4, "failed": 5}
+
+// statusAdvances reports whether next may replace current. Unknown statuses are stored as they
+// come so a new Meta status is never dropped.
+func statusAdvances(current, next string) bool {
+	next = strings.ToLower(strings.TrimSpace(next))
+	if next == "" || next == current {
+		return false
+	}
+	cr, cok := statusRank[current]
+	nr, nok := statusRank[next]
+	if !cok || !nok {
+		return true
+	}
+	if current == "failed" {
+		return false
+	}
+	return nr > cr
 }
 
 func (s *Service) findOrCreateConversation(ctx context.Context, tenantID uuid.UUID, phoneNumberID, customerWaID, contactName string) (*ent.WhatsAppConversation, error) {
@@ -252,11 +282,23 @@ func (s *Service) findOrCreateConversation(ctx context.Context, tenantID uuid.UU
 	return create.Save(ctx)
 }
 
-// ListConversations returns a tenant's conversations, most recently active first.
-func (s *Service) ListConversations(ctx context.Context, tenantID uuid.UUID, p pagination.Params) ([]*ent.WhatsAppConversation, int, error) {
+// ListConversations returns a tenant's conversations, most recently active first. search, when
+// set, matches the customer's name, phone number or last message (case-insensitive).
+func (s *Service) ListConversations(ctx context.Context, tenantID uuid.UUID, search string, p pagination.Params) ([]*ent.WhatsAppConversation, int, error) {
 	q := s.client.WhatsAppConversation.Query().
 		Where(whatsappconversation.TenantID(tenantID)).
 		Order(ent.Desc(whatsappconversation.FieldLastMessageAt))
+	if term := strings.TrimSpace(truncateRunes(search, 100)); term != "" {
+		or := []predicate.WhatsAppConversation{
+			whatsappconversation.CustomerNameContainsFold(term),
+			whatsappconversation.LastMessagePreviewContainsFold(term),
+		}
+		// Phone numbers are stored as bare digits; "+254 712" still finds 254712...
+		if digits := NormalizeWaID(term); digits != "" {
+			or = append(or, whatsappconversation.CustomerWaIDContains(digits))
+		}
+		q = q.Where(whatsappconversation.Or(or...))
+	}
 
 	total, err := q.Clone().Count(ctx)
 	if err != nil {
@@ -290,14 +332,75 @@ func (s *Service) ListMessages(ctx context.Context, tenantID, conversationID uui
 	return data, total, nil
 }
 
-// MarkRead zeroes a conversation's unread counter.
+// GetConversation returns one conversation of the tenant, ErrNotFound for another tenant's.
+func (s *Service) GetConversation(ctx context.Context, tenantID, conversationID uuid.UUID) (*ent.WhatsAppConversation, error) {
+	return s.getOwnedConversation(ctx, tenantID, conversationID)
+}
+
+// ErrBadCursor is returned when a before cursor is not a message of the conversation.
+var ErrBadCursor = errors.New("before is not a message of this conversation")
+
+// MaxPageSize caps one page of messages.
+const MaxPageSize = 100
+
+// ListMessagesBefore returns up to limit messages older than the message before (the newest
+// ones when before is uuid.Nil), in reading order (oldest first), and whether older ones remain.
+// The order is (created_at, id) so two messages stored in the same instant never repeat or vanish
+// between pages.
+func (s *Service) ListMessagesBefore(ctx context.Context, tenantID, conversationID, before uuid.UUID, limit int) ([]*ent.WhatsAppMessage, bool, error) {
+	if _, err := s.getOwnedConversation(ctx, tenantID, conversationID); err != nil {
+		return nil, false, err
+	}
+	if limit <= 0 || limit > MaxPageSize {
+		limit = MaxPageSize
+	}
+	q := s.client.WhatsAppMessage.Query().
+		Where(whatsappmessage.ConversationID(conversationID), whatsappmessage.TenantID(tenantID))
+	if before != uuid.Nil {
+		cur, err := s.client.WhatsAppMessage.Query().
+			Where(whatsappmessage.ID(before), whatsappmessage.ConversationID(conversationID), whatsappmessage.TenantID(tenantID)).
+			Only(ctx)
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return nil, false, ErrBadCursor
+			}
+			return nil, false, err
+		}
+		q = q.Where(whatsappmessage.Or(
+			whatsappmessage.CreatedAtLT(cur.CreatedAt),
+			whatsappmessage.And(whatsappmessage.CreatedAt(cur.CreatedAt), whatsappmessage.IDLT(cur.ID)),
+		))
+	}
+	rows, err := q.Order(ent.Desc(whatsappmessage.FieldCreatedAt), ent.Desc(whatsappmessage.FieldID)).
+		Limit(limit + 1).
+		All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
+		rows[i], rows[j] = rows[j], rows[i]
+	}
+	return rows, hasMore, nil
+}
+
+// MarkRead zeroes a conversation's unread counter and tells the tenant's open inboxes.
 func (s *Service) MarkRead(ctx context.Context, tenantID, conversationID uuid.UUID) error {
 	conv, err := s.getOwnedConversation(ctx, tenantID, conversationID)
 	if err != nil {
 		return err
 	}
-	_, err = conv.Update().SetUnreadCount(0).Save(ctx)
-	return err
+	if conv.UnreadCount == 0 {
+		return nil
+	}
+	if _, err = conv.Update().SetUnreadCount(0).Save(ctx); err != nil {
+		return err
+	}
+	s.broadcast(tenantID, conv.ID)
+	return nil
 }
 
 // Reply sends a free-form staff reply through the tenant's own configured WhatsApp number and

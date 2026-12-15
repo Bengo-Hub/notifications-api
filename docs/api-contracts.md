@@ -98,6 +98,29 @@
   - Ended announcements are hard deleted on start and hourly (once fleet-wide via the shared
     `RunOnce`); one with no end runs until switched off or deleted.
 
+- `GET /api/v1/whatsapp/conversations?search=&page=&limit=` (inbox read permission)
+  - The tenant's conversations, most recently active first. `search` matches the customer's name,
+    phone number (digits, so "+254 712" works) or last message preview, case-insensitive.
+  - Each row: `id`, `customer_wa_id`, `customer_name`, `last_message_at`, `last_message_preview`,
+    `unread_count`, `window_open`, `window_expires_at` (the 24 hour customer service window).
+
+- `GET /api/v1/whatsapp/conversations/{conversationId}` (inbox read permission, December 2026)
+  - One conversation, same shape as a list row. 404 for another tenant's conversation.
+
+- `GET /api/v1/whatsapp/conversations/{conversationId}/messages?before=&limit=` (inbox read permission)
+  - With `before` the thread pages backwards by cursor: `before=` (empty) is the newest page,
+    `before=<message id>` the page older than that message. Answer:
+    `{ "data": [...oldest first], "has_more": true, "next_before": "<oldest id on the page>" }`.
+    The order is (created_at, id), so messages stored in the same instant never repeat or vanish.
+    A cursor that is not a message of the conversation answers 400. `limit` is at most 100.
+  - Without `before`, the older offset page (`page`, `limit`, `total`), oldest first.
+  - Each message: `id`, `direction` (inbound, outbound), `message_type` (Meta's type: text, image,
+    document and so on), `body`, `status` (received for inbound; sent, delivered, read or failed for
+    replies, from Meta's status webhooks, never moving backwards when they arrive out of order),
+    `created_at`, `sent_by_user_id`.
+  - The inbox WebSocket (`/stream`) also pushes on a status change and on mark read, so the UI does
+    not poll.
+
 - `GET /api/v1/whatsapp/conversations/ticketing` (inbox read permission)
   - Whether the WhatsApp inbox offers Convert to ticket for this tenant: `{ "available": true }` when
     a ticketing-api URL is configured and the tenant's plan includes the `ticketing` service. The plan

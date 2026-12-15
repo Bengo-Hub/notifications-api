@@ -61,10 +61,34 @@ type conversationResponse struct {
 type messageResponse struct {
 	ID           string `json:"id"`
 	Direction    string `json:"direction"`
+	MessageType  string `json:"message_type"`
 	Body         string `json:"body"`
 	Status       string `json:"status"`
 	CreatedAt    string `json:"created_at"`
 	SentByUserID string `json:"sent_by_user_id,omitempty"`
+}
+
+func toMessageResponse(m *ent.WhatsAppMessage) messageResponse {
+	mr := messageResponse{
+		ID:          m.ID.String(),
+		Direction:   string(m.Direction),
+		MessageType: m.MessageType,
+		Body:        m.Body,
+		Status:      m.Status,
+		CreatedAt:   m.CreatedAt.Format(time.RFC3339),
+	}
+	if m.SentByUserID != nil {
+		mr.SentByUserID = m.SentByUserID.String()
+	}
+	return mr
+}
+
+// messagePageResponse is one cursor page of a thread: data is oldest first, has_more says older
+// messages remain, next_before is the cursor for them (the oldest id on this page).
+type messagePageResponse struct {
+	Data       []messageResponse `json:"data"`
+	HasMore    bool              `json:"has_more"`
+	NextBefore string            `json:"next_before,omitempty"`
 }
 
 func toConversationResponse(c *ent.WhatsAppConversation) conversationResponse {
@@ -93,7 +117,7 @@ func (h *WhatsAppInboxHandler) ListConversations(w http.ResponseWriter, r *http.
 		return
 	}
 	p := pagination.Parse(r)
-	data, total, err := h.service.ListConversations(r.Context(), tenantID, p)
+	data, total, err := h.service.ListConversations(r.Context(), tenantID, r.URL.Query().Get("search"), p)
 	if err != nil {
 		h.log.Error("list conversations", zap.Error(err))
 		jsonError(w, http.StatusInternalServerError, "failed to list conversations")
@@ -106,7 +130,35 @@ func (h *WhatsAppInboxHandler) ListConversations(w http.ResponseWriter, r *http.
 	jsonResponse(w, http.StatusOK, pagination.NewResponse(out, total, p))
 }
 
-// ListMessages returns one conversation's thread, oldest first.
+// GetConversation returns one conversation of the calling tenant (the thread header).
+func (h *WhatsAppInboxHandler) GetConversation(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantUUID(r)
+	if !ok {
+		jsonError(w, http.StatusBadRequest, "tenant ID required")
+		return
+	}
+	convID, err := uuid.Parse(chi.URLParam(r, "conversationId"))
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, "invalid conversation id")
+		return
+	}
+	c, err := h.service.GetConversation(r.Context(), tenantID, convID)
+	if err != nil {
+		if errors.Is(err, whatsappinbox.ErrNotFound) {
+			jsonError(w, http.StatusNotFound, "conversation not found")
+			return
+		}
+		h.log.Error("get conversation", zap.Error(err))
+		jsonError(w, http.StatusInternalServerError, "failed to load conversation")
+		return
+	}
+	jsonResponse(w, http.StatusOK, toConversationResponse(c))
+}
+
+// ListMessages returns one conversation's thread, oldest first. With a before parameter it pages
+// by cursor from the newest message backwards (before empty = the newest page, before=<message
+// id> = the page older than that message) and answers messagePageResponse; without it, the
+// offset page and total as before.
 func (h *WhatsAppInboxHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -119,6 +171,10 @@ func (h *WhatsAppInboxHandler) ListMessages(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	p := pagination.Parse(r)
+	if r.URL.Query().Has("before") {
+		h.listMessagesBefore(w, r, tenantID, convID, p.Limit)
+		return
+	}
 	data, total, err := h.service.ListMessages(r.Context(), tenantID, convID, p)
 	if err != nil {
 		if errors.Is(err, whatsappinbox.ErrNotFound) {
@@ -131,19 +187,42 @@ func (h *WhatsAppInboxHandler) ListMessages(w http.ResponseWriter, r *http.Reque
 	}
 	out := make([]messageResponse, 0, len(data))
 	for _, m := range data {
-		mr := messageResponse{
-			ID:        m.ID.String(),
-			Direction: string(m.Direction),
-			Body:      m.Body,
-			Status:    m.Status,
-			CreatedAt: m.CreatedAt.Format(time.RFC3339),
-		}
-		if m.SentByUserID != nil {
-			mr.SentByUserID = m.SentByUserID.String()
-		}
-		out = append(out, mr)
+		out = append(out, toMessageResponse(m))
 	}
 	jsonResponse(w, http.StatusOK, pagination.NewResponse(out, total, p))
+}
+
+func (h *WhatsAppInboxHandler) listMessagesBefore(w http.ResponseWriter, r *http.Request, tenantID, convID uuid.UUID, limit int) {
+	before := uuid.Nil
+	if s := strings.TrimSpace(r.URL.Query().Get("before")); s != "" {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			jsonError(w, http.StatusBadRequest, "invalid before cursor")
+			return
+		}
+		before = id
+	}
+	data, hasMore, err := h.service.ListMessagesBefore(r.Context(), tenantID, convID, before, limit)
+	if err != nil {
+		switch {
+		case errors.Is(err, whatsappinbox.ErrNotFound):
+			jsonError(w, http.StatusNotFound, "conversation not found")
+		case errors.Is(err, whatsappinbox.ErrBadCursor):
+			jsonError(w, http.StatusBadRequest, err.Error())
+		default:
+			h.log.Error("list messages before", zap.Error(err))
+			jsonError(w, http.StatusInternalServerError, "failed to list messages")
+		}
+		return
+	}
+	resp := messagePageResponse{Data: make([]messageResponse, 0, len(data)), HasMore: hasMore}
+	for _, m := range data {
+		resp.Data = append(resp.Data, toMessageResponse(m))
+	}
+	if hasMore && len(data) > 0 {
+		resp.NextBefore = data[0].ID.String()
+	}
+	jsonResponse(w, http.StatusOK, resp)
 }
 
 // MarkRead zeroes a conversation's unread counter.
@@ -226,13 +305,7 @@ func (h *WhatsAppInboxHandler) Reply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	jsonResponse(w, http.StatusOK, messageResponse{
-		ID:        msg.ID.String(),
-		Direction: string(msg.Direction),
-		Body:      msg.Body,
-		Status:    msg.Status,
-		CreatedAt: msg.CreatedAt.Format(time.RFC3339),
-	})
+	jsonResponse(w, http.StatusOK, toMessageResponse(msg))
 }
 
 // StreamInbox upgrades to a WebSocket and pushes a lightweight "whatsapp_message" event whenever
