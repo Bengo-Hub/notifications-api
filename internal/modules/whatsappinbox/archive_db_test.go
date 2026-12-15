@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
 	"github.com/bengobox/notifications-api/internal/ent"
@@ -276,6 +278,38 @@ func keys(m map[string]string) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// A run while the archive is off must not use up the month: switching it on later in the catch-up
+// window still archives, and a repeat after that does nothing.
+func TestArchiveSwitchedOnLaterStillRuns(t *testing.T) {
+	f := newArchiveFixture(t)
+	ctx := context.Background()
+	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "x")
+	setEnabled := func(v string) {
+		t.Helper()
+		if err := f.client.ServiceConfig.Update().
+			Where(serviceconfig.TenantIDEQ(f.tenant), serviceconfig.ConfigKeyEQ(ArchiveEnabledKey)).
+			SetConfigValue(v).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mailer := &fakeMailer{}
+	a := f.archiver(mailer)
+	a.Redis = redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	a.defaults()
+
+	setEnabled("false")
+	if res := a.archiveTenantOnce(ctx, f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi)); res.Skipped == "" || f.remaining(t) != 1 {
+		t.Fatalf("switched off: %+v", res)
+	}
+	setEnabled("true")
+	if res := a.archiveTenantOnce(ctx, f.tenant, time.Date(2026, 12, 3, 2, 0, 0, 0, nairobi)); res.Err != nil || res.Deleted != 1 {
+		t.Fatalf("switched on: %+v", res)
+	}
+	if res := a.archiveTenantOnce(ctx, f.tenant, time.Date(2026, 12, 4, 2, 0, 0, 0, nairobi)); res.Skipped == "" || len(mailer.sent) != 1 {
+		t.Fatalf("repeat: %+v, %d emails", res, len(mailer.sent))
+	}
 }
 
 // With no setting anywhere the archive stays off until the legal clause is published.

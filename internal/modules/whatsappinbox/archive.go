@@ -161,6 +161,15 @@ func (a *Archiver) archiveTenantOnce(ctx context.Context, tenantID uuid.UUID, no
 	if a.Redis == nil {
 		return a.ArchiveTenant(ctx, tenantID, now)
 	}
+	// A switched-off tenant must not take the monthly lock, or switching the archive on later in
+	// the month would be ignored until the next one.
+	settings, err := LoadArchiveSettings(ctx, a.Client, tenantID)
+	if err != nil {
+		return ArchiveResult{TenantID: tenantID, Err: fmt.Errorf("read archive settings: %w", err)}
+	}
+	if !settings.Enabled {
+		return ArchiveResult{TenantID: tenantID, Skipped: "archive switched off"}
+	}
 	var res ArchiveResult
 	key := fmt.Sprintf("%s:%s:%s", archiveLockPrefix, tenantID, now.In(a.Location).Format("2006-01"))
 	ran, err := sharedcache.RunOnce(ctx, a.Redis, a.Log, key, 32*24*time.Hour, func(ctx context.Context) error {
