@@ -317,6 +317,19 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 					})
 				}
 
+				// WhatsApp inbox backup to the business's Google Drive: its owner and admins only.
+				if whatsappInbox != nil && whatsappInbox.Backup != nil {
+					tenantRouter.Route("/whatsapp/inbox-backup", func(bk chi.Router) {
+						if authenticator != nil {
+							bk.Use(authenticator.RequireRoles(identity.RoleAdmin, "owner"))
+						}
+						bk.Get("/", whatsappInbox.Backup.Status)
+						bk.Post("/google/connect", whatsappInbox.Backup.Connect)
+						bk.Post("/google/complete", whatsappInbox.Backup.Complete)
+						bk.Delete("/", whatsappInbox.Backup.Disconnect)
+					})
+				}
+
 				// Broadcasts, occasions and dashboard banners, one route set for every sender: the
 				// platform tenant acting as itself sends as the platform (to tenants), any other
 				// acting tenant to its own customers or staff (see BroadcastHandler.sender).

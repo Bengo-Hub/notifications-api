@@ -33,6 +33,9 @@ type WhatsAppInboxHandler struct {
 	// Convert to ticket is not wired. ticketingConsole is the ticketing console's base URL.
 	usesTicketing    func(ctx context.Context, tenantID string) bool
 	ticketingConsole string
+
+	// Backup manages the business's Google Drive connection; nil leaves its routes out.
+	Backup *WhatsAppInboxBackupHandler
 }
 
 // WithTicketing enables Convert to ticket. usesTicketing answers whether a tenant has the

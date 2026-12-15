@@ -307,6 +307,23 @@ definitions:
       waba_id:
         type: string
     type: object
+  github_com_bengobox_notifications-api_internal_modules_whatsappinbox.BackupStatus:
+    properties:
+      account:
+        type: string
+      available:
+        type: boolean
+      connected:
+        type: boolean
+      connected_at:
+        type: string
+      last_at:
+        type: string
+      last_month:
+        type: string
+      problem:
+        type: string
+    type: object
   github_com_bengobox_notifications-api_internal_whatsapp_profile.Profile:
     properties:
       about:
@@ -532,6 +549,13 @@ definitions:
         type: integer
       sent:
         type: integer
+    type: object
+  internal_http_handlers.completeBackupRequest:
+    properties:
+      code:
+        type: string
+      state:
+        type: string
     type: object
   internal_http_handlers.configureProviderRequest:
     properties:
@@ -3027,6 +3051,122 @@ paths:
       summary: Whether the tenant can turn a WhatsApp message into a ticket
       tags:
       - WhatsApp inbox
+  /whatsapp/inbox-backup:
+    delete:
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Disconnect Google Drive
+      tags:
+      - WhatsApp Inbox
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_bengobox_notifications-api_internal_modules_whatsappinbox.BackupStatus'
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - bearerAuth: []
+      summary: WhatsApp inbox backup status
+      tags:
+      - WhatsApp Inbox
+  /whatsapp/inbox-backup/google/complete:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Code and state from Google
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_http_handlers.completeBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_bengobox_notifications-api_internal_modules_whatsappinbox.BackupStatus'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Finish connecting Google Drive
+      tags:
+      - WhatsApp Inbox
+  /whatsapp/inbox-backup/google/connect:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Start connecting Google Drive
+      tags:
+      - WhatsApp Inbox
 schemes:
 - http
 - https

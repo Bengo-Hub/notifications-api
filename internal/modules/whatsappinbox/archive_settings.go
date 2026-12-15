@@ -11,41 +11,42 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 )
 
-// ServiceConfig keys of the monthly inbox archive. The platform row (tenant_id NULL) is the
+// ServiceConfig keys of the monthly inbox backup. The platform row (tenant_id NULL) is the
 // default for every tenant, a tenant row overrides it; with neither, the defaults below apply.
 const (
-	// ArchiveEnabledKey switches the monthly archive on or off ("true"/"false").
+	// ArchiveEnabledKey switches deleting on or off ("true"/"false"): messages stored in the
+	// business's Drive are then deleted from our database. The backup itself runs for every
+	// business that connected a Drive, whatever this says.
 	ArchiveEnabledKey = "whatsapp.inbox_archive.enabled"
 	// ArchiveRetentionKey is how many calendar months of messages stay on our servers, the
-	// current month included. 1 keeps only the current month: on the 1st the previous month is
-	// archived and deleted.
+	// current month included. 1 keeps only the current month: from the 1st the previous month is
+	// stored and, with deleting on, removed.
 	ArchiveRetentionKey = "whatsapp.inbox_archive.retention_months"
 
-	// Off until the Terms and Privacy clause announcing the archive is published (decision
-	// 2026-12-15, birthdays-consent-decisions-while-away-2026-12-14.md). The platform admin turns
-	// it on in platform settings once the clause is live.
+	// Off until the Terms and Privacy clause that announces it is published. The platform admin
+	// turns it on in platform settings once the clause is live.
 	DefaultArchiveEnabled   = false
 	DefaultArchiveRetention = 1
 	MaxArchiveRetention     = 24
 )
 
-// ArchiveSettings is the effective archive setting for one tenant.
+// ArchiveSettings is the effective backup setting for one tenant.
 type ArchiveSettings struct {
-	Enabled         bool
-	RetentionMonths int
+	DeleteAfterBackup bool
+	RetentionMonths   int
 }
 
 // LoadArchiveSettings resolves the tenant row, then the platform row, then the defaults. A read
 // error is returned so the job skips the tenant this run instead of guessing.
 func LoadArchiveSettings(ctx context.Context, client *ent.Client, tenantID uuid.UUID) (ArchiveSettings, error) {
-	out := ArchiveSettings{Enabled: DefaultArchiveEnabled, RetentionMonths: DefaultArchiveRetention}
+	out := ArchiveSettings{DeleteAfterBackup: DefaultArchiveEnabled, RetentionMonths: DefaultArchiveRetention}
 	enabled, err := configValue(ctx, client, tenantID, ArchiveEnabledKey)
 	if err != nil {
 		return out, err
 	}
 	if enabled != "" {
 		if b, perr := strconv.ParseBool(strings.TrimSpace(enabled)); perr == nil {
-			out.Enabled = b
+			out.DeleteAfterBackup = b
 		}
 	}
 	retention, err := configValue(ctx, client, tenantID, ArchiveRetentionKey)

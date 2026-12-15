@@ -44,6 +44,11 @@ type ServicesConfig struct {
 	// too: the reply as text inside the 24-hour window, the ticketing_ticket_reply_v1_btn notice
 	// after it. Off by owner decision of 2026-11-17: ticket replies go by email only for now.
 	TicketingWhatsAppReplies bool `envconfig:"TICKETING_WHATSAPP_REPLIES" default:"false"`
+	// Google OAuth client of the WhatsApp inbox backup. Empty switches the backup off. The redirect
+	// is the notifications-ui page Google returns to; it must be registered on the client.
+	GoogleDriveClientID     string `envconfig:"GOOGLE_DRIVE_CLIENT_ID"`
+	GoogleDriveClientSecret string `envconfig:"GOOGLE_DRIVE_CLIENT_SECRET"`
+	GoogleDriveRedirectURL  string `envconfig:"GOOGLE_DRIVE_REDIRECT_URL" default:"https://notifications.codevertexafrica.com/whatsapp/backup"`
 	// TicketingAPI is where the WhatsApp inbox's Convert to ticket opens tickets (S2S internal
 	// create). In-cluster; same env name and default as projects-api.
 	TicketingAPI string `envconfig:"TICKETING_SERVICE_URL" default:"http://ticketing-api.ticketing.svc.cluster.local:4009"`

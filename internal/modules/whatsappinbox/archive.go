@@ -16,69 +16,55 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/whatsappconversation"
 	"github.com/bengobox/notifications-api/internal/ent/whatsappmessage"
-	"github.com/bengobox/notifications-api/internal/providers/email"
+	"github.com/bengobox/notifications-api/internal/providers/gdrive"
 )
 
-// The monthly inbox archive: on the 1st of each month every tenant's inbox messages of the month
-// that just left the retention window are zipped (CSV and JSON per conversation), emailed to the
-// tenant's admins and, only once every email was accepted, deleted from our database.
-// Conversations and newer messages stay. See docs/whatsapp-inbox-archive.md.
+// The monthly inbox backup: every month that has left the retention window is zipped (CSV and JSON
+// per conversation) and stored in the Google Drive the business connected. Deleting the stored
+// messages from our database is a separate switch. Conversations and newer messages always stay.
+// See docs/whatsapp-inbox-device-storage.md.
 
-// ArchiveMailer sends one archive email with its zip. A nil error means the mail provider
-// accepted it; only then may the archived messages be deleted.
-type ArchiveMailer interface {
-	SendArchive(ctx context.Context, tenantID uuid.UUID, to []string, subject, html, text string, attachment email.Attachment) error
+// ArchiveStore keeps a tenant's archive files outside our servers.
+type ArchiveStore interface {
+	// Connected reports whether the tenant has a store, and the newest month already in it.
+	Connected(ctx context.Context, tenantID uuid.UUID) (ok bool, lastMonth string, err error)
+	// Save stores one new file. A nil error means the store confirmed it holds the whole file; only
+	// then may the messages in it be deleted.
+	Save(ctx context.Context, tenantID uuid.UUID, filename string, zip []byte) error
+	// Record notes a finished month, or why the backup failed, for the inbox to show.
+	Record(ctx context.Context, tenantID uuid.UUID, month string, failure error) error
 }
 
-// ArchiveRecipients are the people a tenant's archive goes to.
-type ArchiveRecipients struct {
-	Emails       []string
-	BusinessName string
-}
-
-// ArchiveDirectory finds a tenant's owner and admin emails.
-type ArchiveDirectory interface {
-	ArchiveRecipients(ctx context.Context, tenantID uuid.UUID) (ArchiveRecipients, error)
-}
-
-// ErrNoArchiveRecipients is returned when a tenant has no admin email: nothing is deleted.
-var ErrNoArchiveRecipients = errors.New("no admin email to send the inbox archive to")
-
-// Archiver runs the monthly archive. Zero values take the defaults below.
+// Archiver runs the monthly backup. Zero values take the defaults below.
 type Archiver struct {
-	Client    *ent.Client
-	Mailer    ArchiveMailer
-	Directory ArchiveDirectory
-	Redis     redis.UniversalClient // nil: single instance, no fleet lock
-	Log       *zap.Logger
-	Location  *time.Location // month boundaries; default Africa/Nairobi
+	Client   *ent.Client
+	Store    ArchiveStore
+	Redis    redis.UniversalClient // nil: single instance, no fleet lock
+	Log      *zap.Logger
+	Location *time.Location // month boundaries; default Africa/Nairobi
 
-	MaxAttachmentBytes int           // per email; default 5 MiB
-	MaxParts           int           // emails per tenant per month; default 10
-	DeleteBatch        int           // rows per DELETE; default 500
-	SendAttempts       int           // per email; default 3
-	BackoffBase        time.Duration // default 5s
-	BackoffMax         time.Duration // default 1m
-	CatchUpDays        int           // days after the 1st a missed run still happens; default 7
+	MaxFileBytes int           // per zip; default 20 MiB
+	MaxParts     int           // zips per tenant per month; default 20
+	MaxMonths    int           // months per tenant per run; default 36
+	DeleteBatch  int           // rows per DELETE; default 500
+	SaveAttempts int           // per file; default 3
+	BackoffBase  time.Duration // default 5s
+	BackoffMax   time.Duration // default 1m
 
-	// Sleep waits between send attempts; tests replace it.
+	// Sleep waits between attempts; tests replace it.
 	Sleep func(ctx context.Context, d time.Duration) error
 }
 
-const (
-	defaultArchiveMaxBytes = 5 << 20
-	defaultArchiveMaxParts = 10
-	archiveLockPrefix      = "notifications:whatsapp:inbox-archive"
-)
+const archiveLockPrefix = "notifications:whatsapp:inbox-archive"
 
 // ArchiveResult is the outcome for one tenant.
 type ArchiveResult struct {
 	TenantID uuid.UUID
-	Month    string
+	Months   []string // stored in this run, oldest first
 	Messages int
-	Parts    int
+	Files    int
 	Deleted  int
-	Skipped  string // why nothing was done (disabled, nothing to archive, already done)
+	Skipped  string // why nothing was done
 	Err      error
 }
 
@@ -93,17 +79,20 @@ func (a *Archiver) defaults() {
 		}
 		a.Location = loc
 	}
-	if a.MaxAttachmentBytes <= 0 {
-		a.MaxAttachmentBytes = defaultArchiveMaxBytes
+	if a.MaxFileBytes <= 0 {
+		a.MaxFileBytes = 20 << 20
 	}
 	if a.MaxParts <= 0 {
-		a.MaxParts = defaultArchiveMaxParts
+		a.MaxParts = 20
+	}
+	if a.MaxMonths <= 0 {
+		a.MaxMonths = 36
 	}
 	if a.DeleteBatch <= 0 {
 		a.DeleteBatch = 500
 	}
-	if a.SendAttempts <= 0 {
-		a.SendAttempts = 3
+	if a.SaveAttempts <= 0 {
+		a.SaveAttempts = 3
 	}
 	if a.BackoffBase <= 0 {
 		a.BackoffBase = 5 * time.Second
@@ -111,35 +100,29 @@ func (a *Archiver) defaults() {
 	if a.BackoffMax <= 0 {
 		a.BackoffMax = time.Minute
 	}
-	if a.CatchUpDays <= 0 {
-		a.CatchUpDays = 7
-	}
 	if a.Sleep == nil {
 		a.Sleep = sleepCtx
 	}
 }
 
-// archiveWindow is the calendar month archived at now for a retention of n months.
-func archiveWindow(now time.Time, loc *time.Location, retention int) archivePeriod {
-	local := now.In(loc)
-	thisMonth := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc)
-	from := thisMonth.AddDate(0, -retention, 0)
+// monthOf is the calendar month that holds t, moved by offset months.
+func monthOf(t time.Time, loc *time.Location, offset int) archivePeriod {
+	local := t.In(loc)
+	from := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc).AddDate(0, offset, 0)
 	return archivePeriod{From: from, To: from.AddDate(0, 1, 0)}
 }
 
-// RunMonthly archives every tenant that has inbox messages before the current month.
+// RunMonthly backs up every tenant that has inbox messages from before the current month.
 func (a *Archiver) RunMonthly(ctx context.Context, now time.Time) []ArchiveResult {
 	a.defaults()
-	// Retention is at least one month, so only tenants with messages before this month qualify.
-	cutoff := archiveWindow(now, a.Location, 0).From
 	var rows []struct {
 		TenantID uuid.UUID `json:"tenant_id"`
 	}
 	if err := a.Client.WhatsAppMessage.Query().
-		Where(whatsappmessage.CreatedAtLT(cutoff)).
+		Where(whatsappmessage.CreatedAtLT(monthOf(now, a.Location, 0).From)).
 		GroupBy(whatsappmessage.FieldTenantID).
 		Scan(ctx, &rows); err != nil {
-		a.Log.Error("inbox archive: tenant list failed", zap.Error(err))
+		a.Log.Error("inbox backup: tenant list failed", zap.Error(err))
 		return []ArchiveResult{{Err: err}}
 	}
 	out := make([]ArchiveResult, 0, len(rows))
@@ -147,100 +130,111 @@ func (a *Archiver) RunMonthly(ctx context.Context, now time.Time) []ArchiveResul
 		if ctx.Err() != nil {
 			break
 		}
-		res := a.archiveTenantOnce(ctx, r.TenantID, now)
+		res := a.ArchiveTenant(ctx, r.TenantID, now)
 		a.logResult(res)
 		out = append(out, res)
 	}
 	return out
 }
 
-// archiveTenantOnce runs ArchiveTenant under a fleet-wide lock held for the month after success,
-// so replicas and later ticks never repeat a finished month. A failure frees the lock for the
-// next daily tick.
-func (a *Archiver) archiveTenantOnce(ctx context.Context, tenantID uuid.UUID, now time.Time) ArchiveResult {
-	if a.Redis == nil {
-		return a.ArchiveTenant(ctx, tenantID, now)
-	}
-	// A switched-off tenant must not take the monthly lock, or switching the archive on later in
-	// the month would be ignored until the next one.
-	settings, err := LoadArchiveSettings(ctx, a.Client, tenantID)
-	if err != nil {
-		return ArchiveResult{TenantID: tenantID, Err: fmt.Errorf("read archive settings: %w", err)}
-	}
-	if !settings.Enabled {
-		return ArchiveResult{TenantID: tenantID, Skipped: "archive switched off"}
-	}
-	var res ArchiveResult
-	key := fmt.Sprintf("%s:%s:%s", archiveLockPrefix, tenantID, now.In(a.Location).Format("2006-01"))
-	ran, err := sharedcache.RunOnce(ctx, a.Redis, a.Log, key, 32*24*time.Hour, func(ctx context.Context) error {
-		res = a.ArchiveTenant(ctx, tenantID, now)
-		return res.Err
-	})
-	if !ran {
-		return ArchiveResult{TenantID: tenantID, Skipped: "already archived this month or running elsewhere", Err: err}
-	}
-	return res
-}
-
-// ArchiveTenant archives one tenant's month. Nothing is deleted unless every email was accepted,
-// and only the messages that were in the emailed zips are deleted.
+// ArchiveTenant stores the tenant's months that left the retention window, oldest first, and stops
+// at the first failure. With deletion on, a month's messages are deleted once all its files are
+// confirmed, and only the messages that were in those files.
 func (a *Archiver) ArchiveTenant(ctx context.Context, tenantID uuid.UUID, now time.Time) ArchiveResult {
 	a.defaults()
 	res := ArchiveResult{TenantID: tenantID}
 	settings, err := LoadArchiveSettings(ctx, a.Client, tenantID)
 	if err != nil {
-		res.Err = fmt.Errorf("read archive settings: %w", err)
+		res.Err = fmt.Errorf("read backup settings: %w", err)
 		return res
 	}
-	if !settings.Enabled {
-		res.Skipped = "archive switched off"
-		return res
-	}
-	period := archiveWindow(now, a.Location, settings.RetentionMonths)
-	res.Month = period.Slug()
-
-	convs, total, err := a.loadMonth(ctx, tenantID, period)
+	ok, lastMonth, err := a.Store.Connected(ctx, tenantID)
 	if err != nil {
 		res.Err = err
 		return res
 	}
-	res.Messages = total
-	if total == 0 {
-		res.Skipped = "nothing to archive"
+	if !ok {
+		res.Skipped = "no drive connected"
 		return res
 	}
-
-	recipients, err := a.Directory.ArchiveRecipients(ctx, tenantID)
-	if err == nil && len(recipients.Emails) == 0 {
-		err = ErrNoArchiveRecipients
-	}
-	if err != nil {
-		res.Err = fmt.Errorf("archive recipients: %w", err)
-		return res
-	}
-
-	parts, err := buildArchiveParts(convs, period, a.MaxAttachmentBytes, a.MaxParts)
-	if err != nil {
-		res.Err = err
-		return res
-	}
-	res.Parts = len(parts)
-
-	for i, p := range parts {
-		subject, html, text := archiveEmail(recipients.BusinessName, period, i+1, len(parts), p.Conversations, len(p.MessageIDs))
-		att := email.Attachment{Filename: p.Filename, ContentType: "application/zip", Content: p.Zip}
-		if err := a.sendWithRetry(ctx, tenantID, recipients.Emails, subject, html, text, att); err != nil {
-			res.Err = fmt.Errorf("email part %d of %d: %w (nothing deleted)", i+1, len(parts), err)
+	newest := monthOf(now, a.Location, -settings.RetentionMonths)
+	for range a.MaxMonths {
+		period, found, err := a.nextMonth(ctx, tenantID, newest, lastMonth, settings.DeleteAfterBackup, res.Months)
+		if err != nil {
+			res.Err = err
 			return res
 		}
+		if !found {
+			break
+		}
+		err = a.archiveMonth(ctx, tenantID, period, settings.DeleteAfterBackup, &res)
+		if rerr := a.Store.Record(ctx, tenantID, period.Slug(), err); rerr != nil {
+			a.Log.Warn("inbox backup: status not saved", zap.String("tenant_id", tenantID.String()), zap.Error(rerr))
+			err = errors.Join(err, rerr)
+		}
+		if err != nil {
+			res.Err = fmt.Errorf("%s: %w", period.Slug(), err)
+			return res
+		}
+		res.Months = append(res.Months, period.Slug())
 	}
+	if len(res.Months) == 0 {
+		res.Skipped = "nothing to store"
+	}
+	return res
+}
 
+// nextMonth is the oldest month up to newest that still has work: messages to delete, or, with
+// deletion off, messages of a month after the last one stored.
+func (a *Archiver) nextMonth(ctx context.Context, tenantID uuid.UUID, newest archivePeriod, lastMonth string, deleting bool, done []string) (archivePeriod, bool, error) {
+	from := time.Time{}
+	if len(done) > 0 {
+		lastMonth = done[len(done)-1]
+	}
+	if (!deleting || len(done) > 0) && lastMonth != "" {
+		last, err := time.ParseInLocation("2006-01", lastMonth, a.Location)
+		if err != nil {
+			return archivePeriod{}, false, fmt.Errorf("read last backup month: %w", err)
+		}
+		from = last.AddDate(0, 1, 0)
+	}
+	m, err := a.Client.WhatsAppMessage.Query().
+		Where(whatsappmessage.TenantID(tenantID), whatsappmessage.CreatedAtGTE(from), whatsappmessage.CreatedAtLT(newest.To)).
+		Order(ent.Asc(whatsappmessage.FieldCreatedAt)).
+		First(ctx)
+	if ent.IsNotFound(err) {
+		return archivePeriod{}, false, nil
+	}
+	if err != nil {
+		return archivePeriod{}, false, fmt.Errorf("find next month: %w", err)
+	}
+	return monthOf(m.CreatedAt, a.Location, 0), true, nil
+}
+
+func (a *Archiver) archiveMonth(ctx context.Context, tenantID uuid.UUID, period archivePeriod, deleting bool, res *ArchiveResult) error {
+	convs, total, err := a.loadMonth(ctx, tenantID, period)
+	if err != nil {
+		return err
+	}
+	parts, err := buildArchiveParts(convs, period, a.MaxFileBytes, a.MaxParts)
+	if err != nil {
+		return err
+	}
 	var ids []uuid.UUID
-	for _, p := range parts {
+	for i, p := range parts {
+		if err := a.saveWithRetry(ctx, tenantID, p); err != nil {
+			return fmt.Errorf("store file %d of %d: %w (nothing deleted)", i+1, len(parts), err)
+		}
 		ids = append(ids, p.MessageIDs...)
 	}
-	res.Deleted, res.Err = a.deleteArchived(ctx, tenantID, period, ids)
-	return res
+	res.Messages += total
+	res.Files += len(parts)
+	if !deleting {
+		return nil
+	}
+	n, err := a.deleteArchived(ctx, tenantID, period, ids)
+	res.Deleted += n
+	return err
 }
 
 // loadMonth reads the tenant's messages of the period grouped by conversation, oldest first.
@@ -283,22 +277,23 @@ func (a *Archiver) loadMonth(ctx context.Context, tenantID uuid.UUID, period arc
 	return out, total, nil
 }
 
-// sendWithRetry tries the email a bounded number of times with exponential backoff and jitter.
-func (a *Archiver) sendWithRetry(ctx context.Context, tenantID uuid.UUID, to []string, subject, html, text string, att email.Attachment) error {
+// saveWithRetry tries the file a bounded number of times with exponential backoff and jitter. A
+// removed access is final: only the business can connect again.
+func (a *Archiver) saveWithRetry(ctx context.Context, tenantID uuid.UUID, p archivePart) error {
 	var last error
-	for attempt := 0; attempt < a.SendAttempts; attempt++ {
+	for attempt := 0; attempt < a.SaveAttempts; attempt++ {
 		if attempt > 0 {
 			if err := a.Sleep(ctx, backoff(a.BackoffBase, a.BackoffMax, attempt)); err != nil {
 				return err
 			}
 		}
-		sctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-		last = a.Mailer.SendArchive(sctx, tenantID, to, subject, html, text, att)
+		sctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		last = a.Store.Save(sctx, tenantID, p.Filename, p.Zip)
 		cancel()
-		if last == nil {
-			return nil
+		if last == nil || errors.Is(last, gdrive.ErrAccessRevoked) || errors.Is(last, ErrNoBackup) {
+			return last
 		}
-		a.Log.Warn("inbox archive: email attempt failed", zap.String("tenant_id", tenantID.String()),
+		a.Log.Warn("inbox backup: upload attempt failed", zap.String("tenant_id", tenantID.String()),
 			zap.Int("attempt", attempt+1), zap.Error(last))
 	}
 	return last
@@ -314,7 +309,7 @@ func backoff(base, max time.Duration, attempt int) time.Duration {
 	return half + time.Duration(rand.Int64N(int64(half)+1))
 }
 
-// deleteArchived hard-deletes exactly the emailed messages, in batches. The tenant and the period
+// deleteArchived hard-deletes exactly the stored messages, in batches. The tenant and the period
 // are repeated in the filter so a wrong id can never touch another tenant or a newer message.
 func (a *Archiver) deleteArchived(ctx context.Context, tenantID uuid.UUID, period archivePeriod, ids []uuid.UUID) (int, error) {
 	deleted := 0
@@ -330,43 +325,38 @@ func (a *Archiver) deleteArchived(ctx context.Context, tenantID uuid.UUID, perio
 			Exec(ctx)
 		deleted += n
 		if err != nil {
-			return deleted, fmt.Errorf("delete archived messages (batch at %d): %w", start, err)
+			return deleted, fmt.Errorf("delete stored messages (batch at %d): %w", start, err)
 		}
 	}
 	return deleted, nil
 }
 
 func (a *Archiver) logResult(r ArchiveResult) {
-	fields := []zap.Field{zap.String("tenant_id", r.TenantID.String()), zap.String("month", r.Month),
-		zap.Int("messages", r.Messages), zap.Int("parts", r.Parts), zap.Int("deleted", r.Deleted)}
+	fields := []zap.Field{zap.String("tenant_id", r.TenantID.String()), zap.Strings("months", r.Months),
+		zap.Int("messages", r.Messages), zap.Int("files", r.Files), zap.Int("deleted", r.Deleted)}
 	switch {
 	case r.Err != nil:
-		a.Log.Error("inbox archive failed; messages kept", append(fields, zap.Error(r.Err))...)
+		a.Log.Error("inbox backup failed", append(fields, zap.Error(r.Err))...)
 	case r.Skipped != "":
-		a.Log.Debug("inbox archive skipped", append(fields, zap.String("reason", r.Skipped))...)
+		a.Log.Debug("inbox backup skipped", append(fields, zap.String("reason", r.Skipped))...)
 	default:
-		a.Log.Info("inbox archive emailed and deleted", fields...)
+		a.Log.Info("inbox backup stored", fields...)
 	}
 }
 
-// Start checks hourly and runs once a day, fleet-wide, from the 1st to the CatchUpDays-th of the
-// month (a worker that was down on the 1st catches up). Finished tenants are held by their
-// monthly lock, so the later days only retry the ones that failed.
+// Start checks hourly and runs once a day, fleet-wide. A finished month has no work left, so most
+// days do nothing; they pick up failures and businesses that have just connected a Drive.
 func (a *Archiver) Start(ctx context.Context) {
 	a.defaults()
 	lastDay := ""
 	tick := func() {
 		now := time.Now()
-		local := now.In(a.Location)
-		if local.Day() > a.CatchUpDays {
-			return
-		}
 		run := func(ctx context.Context) error {
 			a.RunMonthly(ctx, now)
 			return nil
 		}
 		if a.Redis == nil {
-			day := local.Format("2006-01-02")
+			day := now.In(a.Location).Format("2006-01-02")
 			if day == lastDay {
 				return
 			}
@@ -375,7 +365,7 @@ func (a *Archiver) Start(ctx context.Context) {
 			return
 		}
 		if _, err := sharedcache.RunOnce(ctx, a.Redis, a.Log, sharedcache.PeriodKey(archiveLockPrefix+":daily", 24*time.Hour), 24*time.Hour, run); err != nil {
-			a.Log.Debug("inbox archive tick not run here", zap.Error(err))
+			a.Log.Debug("inbox backup tick not run here", zap.Error(err))
 		}
 	}
 	go func() {

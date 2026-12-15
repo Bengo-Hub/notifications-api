@@ -6,50 +6,72 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	"github.com/bengobox/notifications-api/internal/ent/whatsappmessage"
-	"github.com/bengobox/notifications-api/internal/providers/email"
+	"github.com/bengobox/notifications-api/internal/providers/gdrive"
 	"github.com/bengobox/notifications-api/internal/testdb"
 )
 
-type sentArchive struct {
-	to      []string
-	subject string
-	att     email.Attachment
+type savedFile struct {
+	name string
+	zip  []byte
 }
 
-type fakeMailer struct {
-	fail  int // the first fail calls error
-	calls int
-	sent  []sentArchive
+// fakeStore is a Drive in memory.
+type fakeStore struct {
+	disconnected bool
+	last         string
+	saveErr      func(call int, filename string) error
+	calls        int
+	files        []savedFile
+	failures     []error
 }
 
-func (m *fakeMailer) SendArchive(_ context.Context, _ uuid.UUID, to []string, subject, _, _ string, att email.Attachment) error {
-	m.calls++
-	if m.calls <= m.fail {
-		return errors.New("smtp: 451 try again later")
+func (s *fakeStore) Connected(context.Context, uuid.UUID) (bool, string, error) {
+	return !s.disconnected, s.last, nil
+}
+
+func (s *fakeStore) Save(_ context.Context, _ uuid.UUID, filename string, b []byte) error {
+	s.calls++
+	if s.saveErr != nil {
+		if err := s.saveErr(s.calls, filename); err != nil {
+			return err
+		}
 	}
-	m.sent = append(m.sent, sentArchive{to: to, subject: subject, att: att})
+	s.files = append(s.files, savedFile{filename, b})
 	return nil
 }
 
-type fakeDirectory struct{ emails []string }
+func (s *fakeStore) Record(_ context.Context, _ uuid.UUID, month string, failure error) error {
+	if failure != nil {
+		s.failures = append(s.failures, failure)
+		return nil
+	}
+	s.last = max(s.last, month)
+	return nil
+}
 
-func (d fakeDirectory) ArchiveRecipients(context.Context, uuid.UUID) (ArchiveRecipients, error) {
-	return ArchiveRecipients{Emails: d.emails, BusinessName: "Amani Shop"}, nil
+func (s *fakeStore) names() []string {
+	out := []string{}
+	for _, f := range s.files {
+		out = append(out, f.name)
+	}
+	return out
 }
 
 var nairobi = time.FixedZone("EAT", 3*60*60)
+
+// firstOfDecember is when the runs below happen.
+var firstOfDecember = time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi)
 
 type archiveFixture struct {
 	client *ent.Client
@@ -57,7 +79,7 @@ type archiveFixture struct {
 	conv   *ent.WhatsAppConversation
 }
 
-func newArchiveFixture(t *testing.T) archiveFixture {
+func newArchiveFixture(t *testing.T, deleting bool) archiveFixture {
 	t.Helper()
 	client := testdb.Open(t).Client
 	tenant := uuid.New()
@@ -67,12 +89,13 @@ func newArchiveFixture(t *testing.T) archiveFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The archive is off by default until the legal clause is published; these tests switch it
-	// on for their tenant.
-	if err := client.ServiceConfig.Create().SetTenantID(tenant).SetConfigKey(ArchiveEnabledKey).SetConfigValue("true").Exec(context.Background()); err != nil {
-		t.Fatal(err)
+	f := archiveFixture{client: client, tenant: tenant, conv: conv}
+	if deleting {
+		if err := client.ServiceConfig.Create().SetTenantID(tenant).SetConfigKey(ArchiveEnabledKey).SetConfigValue("true").Exec(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return archiveFixture{client: client, tenant: tenant, conv: conv}
+	return f
 }
 
 func (f archiveFixture) message(t *testing.T, at time.Time, body string) uuid.UUID {
@@ -96,159 +119,158 @@ func (f archiveFixture) remaining(t *testing.T) int {
 	return n
 }
 
-func (f archiveFixture) archiver(m ArchiveMailer) *Archiver {
+func (f archiveFixture) archiver(s ArchiveStore) *Archiver {
 	return &Archiver{
-		Client: f.client, Mailer: m, Directory: fakeDirectory{emails: []string{"owner@amani.test"}},
-		Log: zap.NewNop(), Location: nairobi,
+		Client: f.client, Store: s, Log: zap.NewNop(), Location: nairobi,
 		Sleep: func(context.Context, time.Duration) error { return nil },
 	}
 }
 
-// On 1 December only November is emailed and deleted: October (older) and December (current)
-// stay, and the conversation row stays.
-func TestArchiveEmailsAndDeletesOnlyLastMonth(t *testing.T) {
-	f := newArchiveFixture(t)
+// On 1 December every older month goes to the Drive in its own file, oldest first, and is deleted.
+// December stays, and so does the conversation.
+func TestArchiveStoresOldMonthsAndDeletesThem(t *testing.T) {
+	f := newArchiveFixture(t, true)
 	ctx := context.Background()
-	oct := f.message(t, time.Date(2026, 10, 20, 9, 0, 0, 0, nairobi), "october")
+	f.message(t, time.Date(2026, 8, 20, 9, 0, 0, 0, nairobi), "august")
 	f.message(t, time.Date(2026, 11, 1, 0, 0, 0, 0, nairobi), "first minute of november")
 	f.message(t, time.Date(2026, 11, 30, 23, 59, 0, 0, nairobi), "=SUM(A1) last of november")
 	dec := f.message(t, time.Date(2026, 12, 1, 0, 0, 30, 0, nairobi), "december")
 
-	mailer := &fakeMailer{}
-	now := time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi)
-	res := f.archiver(mailer).RunMonthly(ctx, now)
-	if len(res) != 1 || res[0].Err != nil || res[0].Month != "2026-11" || res[0].Messages != 2 || res[0].Deleted != 2 {
+	store := &fakeStore{}
+	res := f.archiver(store).RunMonthly(ctx, firstOfDecember)
+	if len(res) != 1 || res[0].Err != nil || res[0].Messages != 3 || res[0].Deleted != 3 || !slices.Equal(res[0].Months, []string{"2026-08", "2026-11"}) {
 		t.Fatalf("result %+v", res)
 	}
-	if len(mailer.sent) != 1 || mailer.sent[0].to[0] != "owner@amani.test" || !strings.Contains(mailer.sent[0].subject, "November 2026") {
-		t.Fatalf("sent %+v", mailer.sent)
+	if !slices.Equal(store.names(), []string{"whatsapp-inbox-2026-08.zip", "whatsapp-inbox-2026-11.zip"}) {
+		t.Fatalf("files %v", store.names())
 	}
-	files := unzip(t, mailer.sent[0].att.Content)
+	files := unzip(t, store.files[1].zip)
 	csv := files["254712345678-amina-otieno/messages.csv"]
-	if !strings.Contains(csv, "first minute of november") || !strings.Contains(csv, "'=SUM(A1)") || strings.Contains(csv, "october") {
+	if !strings.Contains(csv, "first minute of november") || !strings.Contains(csv, "'=SUM(A1)") || strings.Contains(csv, "august") {
 		t.Fatalf("csv:\n%s", csv)
 	}
 	if _, ok := files["254712345678-amina-otieno/messages.json"]; !ok {
-		t.Fatalf("no json in %v", keys(files))
+		t.Fatal("no json file")
 	}
-	for _, id := range []uuid.UUID{oct, dec} {
-		if _, err := f.client.WhatsAppMessage.Get(ctx, id); err != nil {
-			t.Fatalf("message %s should stay: %v", id, err)
-		}
+	if _, err := f.client.WhatsAppMessage.Get(ctx, dec); err != nil || f.remaining(t) != 1 {
+		t.Fatalf("december should stay: %v, %d left", err, f.remaining(t))
 	}
 	if _, err := f.client.WhatsAppConversation.Get(ctx, f.conv.ID); err != nil {
 		t.Fatalf("conversation deleted: %v", err)
 	}
 
-	// A second run the same month finds nothing left and sends nothing.
-	again := f.archiver(mailer).RunMonthly(ctx, now.Add(24*time.Hour))
-	if len(mailer.sent) != 1 {
-		t.Fatalf("re-run sent again: %+v", again)
-	}
-	if f.remaining(t) != 2 {
-		t.Fatalf("remaining %d", f.remaining(t))
+	// The next day there is nothing left to do.
+	if again := f.archiver(store).RunMonthly(ctx, firstOfDecember.Add(24*time.Hour)); len(store.files) != 2 || len(again) != 0 && again[0].Skipped == "" {
+		t.Fatalf("second run: %+v, %d files", again, len(store.files))
 	}
 }
 
-// Every attempt failing means nothing is deleted, after a bounded number of tries.
-func TestArchiveEmailFailureDeletesNothing(t *testing.T) {
-	f := newArchiveFixture(t)
-	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "keep me")
-	mailer := &fakeMailer{fail: 100}
-	a := f.archiver(mailer)
-	a.SendAttempts = 3
-	res := a.ArchiveTenant(context.Background(), f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi))
-	if res.Err == nil || res.Deleted != 0 {
-		t.Fatalf("result %+v", res)
+// With deleting off (the default) months are stored once and nothing is deleted. Switching it on
+// later stores what is still here again before deleting, so no message goes without a fresh copy.
+func TestArchiveKeepsMessagesUntilDeletingIsOn(t *testing.T) {
+	if DefaultArchiveEnabled {
+		t.Fatal("deleting must be off by default")
 	}
-	if mailer.calls != 3 {
-		t.Fatalf("attempts %d, want 3", mailer.calls)
-	}
-	if f.remaining(t) != 1 {
-		t.Fatal("a message was deleted although the email failed")
-	}
-}
-
-// A transient failure is retried and the archive then goes through.
-func TestArchiveRetriesThenDeletes(t *testing.T) {
-	f := newArchiveFixture(t)
-	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "hello")
-	mailer := &fakeMailer{fail: 1}
-	res := f.archiver(mailer).ArchiveTenant(context.Background(), f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi))
-	if res.Err != nil || res.Deleted != 1 || mailer.calls != 2 {
-		t.Fatalf("result %+v calls %d", res, mailer.calls)
-	}
-}
-
-// One failed part of a split archive keeps every message, the parts already sent included.
-func TestArchiveSplitPartFailureDeletesNothing(t *testing.T) {
-	f := newArchiveFixture(t)
-	for i := range 40 {
-		f.message(t, time.Date(2026, 11, 2, 9, i, 0, 0, nairobi), strings.Repeat(uuid.NewString(), 40))
-	}
-	mailer := &splitFailMailer{failOn: 2}
-	a := f.archiver(mailer)
-	a.MaxAttachmentBytes = 16 << 10
-	a.SendAttempts = 2
-	res := a.ArchiveTenant(context.Background(), f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi))
-	if res.Err == nil || res.Parts < 2 || res.Deleted != 0 || f.remaining(t) != 40 {
-		t.Fatalf("result %+v remaining %d", res, f.remaining(t))
-	}
-}
-
-type splitFailMailer struct {
-	failOn int // part number that always fails
-	parts  int
-}
-
-func (m *splitFailMailer) SendArchive(_ context.Context, _ uuid.UUID, _ []string, subject, _, _ string, _ email.Attachment) error {
-	if strings.Contains(subject, "(part 2 of") {
-		return errors.New("rejected")
-	}
-	m.parts++
-	return nil
-}
-
-// A tenant switched off keeps everything; a tenant row overrides the platform default.
-func TestArchiveSettingSwitchesItOff(t *testing.T) {
-	f := newArchiveFixture(t)
+	f := newArchiveFixture(t, false)
 	ctx := context.Background()
-	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "x")
+	f.message(t, time.Date(2026, 10, 5, 9, 0, 0, 0, nairobi), "october")
+	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "november")
+	store := &fakeStore{}
+	a := f.archiver(store)
+	if res := a.ArchiveTenant(ctx, f.tenant, firstOfDecember); res.Err != nil || res.Files != 2 || res.Deleted != 0 || f.remaining(t) != 2 {
+		t.Fatalf("first run %+v", res)
+	}
+	if res := a.ArchiveTenant(ctx, f.tenant, firstOfDecember.Add(24*time.Hour)); res.Skipped == "" || len(store.files) != 2 {
+		t.Fatalf("second run %+v", res)
+	}
 	if err := f.client.ServiceConfig.Create().SetConfigKey(ArchiveEnabledKey).SetConfigValue("true").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.client.ServiceConfig.Update().Where(serviceconfig.TenantIDEQ(f.tenant), serviceconfig.ConfigKeyEQ(ArchiveEnabledKey)).SetConfigValue("false").Exec(ctx); err != nil {
-		t.Fatal(err)
+	if res := a.ArchiveTenant(ctx, f.tenant, firstOfDecember.Add(48*time.Hour)); res.Err != nil || res.Deleted != 2 || len(store.files) != 4 || f.remaining(t) != 0 {
+		t.Fatalf("deleting on %+v, %d files", res, len(store.files))
 	}
-	mailer := &fakeMailer{}
-	res := f.archiver(mailer).ArchiveTenant(ctx, f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi))
-	if res.Skipped == "" || len(mailer.sent) != 0 || f.remaining(t) != 1 {
+}
+
+// A business without a Drive keeps everything, also with deleting on.
+func TestArchiveWithoutDriveDeletesNothing(t *testing.T) {
+	f := newArchiveFixture(t, true)
+	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "keep me")
+	store := &fakeStore{disconnected: true}
+	res := f.archiver(store).ArchiveTenant(context.Background(), f.tenant, firstOfDecember)
+	if res.Skipped == "" || store.calls != 0 || f.remaining(t) != 1 {
 		t.Fatalf("result %+v", res)
 	}
 }
 
-// A retention of 2 months keeps November on 1 December and archives October.
-func TestArchiveRetentionMonths(t *testing.T) {
-	f := newArchiveFixture(t)
+// Every attempt failing means nothing is deleted, after a bounded number of tries, and later
+// months wait.
+func TestArchiveUploadFailureDeletesNothing(t *testing.T) {
+	f := newArchiveFixture(t, true)
+	f.message(t, time.Date(2026, 10, 5, 9, 0, 0, 0, nairobi), "keep me")
+	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "keep me too")
+	store := &fakeStore{saveErr: func(int, string) error { return errors.New("503") }}
+	res := f.archiver(store).ArchiveTenant(context.Background(), f.tenant, firstOfDecember)
+	if res.Err == nil || res.Deleted != 0 || store.calls != 3 || len(store.failures) != 1 || f.remaining(t) != 2 {
+		t.Fatalf("result %+v, %d calls", res, store.calls)
+	}
+}
+
+// A transient failure is retried; a removed access is not.
+func TestArchiveRetries(t *testing.T) {
+	f := newArchiveFixture(t, true)
+	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "hello")
+	gone := &fakeStore{saveErr: func(int, string) error { return gdrive.ErrAccessRevoked }}
+	if res := f.archiver(gone).ArchiveTenant(context.Background(), f.tenant, firstOfDecember); !errors.Is(res.Err, gdrive.ErrAccessRevoked) || gone.calls != 1 || f.remaining(t) != 1 {
+		t.Fatalf("removed access %+v, %d calls", res, gone.calls)
+	}
+	store := &fakeStore{saveErr: func(call int, _ string) error {
+		if call == 1 {
+			return errors.New("timeout")
+		}
+		return nil
+	}}
+	if res := f.archiver(store).ArchiveTenant(context.Background(), f.tenant, firstOfDecember); res.Err != nil || res.Deleted != 1 || store.calls != 2 {
+		t.Fatalf("result %+v, %d calls", res, store.calls)
+	}
+}
+
+// One failed file of a split month keeps every message, the ones already stored included.
+func TestArchiveSplitPartFailureDeletesNothing(t *testing.T) {
+	f := newArchiveFixture(t, true)
+	for i := range 40 {
+		f.message(t, time.Date(2026, 11, 2, 9, i, 0, 0, nairobi), strings.Repeat(uuid.NewString(), 40))
+	}
+	store := &fakeStore{saveErr: func(_ int, name string) error {
+		if strings.Contains(name, "-part2-of-") {
+			return errors.New("rejected")
+		}
+		return nil
+	}}
+	a := f.archiver(store)
+	a.MaxFileBytes = 16 << 10
+	res := a.ArchiveTenant(context.Background(), f.tenant, firstOfDecember)
+	if res.Err == nil || len(store.files) != 1 || res.Deleted != 0 || f.remaining(t) != 40 {
+		t.Fatalf("result %+v, remaining %d", res, f.remaining(t))
+	}
+}
+
+// A retention of 2 months keeps November on 1 December. A tenant row overrides the platform's.
+func TestArchiveSettings(t *testing.T) {
+	f := newArchiveFixture(t, true)
 	ctx := context.Background()
 	f.message(t, time.Date(2026, 10, 5, 9, 0, 0, 0, nairobi), "october")
 	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "november")
 	if err := f.client.ServiceConfig.Create().SetConfigKey(ArchiveRetentionKey).SetConfigValue("2").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	res := f.archiver(&fakeMailer{}).ArchiveTenant(ctx, f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi))
-	if res.Err != nil || res.Month != "2026-10" || res.Deleted != 1 {
-		t.Fatalf("result %+v", res)
+	if err := f.client.ServiceConfig.Create().SetConfigKey(ArchiveEnabledKey).SetConfigValue("true").Exec(ctx); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestArchiveWithoutRecipientsDeletesNothing(t *testing.T) {
-	f := newArchiveFixture(t)
-	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "x")
-	a := f.archiver(&fakeMailer{})
-	a.Directory = fakeDirectory{}
-	res := a.ArchiveTenant(context.Background(), f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi))
-	if !errors.Is(res.Err, ErrNoArchiveRecipients) || f.remaining(t) != 1 {
+	if err := f.client.ServiceConfig.Update().Where(serviceconfig.TenantIDEQ(f.tenant), serviceconfig.ConfigKeyEQ(ArchiveEnabledKey)).SetConfigValue("false").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	res := f.archiver(&fakeStore{}).ArchiveTenant(ctx, f.tenant, firstOfDecember)
+	if res.Err != nil || !slices.Equal(res.Months, []string{"2026-10"}) || res.Deleted != 0 {
 		t.Fatalf("result %+v", res)
 	}
 }
@@ -270,51 +292,4 @@ func unzip(t *testing.T, b []byte) map[string]string {
 		out[f.Name] = string(data)
 	}
 	return out
-}
-
-func keys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
-}
-
-// A run while the archive is off must not use up the month: switching it on later in the catch-up
-// window still archives, and a repeat after that does nothing.
-func TestArchiveSwitchedOnLaterStillRuns(t *testing.T) {
-	f := newArchiveFixture(t)
-	ctx := context.Background()
-	f.message(t, time.Date(2026, 11, 5, 9, 0, 0, 0, nairobi), "x")
-	setEnabled := func(v string) {
-		t.Helper()
-		if err := f.client.ServiceConfig.Update().
-			Where(serviceconfig.TenantIDEQ(f.tenant), serviceconfig.ConfigKeyEQ(ArchiveEnabledKey)).
-			SetConfigValue(v).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	mailer := &fakeMailer{}
-	a := f.archiver(mailer)
-	a.Redis = redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
-	a.defaults()
-
-	setEnabled("false")
-	if res := a.archiveTenantOnce(ctx, f.tenant, time.Date(2026, 12, 1, 2, 0, 0, 0, nairobi)); res.Skipped == "" || f.remaining(t) != 1 {
-		t.Fatalf("switched off: %+v", res)
-	}
-	setEnabled("true")
-	if res := a.archiveTenantOnce(ctx, f.tenant, time.Date(2026, 12, 3, 2, 0, 0, 0, nairobi)); res.Err != nil || res.Deleted != 1 {
-		t.Fatalf("switched on: %+v", res)
-	}
-	if res := a.archiveTenantOnce(ctx, f.tenant, time.Date(2026, 12, 4, 2, 0, 0, 0, nairobi)); res.Skipped == "" || len(mailer.sent) != 1 {
-		t.Fatalf("repeat: %+v, %d emails", res, len(mailer.sent))
-	}
-}
-
-// With no setting anywhere the archive stays off until the legal clause is published.
-func TestArchiveOffByDefault(t *testing.T) {
-	if DefaultArchiveEnabled {
-		t.Fatal("the archive must default to off")
-	}
 }

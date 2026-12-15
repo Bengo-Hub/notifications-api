@@ -21,6 +21,8 @@ var SecretKeys = map[string]bool{
 	// FCM service account JSON as saved by the push provider settings (it embeds the private
 	// key); was missing, so a tenant-saved service account was stored in plain text.
 	"service_account": true,
+	// Google Drive connection of the WhatsApp inbox backup.
+	"refresh_token": true,
 }
 
 // IsSecret returns true if the setting key should be encrypted.

@@ -15,9 +15,9 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 )
 
-// ErrArchiveTooLarge is returned when a month does not fit in the allowed number of emails. Nothing
-// is sent or deleted; the messages stay until the cap is raised or the data is exported by hand.
-var ErrArchiveTooLarge = errors.New("the monthly inbox archive is larger than the allowed number of emails")
+// ErrArchiveTooLarge is returned when a month does not fit in the allowed number of files. Nothing
+// is stored or deleted; the messages stay until the cap is raised or the data is exported by hand.
+var ErrArchiveTooLarge = errors.New("the monthly inbox archive is larger than the allowed number of files")
 
 // archiveConversation is one conversation with its messages of the archived month, oldest first.
 type archiveConversation struct {
@@ -26,7 +26,7 @@ type archiveConversation struct {
 }
 
 // archivePart is one zip file of the archive and the messages it holds (the ones that may be
-// deleted once its email is accepted).
+// deleted once the store confirmed the file).
 type archivePart struct {
 	Filename      string
 	Zip           []byte
@@ -79,7 +79,7 @@ func buildArchiveParts(convs []archiveConversation, period archivePeriod, maxByt
 		}
 		fitted = append(fitted, f...)
 		if len(fitted) > maxParts {
-			return nil, fmt.Errorf("%w (more than %d emails of %d bytes)", ErrArchiveTooLarge, maxParts, maxBytes)
+			return nil, fmt.Errorf("%w (more than %d files of %d bytes)", ErrArchiveTooLarge, maxParts, maxBytes)
 		}
 	}
 	parts := make([]archivePart, 0, len(fitted))
@@ -335,7 +335,7 @@ Columns: sent_at, direction (inbound from the customer, outbound from your busin
 status (sent, delivered, read or failed for your replies), message, whatsapp_message_id,
 sent_by_user_id (the staff member who replied).
 
-After this email was accepted for delivery these messages were deleted from our servers. Your
-conversations and this month's messages stay in the inbox. Keep this file safe: it is your copy.
+These messages may no longer be on our servers, as our Terms and Privacy Policy explain. Keep this
+file safe: it is your copy. Your conversations and newer messages stay in the inbox.
 `, period.Label(), partLine, period.From.Format("2 January 2006"), period.To.Add(-time.Second).Format("2 January 2006"), period.From.Location().String())
 }
