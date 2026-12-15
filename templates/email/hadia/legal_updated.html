@@ -1,8 +1,12 @@
 {{ define "content" }}
   <p>Hello {{ or .name "there" }},</p>
-  <h2>We have updated our {{ .title }}</h2>
+  <h2>{{ if .effective_from }}We are updating our {{ .title }}{{ else }}We have updated our {{ .title }}{{ end }}</h2>
   {{ if .change_summary }}<p><strong>What changed:</strong></p><ul>{{ range .change_summary }}<li>{{ . }}</li>{{ end }}</ul>{{ else if .summary }}<p><strong>What changed:</strong> {{ .summary }}</p>{{ end }}
+  {{ if .effective_from }}
+  <p>The new version applies from <strong>{{ .effective_from }}</strong>. Until then the current version stays in force. Please take a moment to read it. From that date we will ask you to confirm it when you sign in to Hadia.</p>
+  {{ else }}
   <p>Please take a moment to read the new version. The next time you sign in to Hadia, we will ask you to confirm it before you continue.</p>
+  {{ end }}
   {{ if .action_link }}
   <p>
     <a class="button" href="{{ .action_link }}">Read the update</a>

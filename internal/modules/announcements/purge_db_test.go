@@ -3,7 +3,6 @@ package announcements
 import (
 	"context"
 	"database/sql"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -14,16 +13,14 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/testdb"
 )
 
 // testClient opens an ent client on a throwaway schema of the local Postgres (skipped when it is
 // unavailable or SKIP_POSTGRES_TESTS is set).
 func testClient(t *testing.T) *ent.Client {
 	t.Helper()
-	if os.Getenv("SKIP_POSTGRES_TESTS") != "" {
-		t.Skip("SKIP_POSTGRES_TESTS set")
-	}
-	url := "postgres://postgres:postgres@localhost:5432/notifications?sslmode=disable"
+	url := testdb.Require(t)
 	admin, err := sql.Open("pgx", url)
 	if err != nil || admin.Ping() != nil {
 		t.Skip("local postgres unavailable")

@@ -13,7 +13,8 @@ cp config/app.env.example .env
 ```
 
 Set at minimum (standard keys; same as other Go backends):
-- `POSTGRES_URL=postgres://postgres:postgres@localhost:5432/notifications?sslmode=disable`
+- `POSTGRES_URL=postgres://<USER>:<PASSWORD>@localhost:5432/notifications?sslmode=disable` (required, there is no built-in default)
+- `TEST_POSTGRES_URL` with the same form, for the database tests. `go test` reads it from the environment or from `.env` in the repo root. Without it those tests are skipped, not failed, so run `go test -v` once to check that they ran.
 - `REDIS_ADDR=localhost:6381`
 - `EVENTS_NATS_URL=nats://localhost:4222`
 

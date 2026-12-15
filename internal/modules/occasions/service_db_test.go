@@ -3,7 +3,6 @@ package occasions
 import (
 	"context"
 	"database/sql"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,14 +15,12 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/occasion"
+	"github.com/bengobox/notifications-api/internal/testdb"
 )
 
 func testClient(t *testing.T) *ent.Client {
 	t.Helper()
-	if os.Getenv("SKIP_POSTGRES_TESTS") != "" {
-		t.Skip("SKIP_POSTGRES_TESTS set")
-	}
-	url := "postgres://postgres:postgres@localhost:5432/notifications?sslmode=disable"
+	url := testdb.Require(t)
 	admin, err := sql.Open("pgx", url)
 	if err != nil || admin.Ping() != nil {
 		t.Skip("local postgres unavailable")

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,16 +14,14 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/testdb"
 )
 
 // digestStoreDB gives pgDigestStore a throwaway schema on the local Postgres, so the real statements
 // run (the once-a-day marker, the lease, the jsonb channel list). Skipped when it is unavailable.
 func digestStoreDB(t *testing.T) *pgDigestStore {
 	t.Helper()
-	if os.Getenv("SKIP_POSTGRES_TESTS") != "" {
-		t.Skip("SKIP_POSTGRES_TESTS set")
-	}
-	url := "postgres://postgres:postgres@localhost:5432/notifications?sslmode=disable"
+	url := testdb.Require(t)
 	admin, err := sql.Open("pgx", url)
 	if err != nil || admin.Ping() != nil {
 		t.Skip("local postgres unavailable")

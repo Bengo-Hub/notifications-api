@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -25,16 +24,14 @@ import (
 	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/modules/occasions"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
+	"github.com/bengobox/notifications-api/internal/testdb"
 )
 
 // testDB opens an ent client and a pgx pool on a throwaway schema of the local Postgres (skipped
 // when it is unavailable or SKIP_POSTGRES_TESTS is set).
 func testDB(t *testing.T) (*ent.Client, *pgxpool.Pool) {
 	t.Helper()
-	if os.Getenv("SKIP_POSTGRES_TESTS") != "" {
-		t.Skip("SKIP_POSTGRES_TESTS set")
-	}
-	url := "postgres://postgres:postgres@localhost:5432/notifications?sslmode=disable"
+	url := testdb.Require(t)
 	admin, err := sql.Open("pgx", url)
 	if err != nil || admin.Ping() != nil {
 		t.Skip("local postgres unavailable")

@@ -1,7 +1,7 @@
 // Package testdb opens an isolated Postgres schema for tests that need the real database (query
 // predicates, constraints, NULL handling). It uses the local PostgreSQL the team develops against
-// (TEST_POSTGRES_URL, default postgres:postgres@localhost:5432/notifications) and skips the test
-// when it is not reachable, so CI without a database still passes.
+// (TEST_POSTGRES_URL, in the environment or .env) and skips the test when it is not set or not
+// reachable, so CI without a database still passes.
 package testdb
 
 import (
@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,19 +18,48 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx database/sql driver
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
 
 	"github.com/bengobox/notifications-api/internal/ent"
 )
 
-// DefaultURL is the local development database.
-const DefaultURL = "postgres://postgres:postgres@localhost:5432/notifications?sslmode=disable"
-
-// URL is the database tests use.
+// URL is the database tests use: TEST_POSTGRES_URL from the environment, else from the repo's
+// untracked .env file. It is empty when neither has it. POSTGRES_URL is never used instead, because
+// a developer may have pointed that one at a shared database.
 func URL() string {
-	if v := os.Getenv("TEST_POSTGRES_URL"); v != "" {
+	if v := strings.TrimSpace(os.Getenv("TEST_POSTGRES_URL")); v != "" {
 		return v
 	}
-	return DefaultURL
+	dir, err := os.Getwd()
+	for err == nil {
+		if _, serr := os.Stat(filepath.Join(dir, "go.mod")); serr == nil {
+			vars, rerr := godotenv.Read(filepath.Join(dir, ".env"))
+			if rerr != nil {
+				return ""
+			}
+			return strings.TrimSpace(vars["TEST_POSTGRES_URL"])
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return ""
+}
+
+// Require returns the test database, or skips the test when none is configured or
+// SKIP_POSTGRES_TESTS is set.
+func Require(t *testing.T) string {
+	t.Helper()
+	if os.Getenv("SKIP_POSTGRES_TESTS") != "" {
+		t.Skip("SKIP_POSTGRES_TESTS set")
+	}
+	url := URL()
+	if url == "" {
+		t.Skip("no test database: set TEST_POSTGRES_URL in the environment or .env (docs/local-testing.md)")
+	}
+	return url
 }
 
 // DB is one test's schema: an ent client with every table created, and the DSN that reaches the
@@ -43,7 +73,7 @@ type DB struct {
 // and drops it when the test ends. It skips the test when Postgres is unreachable.
 func Open(t *testing.T) DB {
 	t.Helper()
-	base := URL()
+	base := Require(t)
 	admin, err := sql.Open("pgx", base)
 	if err != nil {
 		t.Skipf("postgres: %v", err)

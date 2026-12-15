@@ -26,6 +26,16 @@ import (
 // (docs/whatsapp-template-policy.md). Hadia is a single tenant on its own domain, so button paths
 // carry no tenant slug.
 
+// upcomingDate is the Nairobi date of an RFC 3339 time still ahead of now, such as "29 December
+// 2026". It is empty when the time has passed or cannot be read, which means "already in effect".
+func upcomingDate(iso string, now time.Time) string {
+	at, err := time.Parse(time.RFC3339, iso)
+	if err != nil || !at.After(now) {
+		return ""
+	}
+	return at.In(time.FixedZone("EAT", 3*60*60)).Format("2 January 2006")
+}
+
 // hadiaButtonBase is the domain fixed in every hadia_*_btn template.
 const hadiaButtonBase = "https://hadiafrica.com"
 
@@ -420,11 +430,14 @@ var hadiaMappings = map[string][]hadiaMessage{
 	"legal.updated": {{PathKey: "url", maskaniMapping: maskaniMapping{
 		TemplateID: "hadia/legal_updated", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(p map[string]any) string {
+			if upcomingDate(mStr(p, "effective_at"), time.Now()) != "" {
+				return "We are updating our " + strings.ToLower(waParam(p["title"], "terms"))
+			}
 			return "We have updated our " + strings.ToLower(waParam(p["title"], "terms"))
 		},
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
 			return map[string]any{"name": waParam(p["owner_name"], "there"), "title": waParam(p["title"], "terms"),
-				"summary": mStr(p, "summary"), "effective": mStr(p, "effective_at"), "change_summary": p["change_summary"]}
+				"summary": mStr(p, "summary"), "effective_from": upcomingDate(mStr(p, "effective_at"), time.Now()), "change_summary": p["change_summary"]}
 		},
 		WATemplate: "hadia_legal_updated_v2_btn",
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "title") },
