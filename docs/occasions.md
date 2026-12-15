@@ -31,6 +31,14 @@ sent.
   today" check asks for the same audience, so no empty broadcast is drafted.
 - A greeting set to `tenant_users` reaches the tenant's staff and ignores the CRM choices.
 
+## Dates that follow the moon (15 December 2026)
+
+Idd-ul-Fitr and Idd-ul-Azha are official only once the Kenya Gazette declares them. Until then the
+occasions page shows a likely date as "Expected", from `expected_dates` in `catalog.json` (2027:
+10 March and 17 May). The planner never reads it, so nothing is drafted or sent on an expected date.
+Enter the official date in the ERP public holidays, or on the platform occasion, and greetings go out
+on that date. Add the next year's expected dates to the catalogue once a year.
+
 ## Wording
 
 - `profiles.json` holds wording per business type (`gift_registry`, `hospitality`, `retail`). A tenant's

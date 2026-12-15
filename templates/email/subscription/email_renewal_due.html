@@ -1,10 +1,10 @@
 {{ define "content" }}
   <p>Hello {{ .name }},</p>
   <h2>Your email hosting renewal is due</h2>
-  <p>The next month of your {{ .seats }} {{ .seat_word }} is ready to pay. We could not charge a saved card, so please pay with the link below{{ if .due_date }} by <strong>{{ .due_date }}</strong>{{ end }}.</p>
+  <p>The renewal of your {{ .seats }} {{ .seat_word }} is ready to pay. We could not charge a saved card, so please pay with the link below{{ if .due_date }} by <strong>{{ .due_date }}</strong>{{ end }}.</p>
 
   <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:16px; border-radius:6px; margin:16px 0;">
-    {{ range .plans }}<strong>Plan:</strong> {{ .plan_name }} ({{ .seats }} {{ if eq .seats 1 }}seat{{ else }}seats{{ end }})<br/>{{ end }}
+    {{ range .plans }}<strong>Plan:</strong> {{ .plan_name }} ({{ .seats }} {{ if eq .seats 1 }}seat{{ else }}seats{{ end }}{{ if .yearly }}, one year{{ end }})<br/>{{ end }}
     <strong>Seats:</strong> {{ .seats }}<br/>
     <strong>Amount due:</strong> {{ .amount }}<br/>
     {{ if .due_date }}<strong>Due date:</strong> {{ .due_date }}{{ end }}

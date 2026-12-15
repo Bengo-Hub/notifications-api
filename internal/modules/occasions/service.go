@@ -68,8 +68,10 @@ type View struct {
 	Settings       Settings  `json:"settings"`
 	NextDate       string    `json:"next_date,omitempty"` // YYYY-MM-DD, empty when no date is set
 	NeedsDate      bool      `json:"needs_date"`          // explicit rule with no date for the coming year
-	TenantRowID    uuid.UUID `json:"-"`
-	CatalogRowID   uuid.UUID `json:"-"`
+	// ExpectedDate is the likely date while NeedsDate is set, for display only (expected.go).
+	ExpectedDate string    `json:"expected_date,omitempty"`
+	TenantRowID  uuid.UUID `json:"-"`
+	CatalogRowID uuid.UUID `json:"-"`
 }
 
 // SendDate is the day the greeting goes out for the occurrence starting on start.
@@ -90,6 +92,8 @@ type catalogEntry struct {
 	WhatsAppTemplate string         `json:"whatsapp_template"`
 	Variants         []Variant      `json:"variants"`
 	TenantDefaultOn  bool           `json:"tenant_default_on"`
+	// ExpectedDates are unconfirmed dates per year, shown but never sent on (expected.go).
+	ExpectedDates map[string]string `json:"expected_dates"`
 }
 
 // Service reads and writes occasions.
@@ -322,7 +326,7 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 			}
 			v.Settings.Variants = tailorVariants(catalogVariants, own.Variants, useCase, c.Key)
 		}
-		out = append(out, withNextDate(v, now, loc))
+		out = append(out, withExpectedDate(withNextDate(v, now, loc), now, loc))
 	}
 	for _, o := range byKey { // the tenant's own occasions
 		v := withGazetted(toView(o), fill)

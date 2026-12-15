@@ -18,7 +18,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/messaging"
 )
 
-// Email hosting renewal notice. subscriptions-api bills the next month of a tenant's mailbox seats a
+// Email hosting renewal notice. subscriptions-api bills the next month or year of a tenant's mailbox seats a
 // few days before they run out (email_license_lifecycle.go). When it cannot charge a saved card it
 // creates a Treasury pay link and publishes email.billing.renewal_due on the subscription stream:
 //
@@ -95,7 +95,7 @@ func emailRenewalDueData(payload map[string]any, fallbackLink string) map[string
 				continue
 			}
 			n, _ := p["seats"].(float64)
-			plans = append(plans, map[string]any{"plan_name": name, "seats": int(n)})
+			plans = append(plans, map[string]any{"plan_name": name, "seats": int(n), "yearly": p["billing_cycle"] == "yearly"})
 		}
 	}
 	graceDays := defaultEmailGraceDays

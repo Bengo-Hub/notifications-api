@@ -39,6 +39,16 @@ func TestEmailRenewalDueEmailSaysWhatWhenAndWhatHappensNext(t *testing.T) {
 	}
 }
 
+func TestEmailRenewalDueNamesAYearlySeat(t *testing.T) {
+	p := renewalDuePayload()
+	p["plans"] = []any{map[string]any{"plan_name": "Mail Lite", "seats": 1.0, "billing_cycle": "yearly"}}
+	out := renderEmail(t, emailRenewalDueTemplate, emailRenewalDueData(p, ""))
+	mustContain(t, "yearly renewal", out, "Mail Lite (1 seat, one year)")
+	if strings.Contains(out, "next month") {
+		t.Fatalf("a yearly renewal must not be called a month:\n%s", out)
+	}
+}
+
 func TestEmailRenewalDueFallsBackWhenTheEventIsThin(t *testing.T) {
 	data := emailRenewalDueData(map[string]any{"amount": 500.0, "seats": 1.0}, "https://pricing.example/email-hosting")
 	if data["payment_link"] != "https://pricing.example/email-hosting" || data["grace_days"] != defaultEmailGraceDays || data["seat_word"] != "mailbox seat" {
