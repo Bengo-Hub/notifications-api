@@ -1433,6 +1433,40 @@
     ]
   },
   {
+    "name": "hadia_refund_unfunded_v1",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hadia/refund_unfunded.txt (params: name, unfunded, amount, registry)",
+    "body": "Hello {{1}},\n\n*{{2}}* of your gift of {{3}} to {{4}} could not be refunded, because that money had already been paid out to the registry owner. Our team is following it up with the owner.",
+    "example": [
+      "Jane",
+      "KES 2,000",
+      "KES 5,000",
+      "Amina and Tom's wedding"
+    ]
+  },
+  {
+    "name": "hadia_refund_shortfall_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hadia/refund_shortfall.txt (params: name, registry; button: app/registries/<id>)",
+    "body": "Hello {{1}},\n\n{{2}} was cancelled, but some of its gifts could not be refunded in full because the money had already been paid out to you. Your cancellation statement lists each gift. Our team will contact you about returning the money to the guests.",
+    "example": [
+      "Amina",
+      "Amina and Tom's wedding"
+    ],
+    "buttons": [
+      {
+        "type": "URL",
+        "text": "View registry",
+        "url": "https://hadiafrica.com/{{1}}",
+        "example": [
+          "app/registries/0b6c2b8e"
+        ]
+      }
+    ]
+  },
+  {
     "name": "hadia_refund_completed_v2",
     "category": "UTILITY",
     "language": "en_US",

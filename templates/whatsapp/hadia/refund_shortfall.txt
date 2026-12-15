@@ -1,0 +1,3 @@
+Hello {{ or .name "there" }},
+
+{{ .registry }} was cancelled, but some of its gifts could not be refunded in full because the money had already been paid out to you. Your cancellation statement lists each gift. Our team will contact you about returning the money to the guests.

@@ -38,6 +38,7 @@ sent.
 - The hospitality wording no longer assumes past visits ("spending your evenings with us" is gone).
   Greetings are warmer, three to four sentences, with light Swahili touches (Heri ya Krismasi, Pasaka
   njema, karibu) and an honest soft invitation back. No discounts, deadlines or claims are invented.
+- Birthdays have their own wording per business type since 15 December 2026, in email and SMS.
 - Every SMS fits one 160 character segment including the "Reply STOP to opt out" line the engine adds.
 - WhatsApp sends an approved template, not this text. `occasion_christmas_v3`, `occasion_new_year_v3`
   and `occasion_birthday_v1` were added on 14 December 2026. Until Meta approves a v3, its sends fall

@@ -110,6 +110,16 @@ func toConversationResponse(c *ent.WhatsAppConversation) conversationResponse {
 }
 
 // ListConversations returns the calling tenant's conversations, most recently active first.
+//
+// @Summary List WhatsApp conversations, most recently active first
+// @Tags WhatsApp inbox
+// @Produce json
+// @Param search query string false "Matches the customer's name, number or last message"
+// @Param page query int false "Page, from 1"
+// @Param limit query int false "Page size"
+// @Success 200 {object} map[string]any "data, total, page, limit, hasMore"
+// @Security bearerAuth
+// @Router /whatsapp/conversations [get]
 func (h *WhatsAppInboxHandler) ListConversations(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -131,6 +141,15 @@ func (h *WhatsAppInboxHandler) ListConversations(w http.ResponseWriter, r *http.
 }
 
 // GetConversation returns one conversation of the calling tenant (the thread header).
+//
+// @Summary Get one WhatsApp conversation
+// @Tags WhatsApp inbox
+// @Produce json
+// @Param conversationId path string true "Conversation id"
+// @Success 200 {object} conversationResponse
+// @Failure 404 {object} map[string]any
+// @Security bearerAuth
+// @Router /whatsapp/conversations/{conversationId} [get]
 func (h *WhatsAppInboxHandler) GetConversation(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -159,6 +178,17 @@ func (h *WhatsAppInboxHandler) GetConversation(w http.ResponseWriter, r *http.Re
 // by cursor from the newest message backwards (before empty = the newest page, before=<message
 // id> = the page older than that message) and answers messagePageResponse; without it, the
 // offset page and total as before.
+//
+// @Summary List a conversation's messages, oldest first
+// @Tags WhatsApp inbox
+// @Produce json
+// @Param conversationId path string true "Conversation id"
+// @Param before query string false "Cursor: empty for the newest page, or next_before for the page older than it"
+// @Param limit query int false "Page size"
+// @Success 200 {object} messagePageResponse "With before; without it, an offset page with total"
+// @Failure 404 {object} map[string]any
+// @Security bearerAuth
+// @Router /whatsapp/conversations/{conversationId}/messages [get]
 func (h *WhatsAppInboxHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -226,6 +256,15 @@ func (h *WhatsAppInboxHandler) listMessagesBefore(w http.ResponseWriter, r *http
 }
 
 // MarkRead zeroes a conversation's unread counter.
+//
+// @Summary Mark a WhatsApp conversation read
+// @Tags WhatsApp inbox
+// @Produce json
+// @Param conversationId path string true "Conversation id"
+// @Success 200 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Security bearerAuth
+// @Router /whatsapp/conversations/{conversationId}/read [post]
 func (h *WhatsAppInboxHandler) MarkRead(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -254,6 +293,20 @@ type replyRequest struct {
 
 // Reply sends a free-form staff reply. Fails with 409 when Meta's 24h customer-service window has
 // closed — checked server-side, not just in the UI.
+//
+// @Summary Reply to a customer in a WhatsApp conversation
+// @Tags WhatsApp inbox
+// @Accept json
+// @Produce json
+// @Param conversationId path string true "Conversation id"
+// @Param request body replyRequest true "The message"
+// @Success 200 {object} messageResponse
+// @Failure 402 {object} map[string]any "No WhatsApp credit left"
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any "The 24 hour reply window is closed"
+// @Failure 502 {object} map[string]any
+// @Security bearerAuth
+// @Router /whatsapp/conversations/{conversationId}/messages [post]
 func (h *WhatsAppInboxHandler) Reply(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -369,6 +422,13 @@ func (h *WhatsAppInboxHandler) ticketingAvailable(r *http.Request, tenantID uuid
 }
 
 // TicketingStatus tells the inbox whether to offer Convert to ticket for the calling tenant.
+//
+// @Summary Whether the tenant can turn a WhatsApp message into a ticket
+// @Tags WhatsApp inbox
+// @Produce json
+// @Success 200 {object} map[string]bool "available"
+// @Security bearerAuth
+// @Router /whatsapp/conversations/ticketing [get]
 func (h *WhatsAppInboxHandler) TicketingStatus(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {
@@ -394,6 +454,22 @@ type convertToTicketResponse struct {
 // ConvertToTicket opens a support ticket in ticketing-api for one customer message (or the
 // conversation's latest one) and answers with its number and console link. Converting the same
 // message again answers 200 with the same ticket; a new ticket answers 201.
+//
+// @Summary Open a support ticket from a WhatsApp message
+// @Tags WhatsApp inbox
+// @Accept json
+// @Produce json
+// @Param conversationId path string true "Conversation id"
+// @Param request body convertToTicketRequest false "The message to convert; empty takes the latest customer message"
+// @Success 200 {object} convertToTicketResponse "The message already had this ticket"
+// @Success 201 {object} convertToTicketResponse
+// @Failure 403 {object} map[string]any "The plan has no ticketing"
+// @Failure 404 {object} map[string]any
+// @Failure 422 {object} map[string]any
+// @Failure 502 {object} map[string]any
+// @Failure 503 {object} map[string]any
+// @Security bearerAuth
+// @Router /whatsapp/conversations/{conversationId}/ticket [post]
 func (h *WhatsAppInboxHandler) ConvertToTicket(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantUUID(r)
 	if !ok {

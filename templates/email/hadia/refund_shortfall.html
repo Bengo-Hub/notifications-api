@@ -1,0 +1,11 @@
+{{ define "content" }}
+  <p>Hello {{ or .name "there" }},</p>
+  <h2>Some gifts could not be refunded</h2>
+  <p>{{ .registry }} was cancelled, but some of its gifts could not be refunded in full because the money had already been paid out to you. The guests affected have been told.</p>
+  <p>Your cancellation statement lists each gift. Under the refund policy you need to return this money so the guests can be repaid. Our team will contact you about how to do that.</p>
+  {{ if .action_link }}
+  <p>
+    <a class="button" href="{{ .action_link }}">View your registry</a>
+  </p>
+  {{ end }}
+{{ end }}

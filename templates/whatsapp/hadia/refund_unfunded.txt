@@ -1,0 +1,3 @@
+Hello {{ or .name "there" }},
+
+*{{ .unfunded }}* of your gift of {{ .amount }} to {{ .registry }} could not be refunded, because that money had already been paid out to the registry owner. Our team is following it up with the owner.

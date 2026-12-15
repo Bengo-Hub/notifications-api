@@ -1,0 +1,6 @@
+{{ define "content" }}
+  <p>Hello {{ or .name "there" }},</p>
+  <h2>Part of a gift could not be refunded</h2>
+  <p><strong>{{ .unfunded }}</strong> of your gift of {{ .amount }} to {{ .registry }} could not be refunded, because that money had already been paid out to the registry owner.</p>
+  <p>Our team is following it up with the owner. Anything still in the registry is refunded to the number that paid.</p>
+{{ end }}

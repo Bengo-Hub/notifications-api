@@ -1,5 +1,17 @@
 {
   "gift_registry": {
+    "birthday": [
+      {
+        "subject": "Happy birthday, {first_name}!",
+        "body": "Dear {first_name}, happy birthday! Today the gifts and the good wishes are for you, and we wanted to add ours. Thank you for being part of {sender_name}. May this new year of yours bring good health, people who show up for you and many moments worth celebrating. Heri ya siku ya kuzaliwa, from all of us.",
+        "sms": "Happy birthday {first_name}! May this year bring many moments worth celebrating. {sender_name}"
+      },
+      {
+        "subject": "Today is your day, {first_name}",
+        "body": "Dear {first_name}, heri ya siku ya kuzaliwa! Birthdays remind us how many people are glad you are here, and we are among them. We wish you a day full of calls, laughter and cake, and a year that gives you plenty of reasons to bring your people together. Warm wishes from {sender_name}.",
+        "sms": "Heri ya siku ya kuzaliwa {first_name}! Laughter, cake and your favourite people today. {sender_name}"
+      }
+    ],
     "new_year": [
       {
         "subject": "Happy New Year, {first_name}",
@@ -115,6 +127,18 @@
     ]
   },
   "hospitality": {
+    "birthday": [
+      {
+        "subject": "Happy birthday, {first_name}!",
+        "body": "Dear {first_name}, happy birthday! Today calls for your favourite meal, your favourite people and zero washing up. Everyone at {sender_name} is wishing you good health, good news and a year full of sweet moments. If you feel like celebrating out, karibu sana, we would love to be part of your day. Siku njema ya kuzaliwa!",
+        "sms": "Happy birthday {first_name}! Good food, good people and a sweet year ahead. Karibu tusherehekee! {sender_name}"
+      },
+      {
+        "subject": "A birthday toast to you, {first_name}",
+        "body": "Dear {first_name}, heri ya siku ya kuzaliwa! We are raising a glass to you today, to everything you have come through and everything still ahead. May your table be full, your phone never stop ringing and your cake be bigger than planned. Whenever you want to celebrate, today or later, our doors are open. With love from {sender_name}.",
+        "sms": "Heri ya siku ya kuzaliwa {first_name}! A toast to you and the year ahead. Our doors are open. {sender_name}"
+      }
+    ],
     "new_year": [
       {
         "subject": "Heri ya Mwaka Mpya, {first_name}",
@@ -225,6 +249,18 @@
     ]
   },
   "retail": {
+    "birthday": [
+      {
+        "subject": "Happy birthday, {first_name}!",
+        "body": "Dear {first_name}, happy birthday! Today is a good day to put yourself first, and all of us at {sender_name} are cheering you on. Thank you for being one of our customers. We wish you good health, good news and a year where your plans come together one by one. Siku njema ya kuzaliwa!",
+        "sms": "Happy birthday {first_name}! Put yourself first today. A great year ahead, from {sender_name}"
+      },
+      {
+        "subject": "It's your day, {first_name}",
+        "body": "Dear {first_name}, heri ya siku ya kuzaliwa! Another year wiser and still going strong. We are grateful to have you with us, and we hope today brings you rest, laughter and time with the people you love. Whatever you are working towards this year, we are wishing you every success. Warm regards from {sender_name}.",
+        "sms": "Heri ya siku ya kuzaliwa {first_name}! Rest, laughter and success this year. {sender_name}"
+      }
+    ],
     "new_year": [
       {
         "subject": "Heri ya Mwaka Mpya, {first_name}",

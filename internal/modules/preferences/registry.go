@@ -200,6 +200,8 @@ var Registry = []Type{
 	{Key: "hadia/registry_cancelled", Label: "Registry cancelled", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/registry_closed", Label: "Registry closed", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/refund_pending", Label: "Gift being refunded", Group: "Gift registry", Class: ClassEssential},
+	{Key: "hadia/refund_unfunded", Label: "Gift that could not be refunded", Group: "Gift registry", Class: ClassEssential},
+	{Key: "hadia/refund_shortfall", Label: "Gifts short on a cancelled registry", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/refund_completed", Label: "Gift refunded", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/premium_activated", Label: "Premium on", Group: "Gift registry", Class: ClassEssential},
 	// Gift Hadia (Sprint 20). The reward notice confirms a change to what the owner pays, not a

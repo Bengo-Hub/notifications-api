@@ -475,6 +475,11 @@ definitions:
         type: string
       id:
         type: string
+      preview:
+        description: |-
+          Preview is the first words of the message, with contacts, codes and token links hidden
+          (worker deliveryPreview). Older rows have none.
+        type: string
       recipient:
         type: string
       status:
@@ -563,6 +568,45 @@ definitions:
       provider_type:
         type: string
     type: object
+  internal_http_handlers.conversationResponse:
+    properties:
+      customer_name:
+        type: string
+      customer_wa_id:
+        type: string
+      id:
+        type: string
+      last_message_at:
+        type: string
+      last_message_preview:
+        type: string
+      unread_count:
+        type: integer
+      window_expires_at:
+        type: string
+      window_open:
+        type: boolean
+    type: object
+  internal_http_handlers.convertToTicketRequest:
+    properties:
+      message_id:
+        description: MessageID is the inbound message to convert; empty takes the
+          latest customer message.
+        type: string
+    type: object
+  internal_http_handlers.convertToTicketResponse:
+    properties:
+      created:
+        type: boolean
+      status:
+        type: string
+      ticket_id:
+        type: string
+      ticket_number:
+        type: string
+      url:
+        type: string
+    type: object
   internal_http_handlers.deleteTemplatesRequest:
     properties:
       dry_run:
@@ -643,6 +687,34 @@ definitions:
       waba_id:
         type: string
     type: object
+  internal_http_handlers.messagePageResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/internal_http_handlers.messageResponse'
+        type: array
+      has_more:
+        type: boolean
+      next_before:
+        type: string
+    type: object
+  internal_http_handlers.messageResponse:
+    properties:
+      body:
+        type: string
+      created_at:
+        type: string
+      direction:
+        type: string
+      id:
+        type: string
+      message_type:
+        type: string
+      sent_by_user_id:
+        type: string
+      status:
+        type: string
+    type: object
   internal_http_handlers.providerResponse:
     properties:
       environment:
@@ -680,6 +752,11 @@ definitions:
         type: object
       status:
         example: OK
+        type: string
+    type: object
+  internal_http_handlers.replyRequest:
+    properties:
+      body:
         type: string
     type: object
   internal_http_handlers.simpleMessageResponse:
@@ -1064,6 +1141,28 @@ paths:
       - bearerAuth: []
       - ApiKeyAuth: []
       summary: Delivery log
+      tags:
+      - Analytics
+  /analytics/logs/entry/{logId}/recipient:
+    get:
+      parameters:
+      - description: Delivery log ID
+        in: path
+        name: logId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Reveal a delivery log recipient
       tags:
       - Analytics
   /announcements:
@@ -1646,6 +1745,30 @@ paths:
       summary: A broadcast's recipients (addresses masked)
       tags:
       - Broadcasts
+  /broadcasts/ai/write:
+    post:
+      consumes:
+      - application/json
+      description: Generates the field from a brief and template, or rewrites form.current.
+        A tenant uses its free daily AI turns, then AI credits (402 when none are
+        left); platform broadcasts are free.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "402":
+          description: Payment Required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Write or improve one broadcast field with AI
+      tags:
+      - Broadcasts
   /broadcasts/preview:
     post:
       consumes:
@@ -1659,6 +1782,32 @@ paths:
             additionalProperties: true
             type: object
       summary: Render a message for a sample recipient and check its placeholders
+      tags:
+      - Broadcasts
+  /broadcasts/segments:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: The sender's MarketFlow segments, for the audience picker
+      tags:
+      - Broadcasts
+  /broadcasts/starters:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Preloaded marketing messages to start a broadcast from
       tags:
       - Broadcasts
   /broadcasts/summary:
@@ -2586,6 +2735,238 @@ paths:
       summary: Send test notification for template
       tags:
       - Templates
+  /whatsapp/conversations:
+    get:
+      parameters:
+      - description: Matches the customer's name, number or last message
+        in: query
+        name: search
+        type: string
+      - description: Page, from 1
+        in: query
+        name: page
+        type: integer
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: data, total, page, limit, hasMore
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: List WhatsApp conversations, most recently active first
+      tags:
+      - WhatsApp inbox
+  /whatsapp/conversations/{conversationId}:
+    get:
+      parameters:
+      - description: Conversation id
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_http_handlers.conversationResponse'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Get one WhatsApp conversation
+      tags:
+      - WhatsApp inbox
+  /whatsapp/conversations/{conversationId}/messages:
+    get:
+      parameters:
+      - description: Conversation id
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      - description: 'Cursor: empty for the newest page, or next_before for the page
+          older than it'
+        in: query
+        name: before
+        type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: With before; without it, an offset page with total
+          schema:
+            $ref: '#/definitions/internal_http_handlers.messagePageResponse'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: List a conversation's messages, oldest first
+      tags:
+      - WhatsApp inbox
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Conversation id
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      - description: The message
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_http_handlers.replyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_http_handlers.messageResponse'
+        "402":
+          description: No WhatsApp credit left
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: The 24 hour reply window is closed
+          schema:
+            additionalProperties: true
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Reply to a customer in a WhatsApp conversation
+      tags:
+      - WhatsApp inbox
+  /whatsapp/conversations/{conversationId}/read:
+    post:
+      parameters:
+      - description: Conversation id
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Mark a WhatsApp conversation read
+      tags:
+      - WhatsApp inbox
+  /whatsapp/conversations/{conversationId}/ticket:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Conversation id
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      - description: The message to convert; empty takes the latest customer message
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/internal_http_handlers.convertToTicketRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The message already had this ticket
+          schema:
+            $ref: '#/definitions/internal_http_handlers.convertToTicketResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_http_handlers.convertToTicketResponse'
+        "403":
+          description: The plan has no ticketing
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            additionalProperties: true
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Open a support ticket from a WhatsApp message
+      tags:
+      - WhatsApp inbox
+  /whatsapp/conversations/ticketing:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: available
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Whether the tenant can turn a WhatsApp message into a ticket
+      tags:
+      - WhatsApp inbox
 schemes:
 - http
 - https

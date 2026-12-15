@@ -586,6 +586,29 @@ var hadiaMappings = map[string][]hadiaMessage{
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "registry", "amount", "fee_kept") },
 		Skip:       func(p map[string]any) bool { return mStr(p, "guest_phone") == "" },
 	}}},
+	// Money already paid out before the cancel: the guest is told what cannot be refunded, and the
+	// owner, once per registry, that some gifts are short (Hadia's refund policy promises both).
+	"refund.unfunded": {{maskaniMapping: maskaniMapping{
+		TemplateID: "hadia/refund_unfunded", PhoneKey: "guest_phone", EmailKey: "guest_email",
+		Subject: func(map[string]any) string { return "Part of your Hadia gift could not be refunded" },
+		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
+			return map[string]any{"name": waParam(p["guest_name"], "there"), "registry": waParam(p["registry_title"], "the registry"),
+				"amount": hadiaMoneyIn(p, "amount"), "unfunded": hadiaMoneyIn(p, "unfunded")}
+		},
+		WATemplate: "hadia_refund_unfunded_v1",
+		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "unfunded", "amount", "registry") },
+		Skip:       func(p map[string]any) bool { return mStr(p, "guest_phone") == "" },
+	}}},
+	"refund.shortfall": {{PathKey: "owner_url", maskaniMapping: maskaniMapping{
+		TemplateID: "hadia/refund_shortfall", PhoneKey: "owner_phone", EmailKey: "owner_email",
+		Subject: func(map[string]any) string { return "Some gifts on your cancelled registry could not be refunded" },
+		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
+			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": waParam(p["registry_title"], "Your registry")}
+		},
+		WATemplate: "hadia_refund_shortfall_v1_btn",
+		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "registry") },
+		Skip:       func(p map[string]any) bool { return mStr(p, "owner_phone") == "" && mStr(p, "owner_email") == "" },
+	}}},
 	"refund.completed": {{maskaniMapping: maskaniMapping{
 		TemplateID: "hadia/refund_completed", PhoneKey: "guest_phone", EmailKey: "guest_email",
 		Subject: func(map[string]any) string { return "Your Hadia gift was refunded" },
