@@ -75,7 +75,8 @@ func toMessageResponse(m *ent.WhatsAppMessage) messageResponse {
 		MessageType: m.MessageType,
 		Body:        m.Body,
 		Status:      m.Status,
-		CreatedAt:   m.CreatedAt.Format(time.RFC3339),
+		// Sub-second, so a device that stores messages keeps two from the same second in order.
+		CreatedAt: m.CreatedAt.Format(time.RFC3339Nano),
 	}
 	if m.SentByUserID != nil {
 		mr.SentByUserID = m.SentByUserID.String()
@@ -220,6 +221,56 @@ func (h *WhatsAppInboxHandler) ListMessages(w http.ResponseWriter, r *http.Reque
 		out = append(out, toMessageResponse(m))
 	}
 	jsonResponse(w, http.StatusOK, pagination.NewResponse(out, total, p))
+}
+
+// syncMessage is a message with the conversation it belongs to.
+type syncMessage struct {
+	messageResponse
+	ConversationID string `json:"conversation_id"`
+}
+
+// syncPageResponse is one page of the device feed. Keep next_after and send it as after next time.
+type syncPageResponse struct {
+	Data      []syncMessage `json:"data"`
+	NextAfter string        `json:"next_after,omitempty"`
+	HasMore   bool          `json:"has_more"`
+}
+
+// SyncMessages feeds a staff device that keeps its own copy of the inbox: the tenant's messages
+// after the cursor, oldest first, across conversations. Messages of the last few seconds come on
+// the next call.
+//
+// @Summary Messages since a cursor, for a device that keeps its own copy of the inbox
+// @Tags WhatsApp inbox
+// @Produce json
+// @Param after query string false "next_after of the previous call; empty starts from the oldest message"
+// @Param limit query int false "Page size, at most 100"
+// @Success 200 {object} syncPageResponse
+// @Failure 400 {object} map[string]any
+// @Security bearerAuth
+// @Router /whatsapp/conversations/sync [get]
+func (h *WhatsAppInboxHandler) SyncMessages(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantUUID(r)
+	if !ok {
+		jsonError(w, http.StatusBadRequest, "tenant ID required")
+		return
+	}
+	after, err := whatsappinbox.ParseSyncCursor(strings.TrimSpace(r.URL.Query().Get("after")))
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, next, more, err := h.service.ListMessagesAfter(r.Context(), tenantID, after, pagination.Parse(r).Limit)
+	if err != nil {
+		h.log.Error("sync messages", zap.Error(err))
+		jsonError(w, http.StatusInternalServerError, "failed to sync messages")
+		return
+	}
+	resp := syncPageResponse{Data: make([]syncMessage, 0, len(rows)), NextAfter: next.String(), HasMore: more}
+	for _, m := range rows {
+		resp.Data = append(resp.Data, syncMessage{messageResponse: toMessageResponse(m), ConversationID: m.ConversationID.String()})
+	}
+	jsonResponse(w, http.StatusOK, resp)
 }
 
 func (h *WhatsAppInboxHandler) listMessagesBefore(w http.ResponseWriter, r *http.Request, tenantID, convID uuid.UUID, limit int) {

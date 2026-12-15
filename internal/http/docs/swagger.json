@@ -2684,6 +2684,51 @@
                 }
             }
         },
+        "/whatsapp/conversations/sync": {
+            "get": {
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "WhatsApp inbox"
+                ],
+                "summary": "Messages since a cursor, for a device that keeps its own copy of the inbox",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "next_after of the previous call; empty starts from the oldest message",
+                        "name": "after",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, at most 100",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.syncPageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/whatsapp/conversations/ticketing": {
             "get": {
                 "security": [
@@ -4175,6 +4220,52 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "internal_http_handlers.syncMessage": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "conversation_id": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "direction": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "message_type": {
+                    "type": "string"
+                },
+                "sent_by_user_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_http_handlers.syncPageResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_http_handlers.syncMessage"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean"
+                },
+                "next_after": {
+                    "type": "string"
                 }
             }
         },

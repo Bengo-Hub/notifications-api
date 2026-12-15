@@ -781,6 +781,36 @@ definitions:
           type: string
         type: array
     type: object
+  internal_http_handlers.syncMessage:
+    properties:
+      body:
+        type: string
+      conversation_id:
+        type: string
+      created_at:
+        type: string
+      direction:
+        type: string
+      id:
+        type: string
+      message_type:
+        type: string
+      sent_by_user_id:
+        type: string
+      status:
+        type: string
+    type: object
+  internal_http_handlers.syncPageResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/internal_http_handlers.syncMessage'
+        type: array
+      has_more:
+        type: boolean
+      next_after:
+        type: string
+    type: object
   internal_http_handlers.syncTemplatesRequest:
     properties:
       batch_size:
@@ -2949,6 +2979,36 @@ paths:
       security:
       - bearerAuth: []
       summary: Open a support ticket from a WhatsApp message
+      tags:
+      - WhatsApp inbox
+  /whatsapp/conversations/sync:
+    get:
+      parameters:
+      - description: next_after of the previous call; empty starts from the oldest
+          message
+        in: query
+        name: after
+        type: string
+      - description: Page size, at most 100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_http_handlers.syncPageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - bearerAuth: []
+      summary: Messages since a cursor, for a device that keeps its own copy of the
+        inbox
       tags:
       - WhatsApp inbox
   /whatsapp/conversations/ticketing:

@@ -3,6 +3,9 @@
 Added December 2026 (plan item P7). Code: `internal/modules/whatsappinbox/archive*.go`, wired in
 `cmd/worker/inbox_archive.go`.
 
+Status: switched off, and the clauses below stay unpublished. On 2026-12-15 I chose to keep messages
+on the staff device with a Google Drive backup instead (`whatsapp-inbox-device-storage.md`).
+
 ## What it does
 
 On the 1st of each month the worker takes every tenant's WhatsApp inbox messages of the month that
