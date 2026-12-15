@@ -33,6 +33,23 @@ sent.
   back to the approved v2 (`providers/whatsapp/superseded.go`), so nothing is blocked while it is in
   review. Each template ends with plain text and carries a "Stop promotions" button.
 
+## Customer birthdays (14 December 2026)
+
+The `birthday` catalogue occasion has rule type `daily`. It is on with auto-send for every tenant
+by inheritance and goes out by email and WhatsApp (`occasion_birthday_v1`).
+
+- The hourly planner checks MarketFlow for at least one customer born today (birth month and day,
+  `GET /internal/contacts/reach?birth_month=&birth_day=`). It drafts that tenant's birthday
+  broadcast only when there is one. A failed check drafts nothing, and the next hour asks again.
+- There is one broadcast per tenant per day. Its `occasion_year` holds a day key such as
+  20261214, so the usual one-per-occasion-per-year guard becomes one per day. Each contact has one
+  birthday a year, so nobody is greeted twice.
+- The audience is the tenant's customers narrowed to that month and day. MarketFlow must answer
+  `birthday_filter: true`. Without it the broadcast stops rather than greet every contact.
+- These are marketing messages, so the usual consent, opt-out, credit and plan checks apply. A
+  tenant can switch birthdays off or change the wording on its occasions page. "Prepare now" does
+  not apply to birthdays.
+
 ## Platform broadcasts: who is left out
 
 Platform broadcasts never reach the platform tenant, the tenants in `BROADCAST_EXCLUDED_TENANTS`, or
