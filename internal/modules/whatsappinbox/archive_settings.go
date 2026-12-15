@@ -21,7 +21,10 @@ const (
 	// archived and deleted.
 	ArchiveRetentionKey = "whatsapp.inbox_archive.retention_months"
 
-	DefaultArchiveEnabled   = true
+	// Off until the Terms and Privacy clause announcing the archive is published (decision
+	// 2026-12-15, birthdays-consent-decisions-while-away-2026-12-14.md). The platform admin turns
+	// it on in platform settings once the clause is live.
+	DefaultArchiveEnabled   = false
 	DefaultArchiveRetention = 1
 	MaxArchiveRetention     = 24
 )

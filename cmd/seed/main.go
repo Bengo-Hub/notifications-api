@@ -681,7 +681,7 @@ func seedServiceConfigs(ctx context.Context, client *ent.Client) {
 // above, an existing row is never overwritten, so a reseed cannot undo the admin's choice.
 func seedSettingsOnce(ctx context.Context, client *ent.Client) {
 	rows := []struct{ key, value, typ, desc string }{
-		{"whatsapp.inbox_archive.enabled", "true", "bool", "Monthly WhatsApp inbox archive: on the 1st each tenant's messages older than the retention are emailed to its admins as a zip, then deleted. A tenant row overrides this default."},
+		{"whatsapp.inbox_archive.enabled", "false", "bool", "Monthly WhatsApp inbox archive (off until the Terms and Privacy clause is published): on the 1st each tenant's messages older than the retention are emailed to its admins as a zip, then deleted. A tenant row overrides this default."},
 		{"whatsapp.inbox_archive.retention_months", "1", "int", "Calendar months of WhatsApp inbox messages kept, the current month included (1 = archive and delete last month on the 1st; maximum 24). A tenant row overrides this default."},
 	}
 	for _, r := range rows {

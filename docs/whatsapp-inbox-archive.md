@@ -49,7 +49,7 @@ platform admin's choice.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `whatsapp.inbox_archive.enabled` | `true` | Switches the archive off (`false`) for everyone or one tenant. |
+| `whatsapp.inbox_archive.enabled` | `false` | Off until the Terms and Privacy clause below is published (decision 2026-12-15). The platform admin sets it to `true` in platform settings once the clause is live; a tenant row overrides the platform value. |
 | `whatsapp.inbox_archive.retention_months` | `1` | Calendar months kept, the current one included. 1 archives last month on the 1st; 2 keeps last month and archives the one before. Range 1 to 24. |
 
 Platform admins set them on the platform settings page (`PUT /api/v1/platform/config/{key}`) or per

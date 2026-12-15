@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	"github.com/bengobox/notifications-api/internal/ent/whatsappmessage"
 	"github.com/bengobox/notifications-api/internal/providers/email"
 	"github.com/bengobox/notifications-api/internal/testdb"
@@ -62,6 +63,11 @@ func newArchiveFixture(t *testing.T) archiveFixture {
 		SetTenantID(tenant).SetPhoneNumberID("pn-1").SetCustomerWaID("254712345678").SetCustomerName("Amina Otieno").
 		Save(context.Background())
 	if err != nil {
+		t.Fatal(err)
+	}
+	// The archive is off by default until the legal clause is published; these tests switch it
+	// on for their tenant.
+	if err := client.ServiceConfig.Create().SetTenantID(tenant).SetConfigKey(ArchiveEnabledKey).SetConfigValue("true").Exec(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	return archiveFixture{client: client, tenant: tenant, conv: conv}
@@ -209,7 +215,7 @@ func TestArchiveSettingSwitchesItOff(t *testing.T) {
 	if err := f.client.ServiceConfig.Create().SetConfigKey(ArchiveEnabledKey).SetConfigValue("true").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.client.ServiceConfig.Create().SetTenantID(f.tenant).SetConfigKey(ArchiveEnabledKey).SetConfigValue("false").Exec(ctx); err != nil {
+	if err := f.client.ServiceConfig.Update().Where(serviceconfig.TenantIDEQ(f.tenant), serviceconfig.ConfigKeyEQ(ArchiveEnabledKey)).SetConfigValue("false").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	mailer := &fakeMailer{}
@@ -270,4 +276,11 @@ func keys(m map[string]string) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// With no setting anywhere the archive stays off until the legal clause is published.
+func TestArchiveOffByDefault(t *testing.T) {
+	if DefaultArchiveEnabled {
+		t.Fatal("the archive must default to off")
+	}
 }
