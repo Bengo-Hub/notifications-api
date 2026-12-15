@@ -72,6 +72,41 @@ func birthdayAudience(audience map[string]any, day time.Time) map[string]any {
 	return audience
 }
 
+// defaultGreetingTypes are the CRM contact types a tenant's greeting reaches when it has not
+// chosen its own: people who buy from it, not prospects or ad leads (owner, 14 December 2026).
+var defaultGreetingTypes = []string{"customer"}
+
+// tenantAudience is who a tenant's occasion reaches: its staff when it chose them, else its CRM
+// contacts of the chosen types (customers by default) and segment. A segment chosen without types
+// is used as it is. A daily occasion is always about contacts, the ones born that day.
+func tenantAudience(d occasions.Due) map[string]any {
+	st := d.View.Settings
+	daily := d.View.Rule.Type == occasions.RuleDaily
+	if st.Audience != "" && st.Audience != AudienceTenantCustomers && !daily {
+		return map[string]any{"type": st.Audience}
+	}
+	audience := map[string]any{"type": AudienceTenantCustomers}
+	types := st.ContactTypes
+	if len(types) == 0 && st.SegmentID == "" {
+		types = defaultGreetingTypes
+	}
+	if len(types) > 0 {
+		// []any, the shape the audience has once read back from the database.
+		list := make([]any, len(types))
+		for i, t := range types {
+			list[i] = t
+		}
+		audience["contact_types"] = list
+	}
+	if st.SegmentID != "" {
+		audience["segment_id"] = st.SegmentID
+	}
+	if daily {
+		audience = birthdayAudience(audience, d.Start)
+	}
+	return audience
+}
+
 // anyoneToGreet reports whether a daily occasion's audience has at least one person today. Errors
 // count as no: nothing is drafted and the next hourly run asks again.
 func (dr *Drafter) anyoneToGreet(ctx context.Context, d occasions.Due) bool {
@@ -85,7 +120,7 @@ func (dr *Drafter) anyoneToGreet(ctx context.Context, d occasions.Due) bool {
 	if r == nil {
 		return false
 	}
-	people, _, err := r.Page(ctx, birthdayAudience(map[string]any{"type": AudienceTenantCustomers}, d.Start), d.TenantID, "", 1)
+	people, _, err := r.Page(ctx, tenantAudience(d), d.TenantID, "", 1)
 	if err != nil {
 		dr.Log.Warn("birthday check failed", zap.String("tenant", d.TenantID.String()), zap.Error(err))
 		return false
@@ -221,17 +256,7 @@ func (dr *Drafter) occasionInputFor(d occasions.Due, loc *time.Location, senderN
 	}
 	audience := map[string]any{"type": AudiencePlatformTenants}
 	if d.TenantID != nil {
-		a := d.View.Settings.Audience
-		if a == "" {
-			a = AudienceTenantCustomers
-		}
-		audience = map[string]any{"type": a}
-		if d.View.Settings.SegmentID != "" {
-			audience["segment_id"] = d.View.Settings.SegmentID
-		}
-		if d.View.Rule.Type == occasions.RuleDaily {
-			audience = birthdayAudience(map[string]any{"type": AudienceTenantCustomers}, d.Start)
-		}
+		audience = tenantAudience(d)
 	}
 	title := fmt.Sprintf("%s %d", d.View.Name, d.Year)
 	if d.View.Rule.Type == occasions.RuleDaily {

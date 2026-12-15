@@ -20,6 +20,17 @@ sent.
 - Sends still pass the per channel credit gate (`credits/send_gate.go`) and plan limits, and
   marketing sends keep the daytime window. A tenant without WhatsApp credits still sends by email.
 
+## Who a greeting reaches (15 December 2026)
+
+- A tenant's greeting goes to its CRM contacts of type `customer` by default. Prospects and ad leads
+  are left out unless the tenant adds them.
+- The occasion settings take `contact_types` (`customer`, `prospect`, `recruit`, `downline`) and
+  `segment_id`. A segment chosen without types is used as it is. Both are picked under Wording on the
+  occasions page, and saving without them goes back to the default.
+- Birthdays follow the same choice, narrowed to the people born that day. The hourly "is anyone born
+  today" check asks for the same audience, so no empty broadcast is drafted.
+- A greeting set to `tenant_users` reaches the tenant's staff and ignores the CRM choices.
+
 ## Wording
 
 - `profiles.json` holds wording per business type (`gift_registry`, `hospitality`, `retail`). A tenant's

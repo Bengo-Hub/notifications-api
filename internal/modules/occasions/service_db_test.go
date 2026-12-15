@@ -188,3 +188,36 @@ func TestOccasionWordingFollowsBusinessType(t *testing.T) {
 		t.Fatalf("both tenants' Jamhuri Day should be due, saw %d", seen)
 	}
 }
+
+// A tenant can narrow a greeting's audience and later clear it again; an unknown type is refused.
+func TestAudienceChoiceCanBeCleared(t *testing.T) {
+	client := testClient(t)
+	ctx := context.Background()
+	svc := NewService(client, zap.NewNop())
+	if err := svc.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	tid := uuid.New()
+	save := func(s Settings) Settings {
+		t.Helper()
+		s.Enabled, s.Channels = true, []string{"email"}
+		if err := svc.Save(ctx, &tid, "christmas", Update{Settings: &s}); err != nil {
+			t.Fatal(err)
+		}
+		v, err := svc.Get(ctx, &tid, "christmas", time.Now(), time.UTC)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Settings
+	}
+	got := save(Settings{SegmentID: "seg", ContactTypes: []string{"customer", "prospect"}})
+	if got.SegmentID != "seg" || len(got.ContactTypes) != 2 {
+		t.Fatalf("saved %+v", got)
+	}
+	if got = save(Settings{}); got.SegmentID != "" || len(got.ContactTypes) != 0 {
+		t.Fatalf("not cleared %+v", got)
+	}
+	if err := svc.Save(ctx, &tid, "christmas", Update{Settings: &Settings{ContactTypes: []string{"supplier"}}}); err == nil {
+		t.Fatal("an unknown contact type must be refused")
+	}
+}

@@ -36,7 +36,10 @@ type Settings struct {
 	Channels         []string  `json:"channels"`
 	Audience         string    `json:"audience,omitempty"`  // tenant_customers (default for tenants) or tenant_users
 	SegmentID        string    `json:"segment_id,omitempty"` // MarketFlow segment for tenant_customers
-	SendTime         string    `json:"send_time,omitempty"`  // HH:MM local, default 09:00
+	// ContactTypes narrows tenant_customers to these CRM contact types. Empty means the default,
+	// customers only, or the whole segment when one is chosen.
+	ContactTypes     []string  `json:"contact_types,omitempty"`
+	SendTime         string    `json:"send_time,omitempty"` // HH:MM local, default 09:00
 	WhatsAppTemplate string    `json:"whatsapp_template,omitempty"`
 	Variants         []Variant `json:"variants"`
 	// TenantDefaultOn (catalogue rows only): every tenant that has not saved its own choice gets
@@ -597,6 +600,9 @@ func mergeSettings(base, own Settings) Settings {
 	if own.SegmentID != "" {
 		out.SegmentID = own.SegmentID
 	}
+	if len(own.ContactTypes) > 0 {
+		out.ContactTypes = own.ContactTypes
+	}
 	if own.SendTime != "" {
 		out.SendTime = own.SendTime
 	}
@@ -625,7 +631,15 @@ func settingsToMap(s Settings) map[string]any {
 
 var validChannels = map[string]bool{"email": true, "sms": true, "whatsapp": true, "push": true, "in_app": true}
 
+// validContactTypes are MarketFlow's contact types a greeting may go to.
+var validContactTypes = map[string]bool{"customer": true, "prospect": true, "recruit": true, "downline": true}
+
 func validateSettings(s Settings) error {
+	for _, t := range s.ContactTypes {
+		if !validContactTypes[t] {
+			return fmt.Errorf("unknown contact type %q", t)
+		}
+	}
 	for _, c := range s.Channels {
 		if !validChannels[c] {
 			return fmt.Errorf("unknown channel %q", c)
@@ -674,6 +688,10 @@ func applyUpdate(up *ent.OccasionUpdateOne, current map[string]any, u Update) *e
 		for k, v := range current {
 			merged[k] = v
 		}
+		// Settings arrive whole, and an empty choice is left out of them: clear the audience
+		// choices first, so "everyone again" is stored instead of keeping the old segment.
+		delete(merged, "segment_id")
+		delete(merged, "contact_types")
 		for k, v := range settingsToMap(*u.Settings) {
 			merged[k] = v
 		}

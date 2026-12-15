@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,5 +101,36 @@ func TestBirthdayDraftOnlyWhenSomeoneToGreet(t *testing.T) {
 	}
 	if d.Year != 20261214 {
 		t.Fatalf("day key %d", d.Year)
+	}
+}
+
+// Greetings reach customers unless the tenant chose other contact types or a segment; staff
+// greetings carry no CRM filters; a birthday keeps the tenant's choice and adds the day.
+func TestTenantAudienceDefaultsToCustomers(t *testing.T) {
+	day := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	due := func(rule string, s occasions.Settings) occasions.Due {
+		return occasions.Due{View: occasions.View{Rule: occasions.Rule{Type: rule}, Settings: s}, Start: day}
+	}
+	for name, tc := range map[string]struct {
+		rule    string
+		s       occasions.Settings
+		types   []string
+		segment any
+		kind    string
+	}{
+		"default":            {"fixed", occasions.Settings{}, []string{"customer"}, nil, AudienceTenantCustomers},
+		"chosen types":       {"fixed", occasions.Settings{ContactTypes: []string{"customer", "prospect"}}, []string{"customer", "prospect"}, nil, AudienceTenantCustomers},
+		"segment as it is":   {"fixed", occasions.Settings{SegmentID: "seg"}, nil, "seg", AudienceTenantCustomers},
+		"segment plus types": {"fixed", occasions.Settings{SegmentID: "seg", ContactTypes: []string{"prospect"}}, []string{"prospect"}, "seg", AudienceTenantCustomers},
+		"staff":              {"fixed", occasions.Settings{Audience: AudienceTenantUsers, ContactTypes: []string{"customer"}}, nil, nil, AudienceTenantUsers},
+		"birthday":           {occasions.RuleDaily, occasions.Settings{}, []string{"customer"}, nil, AudienceTenantCustomers},
+	} {
+		a := tenantAudience(due(tc.rule, tc.s))
+		if a["type"] != tc.kind || a["segment_id"] != tc.segment || strings.Join(stringList(a["contact_types"]), ",") != strings.Join(tc.types, ",") {
+			t.Fatalf("%s: audience %v", name, a)
+		}
+		if _, daily := a["birth_day"]; daily != (tc.rule == occasions.RuleDaily) {
+			t.Fatalf("%s: birthday filter %v", name, a)
+		}
 	}
 }
