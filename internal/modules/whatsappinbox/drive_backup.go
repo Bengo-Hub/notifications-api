@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -74,7 +75,7 @@ type BackupStatus struct {
 type DriveBackup struct {
 	Client *ent.Client
 	Keys   *encryption.KeyProvider
-	Drive  *gdrive.Client
+	Drive  *gdrive.Client // the environment's client; the saved one comes first, see drive
 	Redis  redis.UniversalClient // holds a started consent; nil switches connecting off
 	Log    *zap.Logger
 }
@@ -102,7 +103,7 @@ func (b *DriveBackup) Status(ctx context.Context, tenantID uuid.UUID) (BackupSta
 }
 
 func (b *DriveBackup) available(ctx context.Context) bool {
-	return b.Drive.Configured() && b.Redis != nil && b.Keys != nil && b.Keys.Configured(ctx)
+	return b.drive(ctx).Configured() && b.Redis != nil && b.Keys != nil && b.Keys.Configured(ctx)
 }
 
 // Start returns Google's consent page for this person and tenant.
@@ -118,7 +119,7 @@ func (b *DriveBackup) Start(ctx context.Context, tenantID, userID uuid.UUID) (st
 	if err := b.Redis.Set(ctx, backupStatePrefix+state, backupStateOwner(tenantID, userID), backupStateTTL).Err(); err != nil {
 		return "", fmt.Errorf("store google sign-in: %w", err)
 	}
-	return b.Drive.AuthURL(state), nil
+	return b.drive(ctx).AuthURL(state), nil
 }
 
 func backupStateOwner(tenantID, userID uuid.UUID) string {
@@ -138,7 +139,7 @@ func (b *DriveBackup) Finish(ctx context.Context, tenantID, userID uuid.UUID, st
 	if err != nil {
 		return fmt.Errorf("read google sign-in: %w", err)
 	}
-	refresh, access, err := b.Drive.Exchange(ctx, code)
+	refresh, access, err := b.drive(ctx).Exchange(ctx, code)
 	if err != nil {
 		return err
 	}
@@ -182,7 +183,7 @@ func (b *DriveBackup) Save(ctx context.Context, tenantID uuid.UUID, filename str
 	if err != nil {
 		return err
 	}
-	access, err := b.Drive.AccessToken(ctx, conn.RefreshToken)
+	access, err := b.drive(ctx).AccessToken(ctx, conn.RefreshToken)
 	if err != nil {
 		return err
 	}
@@ -201,7 +202,7 @@ func (b *DriveBackup) Save(ctx context.Context, tenantID uuid.UUID, filename str
 
 // Connected implements ArchiveStore.
 func (b *DriveBackup) Connected(ctx context.Context, tenantID uuid.UUID) (bool, string, error) {
-	if !b.Drive.Configured() {
+	if !b.drive(ctx).Configured() {
 		return false, "", nil
 	}
 	_, err := b.connection(ctx, tenantID)
@@ -232,6 +233,42 @@ func (b *DriveBackup) Record(ctx context.Context, tenantID uuid.UUID, month stri
 		st.Problem = "failed"
 	}
 	return b.saveState(ctx, tenantID, st)
+}
+
+// drive is the Google client with the credentials a platform owner saved on the Platform Providers
+// page. They are read on every use, so a change works without a restart. Without a saved pair the
+// environment's client is used.
+func (b *DriveBackup) drive(ctx context.Context) *gdrive.Client {
+	if b.Drive == nil {
+		return nil
+	}
+	rows, err := b.Client.ProviderSetting.Query().Where(
+		providersetting.TenantID("platform"), providersetting.IsPlatform(true), providersetting.IsActive(true),
+		providersetting.ProviderType(backupProviderType), providersetting.ProviderName(backupProviderName),
+		providersetting.KeyIn("client_id", "client_secret", "redirect_url")).All(ctx)
+	if err != nil {
+		if b.Log != nil {
+			b.Log.Warn("inbox backup: saved google client not read, using the environment's", zap.Error(err))
+		}
+		return b.Drive
+	}
+	saved := map[string]string{}
+	for _, row := range rows {
+		v := row.Value
+		if row.IsEncrypted && b.Keys != nil {
+			v = b.Keys.Decrypt(ctx, v)
+		}
+		saved[row.Key] = strings.TrimSpace(v)
+	}
+	if saved["client_id"] == "" || saved["client_secret"] == "" {
+		return b.Drive
+	}
+	c := *b.Drive
+	c.ClientID, c.ClientSecret = saved["client_id"], saved["client_secret"]
+	if saved["redirect_url"] != "" {
+		c.RedirectURL = saved["redirect_url"]
+	}
+	return &c
 }
 
 func (b *DriveBackup) rows(tenantID uuid.UUID) []predicate.ProviderSetting {

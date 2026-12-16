@@ -222,3 +222,60 @@ func TestDriveBackupConsentIsBound(t *testing.T) {
 		t.Fatalf("no client: %v", err)
 	}
 }
+
+// The client saved on the Platform Providers page is used without a restart and before the
+// environment's; half a pair or one that is switched off is not used.
+func TestDriveBackupUsesTheSavedClient(t *testing.T) {
+	g := newFakeGoogle(t)
+	b := newDriveBackup(t, g)
+	ctx := context.Background()
+	tenant, user := uuid.New(), uuid.New()
+	b.Drive.ClientID, b.Drive.ClientSecret = "", ""
+
+	save := func(key, value string, secret bool) {
+		t.Helper()
+		if secret {
+			enc, ok, err := b.Keys.Encrypt(ctx, value)
+			if err != nil || !ok {
+				t.Fatalf("encrypt: %v %v", ok, err)
+			}
+			value = enc
+		}
+		if err := b.Client.ProviderSetting.Create().SetTenantID("platform").SetIsPlatform(true).SetEnvironment("production").
+			SetProviderType(backupProviderType).SetProviderName(backupProviderName).
+			SetKey(key).SetValue(value).SetIsEncrypted(secret).SetIsSecret(secret).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("client_id", " saved-id ", false)
+	if st, err := b.Status(ctx, tenant); err != nil || st.Available {
+		t.Fatalf("half a pair: %+v %v", st, err)
+	}
+	save("client_secret", "s", true)
+	raw, err := b.Start(ctx, tenant, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(raw)
+	if q := u.Query(); q.Get("client_id") != "saved-id" || q.Get("redirect_uri") != "https://ui.test/whatsapp/backup" {
+		t.Fatalf("consent url %s", raw)
+	}
+	if err := b.Finish(ctx, tenant, user, u.Query().Get("state"), "code"); err != nil {
+		t.Fatalf("finish with the saved secret: %v", err)
+	}
+	if ok, _, err := b.Connected(ctx, tenant); err != nil || !ok {
+		t.Fatalf("connected: %v %v", ok, err)
+	}
+	if _, err := b.Client.ProviderSetting.Update().Where(providersetting.TenantID("platform")).SetIsActive(false).Save(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := b.Status(ctx, tenant); st.Available {
+		t.Fatal("a switched-off client was still used")
+	}
+}
+
+func TestClientSecretIsStoredEncrypted(t *testing.T) {
+	if !encryption.IsSecret("client_secret") {
+		t.Fatal("client_secret would be saved in plain text")
+	}
+}

@@ -64,15 +64,20 @@ Code: `internal/modules/whatsappinbox/archive*.go` (the job), `drive_backup.go` 
 
 ### Setting it up
 
-Environment variables, from secrets: `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`.
-Without them the backup is off and the inbox does not show it. In the Google Cloud project that
-already does our sign-in:
+A platform owner enters the Google client on the notifications app under Platform > Providers >
+Google Drive (client ID, client secret, redirect address). The secret is stored encrypted and the
+change works at once, without a restart. The optional environment variables
+`GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET` are used only while nothing is saved there.
+Without either, the backup is off and the inbox does not show it.
 
-1. Enable the Google Drive API.
-2. On the consent screen, add the scope `.../auth/drive.file`. The app must be "In production": in
+Google Cloud project "Codevertex Accounts" (set up on 16 December 2026):
+
+1. The Google Drive API is enabled.
+2. The scope `.../auth/drive.file` is on the Data Access page. The app must stay "In production": in
    "Testing", Google ends each connection after 7 days.
-3. Create an OAuth client of type "Web application" with the redirect address
-   `https://notifications.codevertexafrica.com/whatsapp/backup`.
+3. The sign-in client (type "Web application") has the redirect address
+   `https://notifications.codevertexafrica.com/whatsapp/backup`. The address saved on the providers
+   page must be exactly this one.
 
 ## Deleting from our servers
 

@@ -23,6 +23,8 @@ var SecretKeys = map[string]bool{
 	"service_account": true,
 	// Google Drive connection of the WhatsApp inbox backup.
 	"refresh_token": true,
+	// OAuth client secret of a platform provider (the inbox backup's Google client).
+	"client_secret": true,
 }
 
 // IsSecret returns true if the setting key should be encrypted.
