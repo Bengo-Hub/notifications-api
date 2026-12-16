@@ -89,34 +89,14 @@ Settings (ServiceConfig; the platform row is the default, a tenant row overrides
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `whatsapp.inbox_archive.enabled` | `false` | Delete messages once they are in the business's Drive. I switch it on after the clauses below are published. |
+| `whatsapp.inbox_archive.enabled` | `false` | Delete messages once they are in the business's Drive. I switch it on after a first backup has worked. |
 | `whatsapp.inbox_archive.retention_months` | `1` | Calendar months kept, the current one included. 1 stores last month from the 1st. Range 1 to 24. |
 
 Messages of the months before the switch are stored again and then deleted on the next daily run.
 
-## Draft legal clauses (not published)
+## Legal clauses
 
-For the SSO Terms of Service and Privacy Policy (auth-api legal documents).
-
-**Terms of Service, WhatsApp inbox:**
-
-> You can connect a Google Drive account to keep a backup of your WhatsApp inbox. After each month
-> ends we store that month's messages in your Drive. Once Google confirms the files, we may delete
-> those messages from our servers. If no Drive is connected, or a backup fails, we do not delete
-> them. The files in your Drive belong to you, and you are responsible for keeping them safe. Staff
-> who choose to keep messages on their device hold a copy of your customers' messages there until
-> they sign out or switch it off.
-
-**Privacy Policy, retention:**
-
-> We keep the WhatsApp messages between a business and its customers for the business, which is the
-> controller of that data. If the business connects its own Google Drive, we store each finished
-> month there and then delete those messages from our servers. We keep the conversation record: the
-> customer's WhatsApp number and profile name, the time of the last message and a short preview.
-> We only see the files we create in that Drive. Photos, documents and voice notes are not stored by
-> the inbox.
-
-**Change summary:**
-
-> Businesses can back up their WhatsApp inbox to their own Google Drive. After a confirmed backup we
-> keep only the current month's messages on our servers.
+Published on 16 December 2026 in the platform's Terms of Service (version 2, section 7) and Privacy
+Policy (version 6, section 8). The text lives in auth-api, `internal/seed/legal`
+(`terms-of-service-v2.html` and `privacy-policy-v6.html`), and auth-api `docs/legal-documents.md`
+lists the versions.
