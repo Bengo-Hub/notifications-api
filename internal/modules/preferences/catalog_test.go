@@ -34,6 +34,15 @@ func TestCatalogIncludesEveryTemplate(t *testing.T) {
 	}
 }
 
+// Purchase order emails are off by default but still offered in settings (owner, 17 December 2026).
+func TestPurchaseOrderEmailsAreOffByDefault(t *testing.T) {
+	for _, id := range []string{"inventory/po_received", "inventory/purchase_order_approved", "inventory/po_vendor_confirmation"} {
+		if DefaultEnabled(id) || IsLocked(id) {
+			t.Errorf("%s must be off by default and switchable", id)
+		}
+	}
+}
+
 func TestNoChannelsMarker(t *testing.T) {
 	if channelInList(NoChannels, "email") {
 		t.Fatal("the no-channels marker must match no channel")

@@ -201,7 +201,7 @@ func (s *Subscriber) sendOpsAlert(ctx context.Context, a opsAlert) {
 	}
 }
 
-// alertTenant emails a tenant's admins. Platform context: the tenant's preferences never mute it.
+// alertTenant emails a tenant's admins. The worker's preference gate still applies to the template.
 func (s *Subscriber) alertTenant(tenantID string, admins []broadcasts.Person, template, subject string, base map[string]any) {
 	for _, p := range admins {
 		for _, e := range p.Emails {

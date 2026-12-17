@@ -254,6 +254,11 @@ var Registry = []Type{
 	// ── Inventory alerts (also source-gated by the publishing service's own toggle) ──
 	{Key: "inventory/low_stock_alert", Label: "Low stock alert", Group: "Inventory", Class: ClassOptional},
 	{Key: "inventory/stock_out", Label: "Stock-out alert", Group: "Inventory", Class: ClassOptional},
+	// Purchase order emails are off unless a tenant asks for them (owner, 17 December 2026): a busy
+	// shop receives many orders a day and its admins got an email for each.
+	{Key: "inventory/po_received", Label: "Purchase order received (admins)", Group: "Inventory", Class: ClassOptional},
+	{Key: "inventory/purchase_order_approved", Label: "Purchase order approved", Group: "Inventory", Class: ClassOptional},
+	{Key: "inventory/po_vendor_confirmation", Label: "Purchase order received (supplier)", Group: "Inventory", Class: ClassOptional},
 
 	// ── Support / projects / education ───────────────────────────────────────
 	{Key: "ticketing/ticket_assigned", Label: "Support ticket assigned", Group: "Support & Projects", Class: ClassOptional},
