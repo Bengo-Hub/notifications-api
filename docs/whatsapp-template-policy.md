@@ -37,6 +37,7 @@ Meta fixes a button's domain when the template is approved; only the suffix vari
 | Platform invoice (subscription, support) | `https://books.codevertexafrica.com/{{1}}` | `i/<public token>` (the invoice page), else the pay page path |
 | Maskani portal and console | `https://maskaniapp.codevertexafrica.com/{{1}}` | `<tenant-slug>/portal`, `<slug>/portal/purchase`, `<slug>/portal/walk-ins/<id>`, `<slug>/security/incidents/<id>`, `<slug>/works/<id>` |
 | Hadia gift registry (one client tenant on its own domain, so no slug) | `https://hadiafrica.com/{{1}}` | `r/<code>` (guest page), `r/<code>/reserved/<token>` (reservation manage page), `app/registries/<id>` (owner), `app/registries/<id>/gifts` (gift log), `app` (owner dashboard, the daily gift summary when it covers several registries). `cmd/worker/hadia_consumer.go` sends no button for a link on any other host |
+| The Nook guest house (a client tenant on its own domain, so no slug; its site sends through the REST API) | `https://thenookbusia.com/{{1}}` | `booking/<token>` (the guest's own booking page). Added on 19 December 2026 with the section 5c templates |
 | Rider app (a rider's own screens) | `https://riderapp.codevertexafrica.com/{{1}}` | `<tenant-slug>/profile` |
 | Logistics app (the business's dispatch console) | `https://logistics.codevertexafrica.com/{{1}}` | `<tenant-slug>/vehicles` |
 | Digitika and the company website (enrollment page, student and parent portal, certificate check, enquiry reply) | `https://codevertexafrica.com/{{1}}` | `digitika/success?reference=<ref>`, `student`, `digitika/parent`, `certificates/<token>`, `services` (website enquiry reply) |
@@ -356,3 +357,47 @@ button opens the business's own booking page (`book/<tenant-slug>`), on the Mark
 in the button domain table. The message confirms the person's own enquiry and offers nothing, so it is
 submitted as UTILITY. Until Meta approves it on a tenant's WABA, or when the tenant has no WhatsApp
 number of its own, the send fails and MarketFlow skips the WhatsApp step; the email steps still go.
+
+## 5c. The Nook guest messages (tenant's own number)
+
+The Nook (tenant `the-nook`) is a guest house in Busia with its own site on `thenookbusia.com`. Its site
+sends guest messages itself through `POST /api/v1/notifications/messages` with its tenant API key, so no
+worker consumer builds these messages: the site names the template and passes every value
+(`docs/api-contracts.md` has the request shape). The site formats the dates and the time; the templates
+never format them. Every button opens the guest's own booking page, `booking/<token>` on The Nook's
+domain, and no body carries a link.
+
+| Template | Body | Example values | Button |
+|---|---|---|---|
+| `the_nook_booking_confirmed_v1_btn` (UTILITY, en_US) | `Hello {{1}},\n\nYour stay at The Nook is confirmed under booking reference *{{2}}*. You check in on {{3}} and check out on {{4}}. Check-in opens at {{5}} on your arrival day.\n\nYour booking page has the directions and the full details of your stay.` | `Amina`, `NK-24817`, `Fri 9 Jan 2027`, `Sun 11 Jan 2027`, `2:00 PM` | "View booking", `https://thenookbusia.com/{{1}}`, example `booking/q7Hk2mPx9TdW` |
+| `the_nook_arrival_reminder_v1_btn` (UTILITY, en_US) | `Hello {{1}},\n\nThis is a reminder of your stay at The Nook, booking reference *{{2}}*. You check in on {{3}} and check out on {{4}}. Check-in opens at {{5}}.\n\nYour booking page has the directions and the contact number for your arrival.` | the same five | "View booking", same URL |
+| `the_nook_review_request_v1_btn` (MARKETING, en_US) | `Hello {{1}},\n\nYour stay at The Nook under booking *{{2}}*, from {{3}} to {{4}}, has now ended. We would value a few words about how it went.\n\nYou can leave a review from your booking page.` | `Amina`, `NK-24817`, `Fri 9 Jan 2027`, `Sun 11 Jan 2027` | "Leave a review", same URL; then the "Stop promotions" quick reply |
+
+`{{1}}` is the guest's first name, `{{2}}` the booking reference, `{{3}}` and `{{4}}` the check-in and
+check-out dates and `{{5}}` the check-in time. The notification ids are `the_nook/booking_confirmed`,
+`the_nook/arrival_reminder` and `the_nook/review_request` (bodies under `templates/whatsapp/the_nook/`, data
+keys `first_name`, `reference`, `check_in`, `check_out`, `check_in_time`).
+
+The confirmation and the reminder state facts about the guest's own booking, so they are UTILITY. The
+review request asks for a review, which section 3b keeps out of UTILITY, so I submit it as MARKETING: it
+spends The Nook's "Promotions and broadcasts" credits, carries the "Stop promotions" quick reply the lint
+requires, and falls under Meta's per person marketing limit (131049), so a guest who already got marketing
+messages that week may not receive it. Its URL button comes first in the button list, because the send
+fills the URL suffix by button position (index 0).
+
+Which number: The Nook's WhatsApp goes from The Nook's own number once one is linked, through Embedded
+Signup or the managed link (`docs/integrations.md`, WhatsApp). Never from the Codevertex number. Until a
+number is linked, every WhatsApp send for The Nook is skipped with the reason "no WhatsApp number", and the
+email and SMS copies the site sends separately still go. Nothing is linked yet and nothing has been
+submitted to Meta.
+
+Publishing: the templates reach The Nook's WABA through the `the_nook` entry of
+`internal/whatsapp/tenanttemplates/selection.json` (prefix `the_nook_`), which matches once its delivery
+logs show a `the_nook/...` send. After its number is linked, submit them at once with the platform sync,
+`{"dry_run": true, "tenant_id": "83b580e7-44e1-471a-9854-7c163022ac4d", "names": ["the_nook_booking_confirmed_v1_btn", "the_nook_arrival_reminder_v1_btn", "the_nook_review_request_v1_btn"]}`
+first, then without `dry_run`. Until Meta approves a template on that WABA its sends fail and WhatsApp is
+skipped for that message.
+
+Credits: a send needs WhatsApp credits of the template's category on The Nook's account ("Order, payment and
+account updates" for the first two, "Promotions and broadcasts" for the review request). Without them the API
+answers `402` before queuing. `GET /api/v1/notifications/credits` with the same key shows what is left.

@@ -42,6 +42,8 @@ type NotificationHandler struct {
 	credits        *credits.Client
 	sandboxStore   *sandbox.Store
 	platformID     string
+	balanceCache   *credits.BalanceCache // each tenant's credit balances for 30 seconds (CreditBalances)
+	balanceTimeout time.Duration         // budget of one subscriptions-api balance read; zero means defaultBalanceTimeout
 }
 
 // SetSandboxStore wires the Redis-backed sandbox message store. Optional — a nil
@@ -91,15 +93,16 @@ func NewNotificationHandler(log *zap.Logger, natsConn *nats.Conn, cache *redis.C
 		rl = ratelimit.NewQuota(cache)
 	}
 	return &NotificationHandler{
-		log:            log,
-		nats:           natsConn,
-		cache:          cache,
-		eventsCfg:      eventsCfg,
-		entClient:      entClient,
-		rateLimiter:    rl,
-		upgradeURL:     upgradeURL,
-		credits:        creditsClient,
-		platformID:     platformID,
+		log:          log,
+		nats:         natsConn,
+		cache:        cache,
+		eventsCfg:    eventsCfg,
+		entClient:    entClient,
+		rateLimiter:  rl,
+		upgradeURL:   upgradeURL,
+		credits:      creditsClient,
+		platformID:   platformID,
+		balanceCache: credits.NewBalanceCache(30 * time.Second),
 	}
 }
 

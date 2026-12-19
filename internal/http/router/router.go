@@ -270,16 +270,28 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 				tenantRouter.Get("/auth/me", authMeHandler.GetMe)
 
 				tenantRouter.Route("/notifications", func(notif chi.Router) {
-					if authenticator != nil {
-						notif.Use(authenticator.RequirePermissions(identity.PermNotificationsSend))
-					}
-					// Rate limiting is applied PER-CHANNEL inside Enqueue (handler), keyed by
-					// the actual message channel: only email (email_notifications_per_day) and
-					// webhook (webhook_calls_per_day) are plan-rate-limited; SMS/WhatsApp are
-					// credit-based and push is never blocked (see channelRateLimitKey). A
-					// route-level blanket limiter is intentionally NOT used here because it would
-					// also block SMS/push/WhatsApp once the email cap is hit, violating policy.
-					notif.Post("/messages", notifications.Enqueue)
+					notif.Group(func(send chi.Router) {
+						if authenticator != nil {
+							send.Use(authenticator.RequirePermissions(identity.PermNotificationsSend))
+						}
+						// Rate limiting is applied PER-CHANNEL inside Enqueue (handler), keyed by
+						// the actual message channel: only email (email_notifications_per_day) and
+						// webhook (webhook_calls_per_day) are plan-rate-limited; SMS/WhatsApp are
+						// credit-based and push is never blocked (see channelRateLimitKey). A
+						// route-level blanket limiter is intentionally NOT used here because it would
+						// also block SMS/push/WhatsApp once the email cap is hit, violating policy.
+						send.Post("/messages", notifications.Enqueue)
+					})
+					// Remaining credits of the caller's own tenant (read only). A signed-in user
+					// needs the read permission; a tenant API key needs the notifications:read or
+					// notifications:write scope, checked in the handler (developer keys skip
+					// RequirePermissions). The tenant always comes from the credential.
+					notif.Group(func(read chi.Router) {
+						if authenticator != nil {
+							read.Use(authenticator.RequirePermissions(identity.PermNotificationsRead))
+						}
+						read.Get("/credits", notifications.CreditBalances)
+					})
 				})
 
 				// Sandbox: inspect what a sandbox App token has "sent" — same auth/permission

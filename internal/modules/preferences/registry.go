@@ -209,6 +209,13 @@ var Registry = []Type{
 	{Key: "hadia/referral_rewarded", Label: "Your commission is lower after a referral", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/referral_spike", Label: "Gift Hadia referrer gained many rewards in a week (staff)", Group: "Gift registry", Class: ClassEssential},
 
+	// ── The Nook (guest house site on its own domain; sends through the REST API) ─
+	// The review request is on by default too: The Nook's site sends it once after check-out, and the
+	// guest can stop it from the message itself (MARKETING template with "Stop promotions").
+	{Key: "the_nook/booking_confirmed", Label: "Booking confirmed", Group: "Bookings", Class: ClassEssential},
+	{Key: "the_nook/arrival_reminder", Label: "Arrival reminder", Group: "Bookings", Class: ClassEssential},
+	{Key: "the_nook/review_request", Label: "Review request after check-out", Group: "Bookings", Class: ClassEssential},
+
 	{Key: "pos/receipt_on_sale", Label: "WhatsApp receipt after every sale", Group: "POS", Class: ClassOptional},
 	{Key: "pos/pos_payment_receipt", Label: "Payment received (sent from View Payments)", Group: "POS", Class: ClassEssential},
 	{Key: "pos/return_completed", Label: "Refund processed", Group: "POS", Class: ClassEssential},

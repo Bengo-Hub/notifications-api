@@ -1,0 +1,5 @@
+Hello {{ or .first_name "there" }},
+
+Your stay at The Nook is confirmed under booking reference *{{ .reference }}*. You check in on {{ .check_in }} and check out on {{ .check_out }}. Check-in opens at {{ .check_in_time }} on your arrival day.
+
+Your booking page has the directions and the full details of your stay.

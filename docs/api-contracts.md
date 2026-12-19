@@ -67,6 +67,80 @@
 }
 ```
 
+  - WhatsApp template send. `template` is the notification id (the body file `templates/whatsapp/<id>.txt`
+    must exist; it is rendered from `data` and is what the delivery log and the notification settings use).
+    The Meta template and its values go in `metadata`: `template_name` (a name in
+    `internal/whatsapp/templatesync/templates.json`, which also decides which WhatsApp credits it spends),
+    `template_params` (the body values in `{{1}}`..`{{n}}` order, all strings), `template_button_param` (the
+    suffix of the URL button, never a full URL) and optionally `template_language` (default `en_US`). A tenant
+    key always sends as its own tenant; `tenant` in the body is ignored for it. Example, The Nook's booking
+    confirmation (policy section 5c):
+
+```json
+{
+  "channel": "whatsapp",
+  "tenant": "the-nook",
+  "template": "the_nook/booking_confirmed",
+  "to": ["+254712345678"],
+  "data": {
+    "first_name": "Amina",
+    "reference": "NK-24817",
+    "check_in": "Fri 9 Jan 2027",
+    "check_out": "Sun 11 Jan 2027",
+    "check_in_time": "2:00 PM"
+  },
+  "metadata": {
+    "template_name": "the_nook_booking_confirmed_v1_btn",
+    "template_params": ["Amina", "NK-24817", "Fri 9 Jan 2027", "Sun 11 Jan 2027", "2:00 PM"],
+    "template_button_param": "booking/q7Hk2mPx9TdW"
+  }
+}
+```
+
+- `GET /api/v1/notifications/credits`
+  - The remaining credits of the caller's own tenant per message kind, read only. Added on 19 December 2026
+    for The Nook's panel, which holds a tenant API key.
+  - Who may call: a tenant API key (`X-API-Key`, `bng_*`) with the `notifications:read` or
+    `notifications:write` scope, or `notifications:*` (write implies the right to see what it spends; any other key gets `403`
+    `insufficient_scope`), or a signed-in user with the notifications view permission.
+  - The tenant is always the one the credential belongs to. No tenant id is read from the request:
+    `X-Tenant-ID` and `?tenantId=` have no effect here, for platform owners too.
+  - Balances are owned by subscriptions-api. I forward the caller's own credential to its tenant route
+    `GET /api/v1/credits`, which resolves the same tenant from that credential; the platform service key is
+    never used for this call. A good answer is cached per tenant for 30 seconds (`cached: true`). When
+    subscriptions-api does not answer within 3 seconds, or refuses, the call answers `503`
+    `{ "error": "credits_unavailable", "message": "..." }` with `Retry-After: 30`; a failure is never cached.
+  - Email is listed first with `metered: false` and `remaining: null`: it is not paid per message, it counts
+    against the plan's daily email limit. Every other kind is a credit service the ledger reports (`sms`,
+    `whatsapp_marketing`, `whatsapp_utility`, `whatsapp_authentication`, `whatsapp_service`, `ai_credits`, and
+    any service added there later). `remaining` is bought units plus the plan allowance, `null` when
+    `unlimited`. `gating_exempt` is true when the tenant is exempt from credit gating on every SMS and
+    WhatsApp kind (platform, demo or `subscription_exempt` tenants).
+  - Response `200`:
+
+```json
+{
+  "tenant_id": "83b580e7-44e1-471a-9854-7c163022ac4d",
+  "gating_exempt": false,
+  "kinds": [
+    { "kind": "email", "channel": "email", "label": "Email", "metered": false, "remaining": null,
+      "unlimited": false, "exempt": false, "covered": true, "available": true,
+      "bundle_balance": 0, "quota_balance": 0, "owed_units": 0 },
+    { "kind": "sms", "channel": "sms", "label": "SMS", "metered": true, "remaining": 150,
+      "unlimited": false, "exempt": false, "covered": true, "available": true,
+      "bundle_balance": 120, "quota_balance": 30, "owed_units": 0 },
+    { "kind": "whatsapp_utility", "channel": "whatsapp", "label": "Order, payment and account updates",
+      "metered": true, "remaining": 837, "unlimited": false, "exempt": false, "covered": true,
+      "available": true, "bundle_balance": 837, "quota_balance": 0, "owed_units": 0 }
+  ],
+  "as_of": "2026-12-19T09:30:00Z",
+  "cached": false
+}
+```
+
+  - `reason` appears on a kind that cannot be spent (`no_subscription`, `service_not_activated`, ...), as
+    subscriptions-api reports it.
+
 - `GET /api/v1/templates`
   - List available templates (id, channel, locale)
 

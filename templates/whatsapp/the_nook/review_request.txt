@@ -1,0 +1,5 @@
+Hello {{ or .first_name "there" }},
+
+Your stay at The Nook under booking *{{ .reference }}*, from {{ .check_in }} to {{ .check_out }}, has now ended. We would value a few words about how it went.
+
+You can leave a review from your booking page.

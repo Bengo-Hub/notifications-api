@@ -1874,5 +1874,39 @@
     "buttons": [
       {"type": "URL", "text": "Book a call", "url": "https://marketflow.codevertexafrica.com/{{1}}", "example": ["book/jua-kali-salon"]}
     ]
+  },
+  {
+    "name": "the_nook_booking_confirmed_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/the_nook/booking_confirmed.txt (The Nook's site, REST send with its tenant key; params: first_name, reference, check_in, check_out, check_in_time; button: booking/<token>). docs/whatsapp-template-policy.md section 5c",
+    "body": "Hello {{1}},\n\nYour stay at The Nook is confirmed under booking reference *{{2}}*. You check in on {{3}} and check out on {{4}}. Check-in opens at {{5}} on your arrival day.\n\nYour booking page has the directions and the full details of your stay.",
+    "example": ["Amina", "NK-24817", "Fri 9 Jan 2027", "Sun 11 Jan 2027", "2:00 PM"],
+    "buttons": [
+      {"type": "URL", "text": "View booking", "url": "https://thenookbusia.com/{{1}}", "example": ["booking/q7Hk2mPx9TdW"]}
+    ]
+  },
+  {
+    "name": "the_nook_arrival_reminder_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/the_nook/arrival_reminder.txt (The Nook's site, REST send with its tenant key; params: first_name, reference, check_in, check_out, check_in_time; button: booking/<token>). docs/whatsapp-template-policy.md section 5c",
+    "body": "Hello {{1}},\n\nThis is a reminder of your stay at The Nook, booking reference *{{2}}*. You check in on {{3}} and check out on {{4}}. Check-in opens at {{5}}.\n\nYour booking page has the directions and the contact number for your arrival.",
+    "example": ["Amina", "NK-24817", "Fri 9 Jan 2027", "Sun 11 Jan 2027", "2:00 PM"],
+    "buttons": [
+      {"type": "URL", "text": "View booking", "url": "https://thenookbusia.com/{{1}}", "example": ["booking/q7Hk2mPx9TdW"]}
+    ]
+  },
+  {
+    "name": "the_nook_review_request_v1_btn",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "whatsapp/the_nook/review_request.txt (The Nook's site, REST send with its tenant key after check-out; params: first_name, reference, check_in, check_out; button: booking/<token>). MARKETING because it asks for a review (policy section 3b). docs/whatsapp-template-policy.md section 5c",
+    "body": "Hello {{1}},\n\nYour stay at The Nook under booking *{{2}}*, from {{3}} to {{4}}, has now ended. We would value a few words about how it went.\n\nYou can leave a review from your booking page.",
+    "example": ["Amina", "NK-24817", "Fri 9 Jan 2027", "Sun 11 Jan 2027"],
+    "buttons": [
+      {"type": "URL", "text": "Leave a review", "url": "https://thenookbusia.com/{{1}}", "example": ["booking/q7Hk2mPx9TdW"]},
+      {"type": "QUICK_REPLY", "text": "Stop promotions"}
+    ]
   }
 ]

@@ -18,6 +18,7 @@
     "hadia": ["hadia_"],
     "projects": ["projects_"],
     "ticketing": ["ticketing_"],
-    "marketflow": ["mf_lead_"]
+    "marketflow": ["mf_lead_"],
+    "the_nook": ["the_nook_"]
   }
 }

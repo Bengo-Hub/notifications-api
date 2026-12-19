@@ -126,6 +126,7 @@ var buttonDomains = map[string]bool{
 	"https://marketflow.codevertexafrica.com/": true,
 	"https://maskaniapp.codevertexafrica.com/": true,
 	"https://hadiafrica.com/":                  true,
+	"https://thenookbusia.com/":                true,
 	"https://riderapp.codevertexafrica.com/":   true,
 	"https://logistics.codevertexafrica.com/":  true,
 	"https://codevertexafrica.com/":            true,
