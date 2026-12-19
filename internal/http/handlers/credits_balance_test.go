@@ -27,10 +27,10 @@ const (
 func fakeKeyAuth(t *testing.T) *devauth.DeveloperKeyAuth {
 	t.Helper()
 	keys := map[string]string{
-		"bng_app_nook":     `{"client_id":"nook","tenant_id":"` + nookTenantID + `","tenant_slug":"the-nook","scopes":["notifications:write"],"environment":"production"}`, // secret-scan:allow (fake test key)
+		"bng_app_nook":     `{"client_id":"nook","tenant_id":"` + nookTenantID + `","tenant_slug":"the-nook","scopes":["notifications:write"],"environment":"production"}`,  // secret-scan:allow (fake test key)
 		"bng_app_nookread": `{"client_id":"nook-r","tenant_id":"` + nookTenantID + `","tenant_slug":"the-nook","scopes":["notifications:read"],"environment":"production"}`, // secret-scan:allow (fake test key)
-		"bng_app_nookmail": `{"client_id":"nook-m","tenant_id":"` + nookTenantID + `","tenant_slug":"the-nook","scopes":["email:send"],"environment":"production"}`, // secret-scan:allow (fake test key)
-		"bng_app_other":    `{"client_id":"other","tenant_id":"` + otherTenantID + `","tenant_slug":"other","scopes":["notifications:read"],"environment":"production"}`, // secret-scan:allow (fake test key)
+		"bng_app_nookmail": `{"client_id":"nook-m","tenant_id":"` + nookTenantID + `","tenant_slug":"the-nook","scopes":["email:send"],"environment":"production"}`,         // secret-scan:allow (fake test key)
+		"bng_app_other":    `{"client_id":"other","tenant_id":"` + otherTenantID + `","tenant_slug":"other","scopes":["notifications:read"],"environment":"production"}`,    // secret-scan:allow (fake test key)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, ok := keys[r.Header.Get("X-API-Key")]
