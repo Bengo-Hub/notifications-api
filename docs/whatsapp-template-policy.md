@@ -388,12 +388,17 @@ fills the URL suffix by button position (index 0).
 Which number: The Nook's WhatsApp goes from The Nook's own number once one is linked, through Embedded
 Signup or the managed link (`docs/integrations.md`, WhatsApp). Never from the Codevertex number. Until a
 number is linked, every WhatsApp send for The Nook is skipped with the reason "no WhatsApp number", and the
-email and SMS copies the site sends separately still go. Nothing is linked yet and nothing has been
-submitted to Meta.
+email and SMS copies the site sends separately still go. On 20 December 2026 no number was linked and
+nothing had been submitted to Meta. These templates are The Nook's alone (owner, 20 December 2026: "Nook-only
+templates"): they go to no other WABA, and nothing of The Nook's is sent from the platform number.
 
-Publishing: the templates reach The Nook's WABA through the `the_nook` entry of
-`internal/whatsapp/tenanttemplates/selection.json` (prefix `the_nook_`), which matches once its delivery
-logs show a `the_nook/...` send. After its number is linked, submit them at once with the platform sync,
+Publishing: the templates reach The Nook's WABA through the `tenant:the-nook` entry of
+`internal/whatsapp/tenanttemplates/selection.json` (prefix `the_nook_`). `TenantSlugServices` names every
+tenant by its slug as `tenant:<slug>`, so The Nook gets them the moment its number is linked, and the
+auto-sync after Embedded Signup submits them with the shared set, before it has sent anything. The
+`the_nook` entry (from a `the_nook/...` delivery log) and the `the-nook` entry (its slug and
+`source_service` spelling) select the same prefix. To resubmit by hand once its number is linked, use the
+platform sync,
 `{"dry_run": true, "tenant_id": "83b580e7-44e1-471a-9854-7c163022ac4d", "names": ["the_nook_booking_confirmed_v1_btn", "the_nook_arrival_reminder_v1_btn", "the_nook_review_request_v1_btn"]}`
 first, then without `dry_run`. Until Meta approves a template on that WABA its sends fail and WhatsApp is
 skipped for that message.

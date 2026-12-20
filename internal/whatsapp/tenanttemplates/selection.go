@@ -16,6 +16,9 @@
 //     is one of its active service tags or products in the caller's token (only when the token
 //     belongs to that tenant), or when its delivery logs show it was sent that service's messages
 //     (the first segment of a template id: ordering/order_placed is "ordering").
+//   - a "tenant:<slug>" key carries templates written for one tenant alone (The Nook's the_nook_
+//     booking templates under tenant:the-nook); TenantSlugServices names every tenant that way, so
+//     they reach its WABA on the first sync after its number is linked.
 //
 // Platform-only templates (codevertex_ enquiries, provider_balance_low) are in no list, so they are
 // never submitted to a tenant's WABA. The default map is selection.json (embedded); setting

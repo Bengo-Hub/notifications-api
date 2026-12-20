@@ -766,11 +766,15 @@ I sync only the templates a tenant can actually send (owner decision "Only what 
 | maskani | `maskani_` |
 | digitika | `digitika_` |
 | hadia | `hadia_` |
+| projects / ticketing | `projects_` / `ticketing_` |
+| marketflow | `mf_lead_` |
+| the_nook, the-nook, `tenant:the-nook` | `the_nook_` (The Nook's own templates, no other tenant gets them) |
 
-A tenant uses a service when either source names it:
+A tenant uses a service when any source names it:
 
 1. The caller's token: `active_service_tags` and `active_products`, read only when the token belongs to that tenant (a platform owner acting for a tenant carries the platform's own entitlements).
-2. The tenant's delivery logs from the last 180 days, any channel and outcome: the first segment of the template id, so `ordering/order_placed` means ordering and `hadia/gift_receipt` means hadia. A WhatsApp send skipped for want of a template still counts.
+2. The tenant's delivery logs from the last 180 days, any channel and outcome: the first segment of the template id, so `ordering/order_placed` means ordering and `hadia/gift_receipt` means hadia. A WhatsApp send skipped for want of a template still counts. A send refused for credits before queuing writes no log row.
+3. The tenant itself, as `tenant:<slug>` from the tenants table. A `tenant:` entry carries templates written for that one tenant, so they reach its WABA on the first sync after its number is linked, before it has sent anything. The Nook (`tenant:the-nook`) is the first.
 
 Names in neither list are ignored (`whatsapp/inbox_reply` is a free reply inside the 24 hour window and needs no template). Platform-only templates (`codevertex_` enquiries, `provider_balance_low`) appear in no list, so they never reach a tenant's WABA.
 

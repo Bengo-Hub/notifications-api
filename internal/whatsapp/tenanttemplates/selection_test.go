@@ -92,6 +92,11 @@ func TestSelectByService(t *testing.T) {
 		// The Nook (a tenant site on its own domain) sends through the REST API with template ids
 		// the_nook/...; its delivery logs name the service, and its templates go to its own WABA.
 		{name: "the nook from its delivery logs", services: []string{"the_nook"}, want: with("the_nook_booking_confirmed_v1_btn"), matched: []string{"the_nook"}},
+		// Its source_service and slug spelling, and the tenant key TenantSlugServices gives it
+		// before it has sent anything (owner, 20 December 2026: "Nook-only templates").
+		{name: "the nook by its slug spelling", services: []string{"the-nook"}, want: with("the_nook_booking_confirmed_v1_btn"), matched: []string{"the-nook"}},
+		{name: "the nook by its tenant key", services: []string{"tenant:the-nook"}, want: with("the_nook_booking_confirmed_v1_btn"), matched: []string{"tenant:the-nook"}},
+		{name: "another tenant's key gets only the shared set", services: []string{"tenant:urban-loft"}, want: with(), matched: nil},
 		{name: "unknown services ignored", services: []string{"platform", "codevertex"}, want: with(), matched: nil},
 	}
 	for _, tc := range cases {
@@ -218,5 +223,13 @@ func TestTestMessageTemplateIsShared(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "templatesync", "templates.json"))
 	if err != nil || !strings.Contains(string(raw), `"name": "notifications_test_message_v2"`) {
 		t.Fatalf("notifications_test_message_v2 is not declared in templates.json: %v", err)
+	}
+}
+
+// Without a database the tenant key source names nothing and fails nothing, like the other sources.
+func TestTenantSlugServicesWithoutClient(t *testing.T) {
+	got, err := TenantSlugServices(nil)(context.Background(), "83b580e7-44e1-471a-9854-7c163022ac4d")
+	if err != nil || got != nil {
+		t.Fatalf("got %v, %v; want nil, nil", got, err)
 	}
 }

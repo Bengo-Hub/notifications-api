@@ -19,6 +19,8 @@
     "projects": ["projects_"],
     "ticketing": ["ticketing_"],
     "marketflow": ["mf_lead_"],
-    "the_nook": ["the_nook_"]
+    "the_nook": ["the_nook_"],
+    "the-nook": ["the_nook_"],
+    "tenant:the-nook": ["the_nook_"]
   }
 }

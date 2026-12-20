@@ -465,7 +465,8 @@ func New(ctx context.Context) (*App, error) {
 		tenantTemplateSelection = tenanttemplates.DefaultSelection()
 	}
 	tenantTemplates := tenanttemplates.New(providerManager.LoadTenantWhatsAppTemplateCredentials, tenantTemplateSelection, log,
-		tenanttemplates.ClaimsServices, tenanttemplates.DeliveryLogServices(entClient, tenanttemplates.DeliveryLogWindow))
+		tenanttemplates.ClaimsServices, tenanttemplates.DeliveryLogServices(entClient, tenanttemplates.DeliveryLogWindow),
+		tenanttemplates.TenantSlugServices(entClient))
 	// Business profile of a tenant's own number (name status, photo, about), filled from the
 	// tenant's auth-api branding on connect and editable under Settings > Providers > WhatsApp.
 	whatsappProfileService := waprofile.New(
