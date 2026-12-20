@@ -1,0 +1,7 @@
+{{ define "subject" }}Thank you for staying at The Nook{{ end }}
+{{ define "content" }}
+  <h1 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:26px;color:#4A2B1B;">Thank you for staying with us</h1>
+  <p style="margin:0 0 14px 0;line-height:1.6;">We hope you had a good rest, {{ .first_name }}.</p>
+  <p style="margin:0 0 14px 0;line-height:1.6;">If you have a minute, a short and honest review helps other travellers find us.</p>
+  {{ if .review_url }}<p style="margin:18px 0 0 0;"><a href="{{ .review_url }}" style="background:{{ or .brand_primary_color "#4A5A2C" }};color:#ffffff !important;text-decoration:none;padding:12px 24px;border-radius:999px;display:inline-block;font-weight:600;">Leave a review</a></p>{{ end }}
+{{ end }}

@@ -1,0 +1,1 @@
+{{ .first_name }}, you're booked at The Nook Busia. {{ .reference }}, {{ .check_in_short }} to {{ .check_out_short }}. Details: {{ .booking_url }}

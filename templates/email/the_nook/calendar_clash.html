@@ -1,0 +1,6 @@
+{{ define "subject" }}Double booking risk: {{ .channel_name }}, {{ .unit_name }}{{ end }}
+{{ define "content" }}
+  <h1 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:26px;color:#4A2B1B;">Two stays on the same nights</h1>
+  <p style="margin:0 0 14px 0;line-height:1.6;">{{ .channel_name }} shows a stay at {{ .unit_name }} on {{ .nights }}, but those nights already have {{ .clash_with }}. I kept both and did not cancel anything. Please sort it out with the guest or on {{ .channel_name }}.</p>
+  {{ if .panel_url }}<p style="margin:18px 0 0 0;"><a href="{{ .panel_url }}" style="background:{{ or .brand_primary_color "#4A5A2C" }};color:#ffffff !important;text-decoration:none;padding:12px 24px;border-radius:999px;display:inline-block;font-weight:600;">Open Calendar sync</a></p>{{ end }}
+{{ end }}

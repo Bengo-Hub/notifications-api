@@ -44,6 +44,7 @@ type NotificationHandler struct {
 	platformID     string
 	balanceCache   *credits.BalanceCache // each tenant's credit balances for 30 seconds (CreditBalances)
 	balanceTimeout time.Duration         // budget of one subscriptions-api balance read; zero means defaultBalanceTimeout
+	render         *renderer             // POST /notifications/messages/render (SetRenderer)
 }
 
 // SetSandboxStore wires the Redis-backed sandbox message store. Optional — a nil

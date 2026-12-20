@@ -1,0 +1,1 @@
+New booking {{ .reference }}: {{ .guest_name }}, {{ .check_in_short }} to {{ .check_out_short }}, {{ .total }}. {{ .guest_phone }}

@@ -1,0 +1,1 @@
+The Nook: we have sent your refund of {{ .amount }} for {{ .reference }}.

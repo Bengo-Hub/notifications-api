@@ -1,0 +1,1 @@
+The Nook: the {{ .channel_name }} calendar for {{ .unit_name }} has failed {{ .failures }} times in a row. Open Calendar sync in the panel.

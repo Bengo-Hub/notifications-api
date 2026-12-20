@@ -1,0 +1,1 @@
+See you {{ .check_in_short }} at The Nook, from {{ .check_in_time }}. Directions and stay guide: {{ .booking_url }}

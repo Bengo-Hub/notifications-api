@@ -1,0 +1,1 @@
+Thank you for staying at The Nook, {{ .first_name }}.{{ if .review_url }} If you have a minute, a short review helps us a lot: {{ .review_url }}{{ end }}

@@ -281,6 +281,9 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 						// route-level blanket limiter is intentionally NOT used here because it would
 						// also block SMS/push/WhatsApp once the email cap is hit, violating policy.
 						send.Post("/messages", notifications.Enqueue)
+						// The same text a send would carry, for a tenant that sends from its own
+						// mailbox or SMS account; nothing is sent or charged.
+						send.Post("/messages/render", notifications.Render)
 					})
 					// Remaining credits of the caller's own tenant (read only). A signed-in user
 					// needs the read permission; a tenant API key needs the notifications:read or

@@ -8,7 +8,6 @@ import (
 	"errors"
 	templatesmod "github.com/bengobox/notifications-api/internal/modules/templates"
 	"github.com/redis/go-redis/v9"
-	"html/template"
 	"log"
 	"os"
 	"os/signal"
@@ -549,8 +548,6 @@ func renderMessage(ctx context.Context, cfg *config.Config, tpl *templates.Loade
 		return "", err
 	}
 
-	var rendered strings.Builder
-
 	if msg.Channel == "email" {
 		basePath := filepath.Join(cfg.Templates.Directory, "email", "shared", "base.html")
 		baseBytes, readErr := os.ReadFile(basePath)
@@ -565,28 +562,7 @@ func renderMessage(ctx context.Context, cfg *config.Config, tpl *templates.Loade
 
 		// Load tenant branding from DB
 		if t, err := tr.resolveWithBranding(ctx, msg.TenantID); err == nil {
-			if t.Name != "" {
-				data["brand_name"] = t.Name
-				data["brand"] = t.Name
-			}
-			if t.ContactEmail != "" {
-				data["brand_email"] = t.ContactEmail
-			}
-			if t.ContactPhone != "" {
-				data["brand_phone"] = t.ContactPhone
-			}
-			if t.Website != "" {
-				data["brand_website"] = t.Website
-			}
-			if t.LogoURL != "" {
-				data["brand_logo_url"] = t.LogoURL
-			}
-			if t.PrimaryColor != "" {
-				data["brand_primary_color"] = t.PrimaryColor
-			}
-			if t.SecondaryColor != "" {
-				data["brand_secondary_color"] = t.SecondaryColor
-			}
+			templates.ApplyBranding(data, t.branding())
 			// Resolve app URL for this message with cascading priority:
 			// 1. Caller explicitly set app_url (service knows its own URL — strongest signal)
 			// 2. service_id in message metadata → per-tenant ServiceURLs[service_id]
@@ -612,38 +588,23 @@ func renderMessage(ctx context.Context, cfg *config.Config, tpl *templates.Loade
 			logg.Warn("failed to load tenant branding", zap.String("tenant_id", msg.TenantID), zap.Error(err))
 		}
 
-		if _, ok := data["brand_name"]; !ok || data["brand_name"] == "" {
-			data["brand_name"] = "Notifications"
-		}
+		templates.EmailDefaults(data, time.Now())
 
-		// Auto-set sent_at if not provided by the caller
-		if _, ok := data["sent_at"]; !ok {
-			data["sent_at"] = time.Now().Format(time.RFC1123)
-		}
-
-		tplSet := template.New("base")
-		if len(baseBytes) > 0 {
-			if _, err := tplSet.Parse(string(baseBytes)); err != nil {
-				logg.Warn("base template parse failed", zap.Error(err))
-			}
-		}
-		if _, err := tplSet.Parse(content); err != nil {
-			return "", err
-		}
-		if err := tplSet.Execute(&rendered, data); err != nil {
-			_ = tplSet.ExecuteTemplate(&rendered, "content", data)
-		}
-	} else {
-		t, err := template.New("msg").Parse(content)
+		body, subject, err := templates.RenderEmail(string(baseBytes), content, data)
 		if err != nil {
 			return "", err
 		}
-		if err := t.Execute(&rendered, msg.Data); err != nil {
-			return "", err
+		// A template's own subject is used when the sender gave none (the_nook/* templates own
+		// their subject line, so the text lives in one place).
+		if s, _ := msg.Metadata["subject"].(string); s == "" && subject != "" {
+			if msg.Metadata == nil {
+				msg.Metadata = map[string]any{}
+			}
+			msg.Metadata["subject"] = subject
 		}
+		return body, nil
 	}
-
-	return rendered.String(), nil
+	return templates.RenderText(content, msg.Data)
 }
 
 // deliver sends the rendered message via the appropriate provider.

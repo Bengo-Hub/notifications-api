@@ -1,0 +1,5 @@
+{{ define "subject" }}Refund sent for {{ .reference }}{{ end }}
+{{ define "content" }}
+  <h1 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:26px;color:#4A2B1B;">Your refund is on its way</h1>
+  <p style="margin:0 0 14px 0;line-height:1.6;">We have sent {{ or .amount "your refund" }} for booking {{ .reference }}. Card refunds can take some days to show, depending on your bank.</p>
+{{ end }}

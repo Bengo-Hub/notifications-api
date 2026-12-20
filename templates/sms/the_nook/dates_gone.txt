@@ -1,0 +1,1 @@
+The Nook: your payment for {{ .reference }} arrived after the dates were released and they are now taken. We will call you to refund you or offer other dates.

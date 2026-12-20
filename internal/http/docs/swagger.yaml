@@ -541,6 +541,31 @@ definitions:
       totalSent:
         type: integer
     type: object
+  internal_http_handlers.RenderMessageRequest:
+    properties:
+      data:
+        type: object
+      template:
+        example: the_nook/booking_confirmed
+        type: string
+      tenant:
+        type: string
+    type: object
+  internal_http_handlers.RenderMessageResponse:
+    properties:
+      html:
+        type: string
+      sms:
+        type: string
+      subject:
+        type: string
+      template:
+        type: string
+      text:
+        type: string
+      whatsapp:
+        type: string
+    type: object
   internal_http_handlers.TimeSeriesPoint:
     properties:
       date:
@@ -630,6 +655,50 @@ definitions:
         type: string
       url:
         type: string
+    type: object
+  internal_http_handlers.creditBalancesResponse:
+    properties:
+      as_of:
+        type: string
+      cached:
+        type: boolean
+      gating_exempt:
+        type: boolean
+      kinds:
+        items:
+          $ref: '#/definitions/internal_http_handlers.creditKind'
+        type: array
+      tenant_id:
+        type: string
+    type: object
+  internal_http_handlers.creditKind:
+    properties:
+      available:
+        type: boolean
+      bundle_balance:
+        type: integer
+      channel:
+        type: string
+      covered:
+        type: boolean
+      exempt:
+        type: boolean
+      kind:
+        type: string
+      label:
+        type: string
+      metered:
+        type: boolean
+      owed_units:
+        type: integer
+      quota_balance:
+        type: integer
+      reason:
+        type: string
+      remaining:
+        type: integer
+      unlimited:
+        type: boolean
     type: object
   internal_http_handlers.deleteTemplatesRequest:
     properties:
@@ -1917,6 +1986,68 @@ paths:
       summary: Prometheus metrics
       tags:
       - Health
+  /notifications/credits:
+    get:
+      description: Per message kind (SMS, each WhatsApp category, AI credits) from
+        the subscriptions-api credit ledger, plus email, which is not paid per message.
+        Never takes a tenant from the request.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_http_handlers.creditBalancesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_http_handlers.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.errorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/internal_http_handlers.errorResponse'
+      security:
+      - bearerAuth: []
+      - ApiKeyAuth: []
+      summary: Remaining credits of the caller's own tenant
+      tags:
+      - Notifications
+  /notifications/messages/render:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Template id and data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_http_handlers.RenderMessageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_http_handlers.RenderMessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_http_handlers.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_http_handlers.errorResponse'
+      security:
+      - bearerAuth: []
+      - ApiKeyAuth: []
+      summary: Render a message template without sending
+      tags:
+      - Notifications
   /occasions:
     get:
       produces:

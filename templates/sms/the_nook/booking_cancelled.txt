@@ -1,0 +1,1 @@
+The Nook: booking {{ .reference }} is cancelled.{{ if .refund_note }} {{ .refund_note }}{{ end }}

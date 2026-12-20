@@ -1,0 +1,17 @@
+{{ define "subject" }}See you soon at The Nook{{ end }}
+{{ define "content" }}
+  <h1 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:26px;color:#4A2B1B;">See you soon, {{ .first_name }}</h1>
+  {{ if .directions }}<p style="margin:0 0 14px 0;line-height:1.6;">{{ .directions }}</p>{{ end }}
+  {{ if .arrival_note }}<p style="margin:0 0 14px 0;line-height:1.6;">{{ .arrival_note }}</p>{{ end }}
+  {{ template "stay" . }}
+  {{ if .booking_url }}<p style="margin:18px 0 0 0;"><a href="{{ .booking_url }}" style="background:{{ or .brand_primary_color "#4A5A2C" }};color:#ffffff !important;text-decoration:none;padding:12px 24px;border-radius:999px;display:inline-block;font-weight:600;">Open your stay guide</a></p>{{ end }}
+{{ end }}
+{{ define "stay" }}
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 6px 0;font-size:15px;">
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Booking reference</td><td style="padding:6px 0;font-weight:600;">{{ .reference }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Check in</td><td style="padding:6px 0;font-weight:600;">{{ .check_in }}, from {{ .check_in_time }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Check out</td><td style="padding:6px 0;font-weight:600;">{{ .check_out }}, by {{ .check_out_time }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Guests</td><td style="padding:6px 0;font-weight:600;">{{ .guests }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Total</td><td style="padding:6px 0;font-weight:600;">{{ .total }}</td></tr>
+  </table>
+{{ end }}

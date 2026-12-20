@@ -388,7 +388,8 @@ fills the URL suffix by button position (index 0).
 Which number: The Nook's WhatsApp goes from The Nook's own number once one is linked, through Embedded
 Signup or the managed link (`docs/integrations.md`, WhatsApp). Never from the Codevertex number. Until a
 number is linked, every WhatsApp send for The Nook is skipped with the reason "no WhatsApp number", and the
-email and SMS copies the site sends separately still go. On 20 December 2026 no number was linked and
+email and SMS copies the site sends separately still go. Since 20 December 2026 those email and SMS words are
+here too, as `the_nook/*` email and SMS templates (`docs/api-contracts.md`, "The Nook messages"). On 20 December 2026 no number was linked and
 nothing had been submitted to Meta. These templates are The Nook's alone (owner, 20 December 2026: "Nook-only
 templates"): they go to no other WABA, and nothing of The Nook's is sent from the platform number.
 

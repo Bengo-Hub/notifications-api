@@ -1,0 +1,7 @@
+{{ define "subject" }}{{ .channel_name }} calendar is not syncing{{ end }}
+{{ define "content" }}
+  <h1 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:26px;color:#4A2B1B;">The {{ .channel_name }} calendar stopped syncing</h1>
+  <p style="margin:0 0 14px 0;line-height:1.6;">I could not read the {{ .channel_name }} calendar for {{ .unit_name }} {{ .failures }} times in a row. The last answer was: {{ .last_error }}</p>
+  <p style="margin:0 0 14px 0;line-height:1.6;">Until it works again, new stays on that channel do not block dates here. I keep trying with longer gaps.</p>
+  {{ if .panel_url }}<p style="margin:18px 0 0 0;"><a href="{{ .panel_url }}" style="background:{{ or .brand_primary_color "#4A5A2C" }};color:#ffffff !important;text-decoration:none;padding:12px 24px;border-radius:999px;display:inline-block;font-weight:600;">Open Calendar sync</a></p>{{ end }}
+{{ end }}

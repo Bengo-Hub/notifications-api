@@ -1,0 +1,16 @@
+{{ define "subject" }}Booking cancelled: {{ .reference }}{{ end }}
+{{ define "content" }}
+  <h1 style="margin:0 0 14px 0;font-family:Georgia,serif;font-size:26px;color:#4A2B1B;">Your booking is cancelled</h1>
+  {{ if .refund_note }}<p style="margin:0 0 14px 0;line-height:1.6;">{{ .refund_note }}</p>{{ end }}
+  <p style="margin:0 0 14px 0;line-height:1.6;">We hope to host you another time.</p>
+  {{ template "stay" . }}
+{{ end }}
+{{ define "stay" }}
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 6px 0;font-size:15px;">
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Booking reference</td><td style="padding:6px 0;font-weight:600;">{{ .reference }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Check in</td><td style="padding:6px 0;font-weight:600;">{{ .check_in }}, from {{ .check_in_time }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Check out</td><td style="padding:6px 0;font-weight:600;">{{ .check_out }}, by {{ .check_out_time }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Guests</td><td style="padding:6px 0;font-weight:600;">{{ .guests }}</td></tr>
+    <tr><td style="padding:6px 16px 6px 0;color:#6B665C;">Total</td><td style="padding:6px 0;font-weight:600;">{{ .total }}</td></tr>
+  </table>
+{{ end }}

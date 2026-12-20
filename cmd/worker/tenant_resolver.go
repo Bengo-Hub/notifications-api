@@ -12,6 +12,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	enttenant "github.com/bengobox/notifications-api/internal/ent/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
+	"github.com/bengobox/notifications-api/internal/platform/templates"
 )
 
 // tenantInfo holds the subset of tenant data needed by event consumers.
@@ -46,6 +47,11 @@ type tenantInfo struct {
 	// DigestHour is the local hour (1 to 23) daily summaries go out, from auth-api tenant metadata
 	// "digest_hour"; 0 means unset, and the digest job then uses 18:00 (hadia_digest.go).
 	DigestHour int
+}
+
+// branding is the tenant's look in the shape the template renderer applies.
+func (t *tenantInfo) branding() templates.Branding {
+	return templates.Branding{Name: t.Name, Email: t.ContactEmail, Phone: t.ContactPhone, Website: t.Website, LogoURL: t.LogoURL, PrimaryColor: t.PrimaryColor, SecondaryColor: t.SecondaryColor}
 }
 
 // dialCodeForCountry returns the calling code for the tenant's country ("" when unknown, which the

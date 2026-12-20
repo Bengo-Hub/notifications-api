@@ -1,0 +1,1 @@
+The Nook: {{ .channel_name }} has a stay on {{ .nights }} that clashes with {{ .clash_with }}. Open Calendar sync in the panel.

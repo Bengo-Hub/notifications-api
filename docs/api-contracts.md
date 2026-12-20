@@ -97,6 +97,73 @@
 }
 ```
 
+- `POST /api/v1/notifications/messages/render`
+  - Renders one template for the caller's data and sends nothing. Added on 20 December 2026 so a tenant that
+    sends from its own mailbox or SMS account (The Nook) still takes its words from here, and the text of every
+    message exists in one place.
+  - Same credential and permission as `POST /api/v1/notifications/messages`. The tenant comes from the
+    credential; `tenant` in the body only counts for platform owners. Nothing is charged, logged or rate
+    limited.
+  - Body: `{ "template": "the_nook/booking_confirmed", "data": { ... } }`. `template` is an id of lowercase
+    letters, digits and `_` with at least one `/`.
+  - Answer `200`: `{ "template", "subject", "html", "text", "sms", "whatsapp" }`. `html` is the email in the
+    shared layout with the tenant's saved branding applied over the brand keys in `data`, exactly as the worker
+    builds it; `subject` comes from the template's own `{{ define "subject" }}` block (empty when it has none);
+    `text` is the plain text part. `sms` and `whatsapp` are the rendered `templates/sms/<id>.txt` and
+    `templates/whatsapp/<id>.txt`, empty when that file does not exist.
+  - Errors: `400` `invalid_body`, `invalid_template` or `tenant required`; `404` `template_not_found` (no
+    email, SMS or WhatsApp file for the id); `422` `render_failed`. A caller should treat `5xx`, `429` and no
+    answer as worth retrying with growing gaps.
+  - Email subjects: when a send names a template with a `subject` block and gives no `metadata.subject`, the
+    worker uses the template's subject too.
+
+### The Nook messages (`the_nook/*`)
+
+The Nook's site sends every email and SMS by template id and data (20 December 2026). Through Codevertex it
+posts `POST /api/v1/notifications/messages` with `template` and `data` and no `metadata.subject`; from its own
+mailbox or Africa's Talking it first calls the render endpoint above and sends what comes back. The words are in
+`templates/email/the_nook/` and `templates/sms/the_nook/`; WhatsApp uses `templates/whatsapp/the_nook/` as
+described in [whatsapp-template-policy.md](whatsapp-template-policy.md) section 5c.
+
+Every value is a string, already formatted by The Nook. A key with no value is left out, and the templates
+drop the line that would use it.
+
+| Key | Meaning | Example |
+|-----|---------|---------|
+| `brand_name`, `brand_primary_color`, `brand_header_bg`, `brand_email`, `brand_phone`, `brand_note` | The shared layout: sender name, olive button and border, cream header, contacts, and the address in the footer. The tenant's saved branding wins over these, as for every tenant. | `The Nook Busia`, `#4A5A2C`, `#F7F3EA` |
+| `first_name` | Guest's first name | `Amina` |
+| `reference` | Booking reference | `NK-24817` |
+| `check_in`, `check_out` | Stay dates, long form | `Fri 9 Jan 2027` |
+| `check_in_short`, `check_out_short` | Stay dates for SMS | `Fri 9 Jan` |
+| `check_in_time`, `check_out_time` | House times | `2:00 PM`, `10:00 AM` |
+| `guests` | Number of guests | `2` |
+| `total` | Booking total | `KES 11,000` |
+| `booking_url` | Guest's private booking page (guest messages only) | `https://thenookbusia.com/booking/<token>` |
+| `guest_name`, `guest_phone`, `panel_url` | Guest contact and the booking in the panel (owner messages only) | `Amina Odhiambo`, `0712 345 678` |
+| `refund_note` | Refund line of a cancellation (`booking_cancelled`) | `We are refunding KES 11,000.` |
+| `amount` | Refund amount (`refund_sent`) | `KES 11,000` |
+| `directions`, `arrival_note` | Directions and arrival notes (`arrival_reminder`) | |
+| `review_url` | Review page (`review_request`) | `https://g.page/r/...` |
+| `channel_name`, `unit_name`, `nights`, `clash_with` | A calendar clash (`calendar_clash`); `panel_url` opens Calendar sync | `Airbnb`, `The Studio` |
+| `channel_name`, `unit_name`, `failures`, `last_error` | A calendar that stopped syncing (`calendar_down`) | `5`, `The channel answered 503.` |
+
+| Template | Goes to | Email and SMS |
+|----------|---------|---------------|
+| `the_nook/booking_confirmed` | guest | both, plus WhatsApp |
+| `the_nook/dates_gone` | guest | both |
+| `the_nook/booking_cancelled` | guest | both |
+| `the_nook/booking_moved` | guest | both |
+| `the_nook/refund_sent` | guest | both |
+| `the_nook/arrival_reminder` | guest | both, plus WhatsApp |
+| `the_nook/review_request` | guest | both, plus WhatsApp |
+| `the_nook/owner_new_booking` | owner | both |
+| `the_nook/owner_attention` | owner | both |
+| `the_nook/calendar_clash` | owner | both |
+| `the_nook/calendar_down` | owner | both |
+
+The render tests (`internal/http/handlers/render_test.go`) render all eleven with this data and check the
+subject, the layout, and that each SMS stays within two parts.
+
 - `GET /api/v1/notifications/credits`
   - The remaining credits of the caller's own tenant per message kind, read only. Added on 19 December 2026
     for The Nook's panel, which holds a tenant API key.
