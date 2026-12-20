@@ -50,3 +50,10 @@ func TestHTMLToPlainText(t *testing.T) {
 		})
 	}
 }
+
+func TestHTMLToPlainTextCollapsesLayoutLines(t *testing.T) {
+	got := HTMLToPlainText("<table>\n  <tr>\n    <td>A</td>\n  </tr>\n  <tr>\n   \n    <td>B</td>\n  </tr>\n</table>")
+	if got != "A\n\nB" {
+		t.Fatalf("got %q", got)
+	}
+}

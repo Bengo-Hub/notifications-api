@@ -33,5 +33,6 @@ func HTMLToPlainText(htmlBody string) string {
 	for i, l := range lines {
 		lines[i] = strings.TrimSpace(l)
 	}
-	return strings.TrimSpace(strings.Join(lines, "\n"))
+	// Lines that held only layout whitespace are empty only now, so collapse again.
+	return strings.TrimSpace(reBlankLines.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
 }
