@@ -1,15 +1,21 @@
 {{ define "content" }}
   <p>Hello {{ .name }},</p>
   {{ if .for_student }}
-  <p>Congratulations! {{ .for_student }} has completed <strong>{{ .course_name }}</strong> and a certificate has been issued.</p>
+  <p>Congratulations! {{ .for_student }} has completed <strong>{{ .course_name }}</strong> and {{ if .certificate_provider }}the {{ .certificate_provider }} certificate is ready{{ else }}a certificate has been issued{{ end }}.</p>
   {{ else }}
-  <p>Congratulations! You have completed <strong>{{ .course_name }}</strong> and your certificate has been issued.</p>
+  <p>Congratulations! You have completed <strong>{{ .course_name }}</strong> and {{ if .certificate_provider }}your {{ .certificate_provider }} certificate is ready{{ else }}your certificate has been issued{{ end }}.</p>
   {{ end }}
   <table style="width:100%; border-collapse:collapse; margin:16px 0;">
     <tr>
       <td style="padding:8px 0; color:#6b7280; width:45%;">Course</td>
       <td style="padding:8px 0; font-weight:600;">{{ .course_name }}</td>
     </tr>
+    {{ if .certificate_provider }}
+    <tr>
+      <td style="padding:8px 0; color:#6b7280;">Issued by</td>
+      <td style="padding:8px 0; font-weight:600;">{{ .certificate_provider }}</td>
+    </tr>
+    {{ end }}
     <tr>
       <td style="padding:8px 0; color:#6b7280;">Certificate number</td>
       <td style="padding:8px 0; font-family:monospace; font-size:13px;">{{ .certificate_number }}</td>
@@ -18,5 +24,9 @@
   <p>
     <a class="button" href="{{ .certificate_link }}">View Certificate</a>
   </p>
+  {{ if .certificate_provider }}
+  <p class="muted">The button opens the certificate on the {{ .certificate_provider }} site, where anyone can check it is genuine. Contact us at support@codevertexafrica.com if you need help.</p>
+  {{ else }}
   <p class="muted">Anyone can check the certificate is genuine on that page. Contact us at support@codevertexafrica.com if you need help.</p>
+  {{ end }}
 {{ end }}

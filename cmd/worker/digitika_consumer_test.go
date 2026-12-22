@@ -351,8 +351,34 @@ func TestDigitikaEmailsRenderForTheLearnerAndTheParent(t *testing.T) {
 		t.Error("a receipt that clears the balance says paid in full")
 	}
 	cert, _ := buildCertificateIssued(minorPayload(nil))
-	if out := render(cert.TemplateID, cert.Data); !strings.Contains(out, "DGT-2026-000123") {
-		t.Error("the certificate email shows its number")
+	if out := render(cert.TemplateID, cert.Data); !strings.Contains(out, "DGT-2026-000123") || strings.Contains(out, "Issued by") {
+		t.Error("the certificate email shows its number, and no provider line for a Digitika certificate")
+	}
+	// A certificate held on the provider's LMS: the email names the provider and links there,
+	// while WhatsApp (whose button domain is fixed) still goes to the Digitika verify page.
+	icdl, ok := buildCertificateIssued(minorPayload(map[string]any{
+		"certificateLink":       "https://icdl.example/verify/77",
+		"certificateVerifyLink": "https://codevertexafrica.com/certificates/9f4c2a7e",
+		"certificateProvider":   "ICDL",
+	}))
+	if !ok || icdl.Subject != "Your ICDL certificate: Tech Explorers" {
+		t.Fatalf("provider subject %q", icdl.Subject)
+	}
+	if out := render(icdl.TemplateID, icdl.Data); !strings.Contains(out, "your ICDL certificate is ready") ||
+		!strings.Contains(out, "https://icdl.example/verify/77") || !strings.Contains(out, "Issued by") {
+		t.Error("the provider certificate email names ICDL and links to its page")
+	}
+	for _, party := range icdl.Parties {
+		if party.WhatsApp != nil && party.WhatsApp.Button != "certificates/9f4c2a7e" {
+			t.Errorf("%s: WhatsApp button %q, want the verify page", party.Key, party.WhatsApp.Button)
+		}
+	}
+	// An event from before certificateVerifyLink, with a provider link, has no usable button.
+	old, _ := buildCertificateIssued(minorPayload(map[string]any{"certificateLink": "https://icdl.example/verify/77"}))
+	for _, party := range old.Parties {
+		if party.WhatsApp != nil && party.WhatsApp.Button != "" {
+			t.Errorf("%s: an off-site link must not become a button, got %q", party.Key, party.WhatsApp.Button)
+		}
 	}
 
 	badge, _ := buildBadgeAwarded(minorPayload(nil))

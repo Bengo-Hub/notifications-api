@@ -347,15 +347,28 @@ func buildCertificateIssued(p map[string]any) (digitikaNotice, bool) {
 	people := peopleFromPayload(p)
 	course, number := str(p, "courseName"), str(p, "certificateNumber")
 	link := str(p, "certificateLink")
-	button := digitikaButton(link)
+	// certificateProvider is set when the learner earned it on the provider's LMS (ICDL, Cisco), and
+	// the link then opens the provider's page. A WhatsApp button only takes a codevertexafrica.com
+	// path, so it uses the Digitika verify page, which links on to the provider. Events from before
+	// certificateVerifyLink existed fall back to the link.
+	provider := strings.TrimSpace(str(p, "certificateProvider"))
+	button := digitikaButton(str(p, "certificateVerifyLink"))
+	if button == "" {
+		button = digitikaButton(link)
+	}
+	subject := "Your certificate: " + course
+	if provider != "" {
+		subject = "Your " + provider + " certificate: " + course
+	}
 	return digitikaNotice{
 		TemplateID: "digitika/certificate_issued",
-		Subject:    "Your certificate: " + course,
+		Subject:    subject,
 		Data: map[string]any{
-			"student_name":       people.StudentName,
-			"course_name":        course,
-			"certificate_number": number,
-			"certificate_link":   link,
+			"student_name":         people.StudentName,
+			"course_name":          course,
+			"certificate_number":   number,
+			"certificate_link":     link,
+			"certificate_provider": provider,
 		},
 		Parties: people.parties(messaging.TargetCustomer, func(r recipient) *partyWhatsApp {
 			return &partyWhatsApp{
