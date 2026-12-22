@@ -57,13 +57,13 @@ func (g *linkGraph) server(t *testing.T) *httptest.Server {
 // numericLinkGraph is number 109 in account 209, not yet on Cloud API, with a payment method.
 func numericLinkGraph() *linkGraph {
 	return &linkGraph{answers: map[string]graphAnswer{
-		"GET /v26.0/109":               {body: `{"display_phone_number":"+254 700 000000","verified_name":"Hadia","platform_type":"NOT_APPLICABLE","status":"PENDING","id":"109"}`},
-		"GET /v26.0/209/phone_numbers": {body: `{"data":[{"id":"108"},{"id":"109"}]}`},
-		"GET /v26.0/209":               {body: `{"primary_funding_id":"card-1","id":"209"}`},
+		"GET /v27.0/109":               {body: `{"display_phone_number":"+254 700 000000","verified_name":"Hadia","platform_type":"NOT_APPLICABLE","status":"PENDING","id":"109"}`},
+		"GET /v27.0/209/phone_numbers": {body: `{"data":[{"id":"108"},{"id":"109"}]}`},
+		"GET /v27.0/209":               {body: `{"primary_funding_id":"card-1","id":"209"}`},
 	}}
 }
 
-var linkCreds = map[string]string{"access_token": "platform-token", "api_version": "v26.0", "waba_id": "2633992870377940", "phone_number_id": "300"}
+var linkCreds = map[string]string{"access_token": "platform-token", "api_version": "v27.0", "waba_id": "2633992870377940", "phone_number_id": "300"}
 
 type linkRecorder struct {
 	saved   savedSignup
@@ -136,7 +136,7 @@ func TestManagedLinkHappyPath(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
-	want := []string{"GET /v26.0/109", "GET /v26.0/209/phone_numbers", "POST /v26.0/209/subscribed_apps", "POST /v26.0/109/register", "GET /v26.0/209"}
+	want := []string{"GET /v27.0/109", "GET /v27.0/209/phone_numbers", "POST /v27.0/209/subscribed_apps", "POST /v27.0/109/register", "GET /v27.0/209"}
 	if strings.Join(g.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("calls = %v, want %v", g.calls, want)
 	}
@@ -146,7 +146,7 @@ func TestManagedLinkHappyPath(t *testing.T) {
 		}
 	}
 	var reg map[string]string
-	_ = json.Unmarshal([]byte(g.bodies["/v26.0/109/register"]), &reg)
+	_ = json.Unmarshal([]byte(g.bodies["/v27.0/109/register"]), &reg)
 	if reg["pin"] != "654321" || reg["messaging_product"] != "whatsapp" {
 		t.Errorf("register body = %v", reg)
 	}
@@ -211,10 +211,10 @@ func TestManagedLinkRefusesPlatformNumberForOtherTenants(t *testing.T) {
 // 2633992870377940, where the platform's number (300 in linkCreds) also lives.
 func portfolioGraph() *linkGraph {
 	return &linkGraph{answers: map[string]graphAnswer{
-		"GET /v26.0/1448935951635721":               {body: `{"display_phone_number":"+254 711 000000","verified_name":"Hadia","platform_type":"NOT_APPLICABLE","status":"PENDING"}`},
-		"GET /v26.0/2633992870377940/phone_numbers": {body: `{"data":[{"id":"300"},{"id":"1448935951635721"},{"id":"1342267082299342"}]}`},
-		"GET /v26.0/2633992870377940":               {body: `{"primary_funding_id":"card-1"}`},
-		"GET /v26.0/300":                            {body: `{"display_phone_number":"+254 700 111111","verified_name":"Codevertex","platform_type":"CLOUD_API","status":"DISCONNECTED"}`},
+		"GET /v27.0/1448935951635721":               {body: `{"display_phone_number":"+254 711 000000","verified_name":"Hadia","platform_type":"NOT_APPLICABLE","status":"PENDING"}`},
+		"GET /v27.0/2633992870377940/phone_numbers": {body: `{"data":[{"id":"300"},{"id":"1448935951635721"},{"id":"1342267082299342"}]}`},
+		"GET /v27.0/2633992870377940":               {body: `{"primary_funding_id":"card-1"}`},
+		"GET /v27.0/300":                            {body: `{"display_phone_number":"+254 700 111111","verified_name":"Codevertex","platform_type":"CLOUD_API","status":"DISCONNECTED"}`},
 	}}
 }
 
@@ -294,18 +294,18 @@ func TestManagedLinkToPlatformTenant(t *testing.T) {
 			t.Errorf("target %q: rows = %v", target, got)
 		}
 		calls := strings.Join(g.calls, "|")
-		if !strings.Contains(calls, "POST /v26.0/2633992870377940/subscribed_apps") {
+		if !strings.Contains(calls, "POST /v27.0/2633992870377940/subscribed_apps") {
 			t.Errorf("target %q: webhook not subscribed: %v", target, g.calls)
 		}
 		// Meta still says CLOUD_API after a deregister; the live status DISCONNECTED decides.
-		if !strings.Contains(calls, "POST /v26.0/300/register") {
+		if !strings.Contains(calls, "POST /v27.0/300/register") {
 			t.Errorf("target %q: a deregistered number was not registered again: %v", target, g.calls)
 		}
 	}
 }
 func TestManagedLinkNumberNotInAccount(t *testing.T) {
 	g := numericLinkGraph()
-	g.answers["GET /v26.0/209/phone_numbers"] = graphAnswer{body: `{"data":[{"id":"108"}]}`}
+	g.answers["GET /v27.0/209/phone_numbers"] = graphAnswer{body: `{"data":[{"id":"108"}]}`}
 	srv := g.server(t)
 	h, rec := newLinkHandler(t, srv.URL)
 	w := postLink(h, true, `{"phone_number_id":"109","waba_id":"209"}`)
@@ -319,7 +319,7 @@ func TestManagedLinkNumberNotInAccount(t *testing.T) {
 
 func TestManagedLinkMetaRefusesSystemUser(t *testing.T) {
 	g := numericLinkGraph()
-	g.answers["GET /v26.0/109"] = graphAnswer{status: http.StatusBadRequest,
+	g.answers["GET /v27.0/109"] = graphAnswer{status: http.StatusBadRequest,
 		body: `{"error":{"message":"Unsupported get request. Object with ID '109' does not exist, cannot be loaded due to missing permissions","code":100}}`}
 	srv := g.server(t)
 	h, rec := newLinkHandler(t, srv.URL)
@@ -359,8 +359,8 @@ func TestManagedLinkAlreadyLinkedElsewhere(t *testing.T) {
 
 func TestManagedLinkSkipsRegisterOnCloudAPI(t *testing.T) {
 	g := numericLinkGraph()
-	g.answers["GET /v26.0/109"] = graphAnswer{body: `{"display_phone_number":"+254 700 000000","verified_name":"Hadia","platform_type":"CLOUD_API","status":"CONNECTED","id":"109"}`}
-	g.answers["GET /v26.0/209"] = graphAnswer{body: `{"id":"209"}`} // no card attached yet
+	g.answers["GET /v27.0/109"] = graphAnswer{body: `{"display_phone_number":"+254 700 000000","verified_name":"Hadia","platform_type":"CLOUD_API","status":"CONNECTED","id":"109"}`}
+	g.answers["GET /v27.0/209"] = graphAnswer{body: `{"id":"209"}`} // no card attached yet
 	srv := g.server(t)
 	h, rec := newLinkHandler(t, srv.URL)
 	w := postLink(h, true, `{"phone_number_id":"109","waba_id":"209"}`)
@@ -425,7 +425,7 @@ func TestManagedWhatsAppEditRefusal(t *testing.T) {
 		{name: "tenant moves a managed number", existing: managed, settings: map[string]string{"phone_number_id": "555"}, refused: true},
 		{name: "tenant moves a managed account", existing: managed, settings: map[string]string{"waba_id": "555"}, refused: true},
 		{name: "tenant resaves unchanged", existing: managed, settings: map[string]string{"phone_number_id": "109", "waba_id": "209", "token_source": "platform"}},
-		{name: "tenant edits other fields", existing: managed, settings: map[string]string{"api_version": "v26.0", "phone_number_id": ""}},
+		{name: "tenant edits other fields", existing: managed, settings: map[string]string{"api_version": "v27.0", "phone_number_id": ""}},
 		{name: "tenant edits its own number", existing: map[string]string{"phone_number_id": "1"}, settings: map[string]string{"phone_number_id": "2"}},
 		{name: "platform owner may change it", po: true, existing: managed, settings: map[string]string{"phone_number_id": "555"}},
 	}

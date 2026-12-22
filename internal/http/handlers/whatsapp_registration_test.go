@@ -143,7 +143,7 @@ type simStore struct {
 func newSimHandler(t *testing.T, base string) (*WhatsAppEmbeddedSignupHandler, *simStore) {
 	t.Helper()
 	st := &simStore{rows: map[string]map[string]string{}}
-	creds := map[string]string{"access_token": "platform-token", "api_version": "v26.0", "app_id": "app-1", "app_secret": "shh",
+	creds := map[string]string{"access_token": "platform-token", "api_version": "v27.0", "app_id": "app-1", "app_secret": "shh",
 		"phone_number_id": platformPhone, "waba_id": portfolioWABA}
 	h := &WhatsAppEmbeddedSignupHandler{
 		log:        zap.NewNop(),
@@ -189,7 +189,7 @@ func newSimHandler(t *testing.T, base string) (*WhatsAppEmbeddedSignupHandler, *
 		if row["token_source"] == "platform" {
 			token = creds["access_token"]
 		}
-		return row["phone_number_id"], row["waba_id"], token, "v26.0"
+		return row["phone_number_id"], row["waba_id"], token, "v27.0"
 	}
 	h.storedPIN = func(_ context.Context, tenantID string) string {
 		st.mu.Lock()
@@ -370,7 +370,7 @@ func TestRegisterPINMismatchSaysWhatToDo(t *testing.T) {
 // token never does.
 func TestManagedLinkShowsMetaRefusal(t *testing.T) {
 	g := numericLinkGraph()
-	g.answers["POST /v26.0/109/register"] = graphAnswer{status: http.StatusBadRequest,
+	g.answers["POST /v27.0/109/register"] = graphAnswer{status: http.StatusBadRequest,
 		body: `{"error":{"message":"(#100) Invalid parameter platform-token","code":100,"error_subcode":2593005,"error_user_title":"Phone number not verified","error_user_msg":"Phone number is not verified through SMS or voice"}}`}
 	srv := g.server(t)
 	h, rec := newLinkHandler(t, srv.URL)

@@ -57,7 +57,7 @@ func fakeGraph(t *testing.T, calls *int64) *httptest.Server {
 		atomic.AddInt64(calls, 1)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/v26.0/WABA_P":
+		case "/v27.0/WABA_P":
 			if r.Header.Get("Authorization") != "Bearer platform-token" {
 				t.Errorf("shared WABA read without the platform token: %q", r.Header.Get("Authorization"))
 			}
@@ -74,19 +74,19 @@ func fakeGraph(t *testing.T, calls *int64) *httptest.Server {
 				{"start":2,"end":3,"phone_number":"254700000002","pricing_category":"MARKETING_LITE","pricing_type":"REGULAR","volume":4,"cost":0.25},
 				{"start":2,"end":3,"phone_number":"254700000002","pricing_category":"SERVICE","pricing_type":"FREE_CUSTOMER_SERVICE","volume":5,"cost":0}
 			]}]}}`))
-		case "/v26.0/WABA_P/phone_numbers":
+		case "/v27.0/WABA_P/phone_numbers":
 			_, _ = w.Write([]byte(`{"data":[
 				{"id":"PN1","display_phone_number":"+254 700 000001","verified_name":"Codevertex"},
 				{"id":"PN2","display_phone_number":"+254 700 000002","verified_name":"Urban Loft"}]}`))
-		case "/v26.0/WABA_N":
+		case "/v27.0/WABA_N":
 			// Meta answered without splitting by number.
 			_, _ = w.Write([]byte(`{"id":"WABA_N","currency":"USD","pricing_analytics":{"data":[{"data_points":[
 				{"start":1,"end":2,"pricing_category":"UTILITY","volume":7,"cost":0.75},
 				{"start":2,"end":3,"pricing_category":"MARKETING","volume":3,"cost":0.25}
 			]}]}}`))
-		case "/v26.0/WABA_N/phone_numbers":
+		case "/v27.0/WABA_N/phone_numbers":
 			_, _ = w.Write([]byte(`{"data":[{"id":"PN9","display_phone_number":"+254 700 000009","verified_name":"Solo"}]}`))
-		case "/v26.0/WABA_BAD":
+		case "/v27.0/WABA_BAD":
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error":{"message":"Unsupported get request","type":"GraphMethodException","code":100}}`))
 		default:
@@ -123,9 +123,9 @@ func testService(t *testing.T, calls *int64, cache Cache) *Service {
 	g := fakeGraph(t, calls)
 	t.Cleanup(g.Close)
 	accounts := fakeAccounts{
-		{TenantID: platID, IsPlatform: true, WABAID: "WABA_P", PhoneNumberID: "PN1", AccessToken: "platform-token", TokenSource: "platform", APIVersion: "v26.0"},
-		{TenantID: ulID, WABAID: "WABA_P", PhoneNumberID: "PN2", AccessToken: "platform-token", TokenSource: "platform", APIVersion: "v26.0"},
-		{TenantID: badID, WABAID: "WABA_BAD", PhoneNumberID: "PN3", AccessToken: "own-token", TokenSource: "own", APIVersion: "v26.0"},
+		{TenantID: platID, IsPlatform: true, WABAID: "WABA_P", PhoneNumberID: "PN1", AccessToken: "platform-token", TokenSource: "platform", APIVersion: "v27.0"},
+		{TenantID: ulID, WABAID: "WABA_P", PhoneNumberID: "PN2", AccessToken: "platform-token", TokenSource: "platform", APIVersion: "v27.0"},
+		{TenantID: badID, WABAID: "WABA_BAD", PhoneNumberID: "PN3", AccessToken: "own-token", TokenSource: "own", APIVersion: "v27.0"},
 	}
 	svc := NewService(accounts, fakeSubscriptions(t), &Graph{BaseURL: g.URL}, cache, nil, zap.NewNop())
 	svc.MetaTimeout = 2 * time.Second
@@ -276,7 +276,7 @@ func TestPricingWithoutPhoneNumbersShowsWholeAccount(t *testing.T) {
 	var calls int64
 	g := fakeGraph(t, &calls)
 	t.Cleanup(g.Close)
-	accounts := fakeAccounts{{TenantID: ulID, WABAID: "WABA_N", PhoneNumberID: "PN9", AccessToken: "own-token", TokenSource: "own", APIVersion: "v26.0"}}
+	accounts := fakeAccounts{{TenantID: ulID, WABAID: "WABA_N", PhoneNumberID: "PN9", AccessToken: "own-token", TokenSource: "own", APIVersion: "v27.0"}}
 	svc := NewService(accounts, fakeSubscriptions(t), &Graph{BaseURL: g.URL}, nil, nil, zap.NewNop()).WithRates(fixedRates{"USD": 100})
 	rep, err := svc.Build(context.Background(), testRange(t))
 	if err != nil {

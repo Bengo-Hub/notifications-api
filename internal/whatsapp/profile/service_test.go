@@ -111,7 +111,7 @@ func newTestService(t *testing.T, base string, branding map[string]Branding) (*S
 		if tenantID == "no-number" {
 			return Credentials{}, errors.New("no WhatsApp number is connected")
 		}
-		return Credentials{PhoneNumberID: "P-" + tenantID, AccessToken: "tok-" + tenantID, APIVersion: "v26.0"}, nil
+		return Credentials{PhoneNumberID: "P-" + tenantID, AccessToken: "tok-" + tenantID, APIVersion: "v27.0"}, nil
 	}
 	appID := func(context.Context) (string, error) { return "APP1", nil }
 	brand := func(_ context.Context, tenantID string) (Branding, error) {
@@ -169,13 +169,13 @@ func TestGetReadsProfileAndDisplayName(t *testing.T) {
 		len(p.Websites) != 1 || p.Vertical != "RESTAURANT" || p.PhotoURL != "https://pps.example/p.jpg" {
 		t.Errorf("profile fields = %+v", p)
 	}
-	phoneKey := "GET /v26.0/P-t1"
+	phoneKey := "GET /v27.0/P-t1"
 	for _, f := range []string{"verified_name", "name_status", "new_name_status", "display_phone_number", "quality_rating"} {
 		if !strings.Contains(g.queries[phoneKey], f) {
 			t.Errorf("phone number query %q misses %s", g.queries[phoneKey], f)
 		}
 	}
-	profKey := "GET /v26.0/P-t1/whatsapp_business_profile"
+	profKey := "GET /v27.0/P-t1/whatsapp_business_profile"
 	for _, f := range []string{"about", "address", "description", "email", "websites", "vertical", "profile_picture_url"} {
 		if !strings.Contains(g.queries[profKey], f) {
 			t.Errorf("profile query %q misses %s", g.queries[profKey], f)
@@ -194,7 +194,7 @@ func TestUpdateSendsOnlyGivenFields(t *testing.T) {
 	if err := s.Update(context.Background(), "t1", Update{About: &about, Email: &email, Websites: &sites}); err != nil {
 		t.Fatal(err)
 	}
-	b := g.body("POST /v26.0/P-t1/whatsapp_business_profile")
+	b := g.body("POST /v27.0/P-t1/whatsapp_business_profile")
 	if b["messaging_product"] != "whatsapp" || b["about"] != "We bake" || b["email"] != "shop@example.com" {
 		t.Fatalf("body = %v", b)
 	}
@@ -236,7 +236,7 @@ func TestUpdateValidatesMetaLimits(t *testing.T) {
 
 func TestGraphErrorPassesThrough(t *testing.T) {
 	g, srv := newFakeMeta(t)
-	g.failPath = "/v26.0/P-t1/whatsapp_business_profile"
+	g.failPath = "/v27.0/P-t1/whatsapp_business_profile"
 	g.failBody = `{"error":{"message":"(#100) Param email must be a valid email","type":"OAuthException","code":100,"error_user_msg":"Enter a valid email","fbtrace_id":"X"}}`
 	s, _ := newTestService(t, srv.URL, nil)
 	email := "a@b.co"
@@ -270,17 +270,17 @@ func TestSetPhotoUploadsInTwoStepsAndSetsHandle(t *testing.T) {
 	if err := s.SetPhotoBytes(context.Background(), "t1", img); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"POST /v26.0/APP1/uploads", "POST /v26.0/upload:SESSION1", "POST /v26.0/P-t1/whatsapp_business_profile"}
+	want := []string{"POST /v27.0/APP1/uploads", "POST /v27.0/upload:SESSION1", "POST /v27.0/P-t1/whatsapp_business_profile"}
 	if strings.Join(g.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("calls = %v, want %v", g.calls, want)
 	}
-	q := g.queries["POST /v26.0/APP1/uploads"]
+	q := g.queries["POST /v27.0/APP1/uploads"]
 	for _, part := range []string{"file_length=" + itoa(len(img)), "file_type=image%2Fpng"} {
 		if !strings.Contains(q, part) {
 			t.Errorf("session query %q misses %s", q, part)
 		}
 	}
-	upKey := "POST /v26.0/upload:SESSION1"
+	upKey := "POST /v27.0/upload:SESSION1"
 	if g.queries[upKey] != "sig=abc" {
 		t.Errorf("upload query = %q, want the session's own sig kept", g.queries[upKey])
 	}
@@ -290,7 +290,7 @@ func TestSetPhotoUploadsInTwoStepsAndSetsHandle(t *testing.T) {
 	if !bytes.Equal(g.bodies[upKey], img) {
 		t.Error("upload body is not the image bytes")
 	}
-	if b := g.body("POST /v26.0/P-t1/whatsapp_business_profile"); b["profile_picture_handle"] != "HANDLE-1" || b["messaging_product"] != "whatsapp" {
+	if b := g.body("POST /v27.0/P-t1/whatsapp_business_profile"); b["profile_picture_handle"] != "HANDLE-1" || b["messaging_product"] != "whatsapp" {
 		t.Errorf("profile body = %v", b)
 	}
 }
@@ -315,7 +315,7 @@ func TestSetPhotoRejectsBadImages(t *testing.T) {
 
 func TestSetPhotoUploadFailurePassesThrough(t *testing.T) {
 	g, srv := newFakeMeta(t)
-	g.failPath = "/v26.0/upload:SESSION1"
+	g.failPath = "/v27.0/upload:SESSION1"
 	g.failBody = `{"error":{"message":"Invalid OAuth access token","code":190}}`
 	s, _ := newTestService(t, srv.URL, nil)
 	err := s.SetPhotoBytes(context.Background(), "t1", testJPEG(t, 300, 300))
@@ -323,7 +323,7 @@ func TestSetPhotoUploadFailurePassesThrough(t *testing.T) {
 	if !errors.As(err, &ge) || ge.Code != 190 {
 		t.Fatalf("err = %v, want the upload's GraphError", err)
 	}
-	if g.called("POST /v26.0/P-t1/whatsapp_business_profile") {
+	if g.called("POST /v27.0/P-t1/whatsapp_business_profile") {
 		t.Fatal("profile updated without a handle")
 	}
 }
@@ -340,8 +340,8 @@ func TestSetPhotoFromURL(t *testing.T) {
 	if err := s.SetPhotoFromURL(context.Background(), "t1", logo.URL+"/logo.jpg"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(g.queries["POST /v26.0/APP1/uploads"], "file_type=image%2Fjpeg") {
-		t.Errorf("session query = %q, want the sniffed JPEG type", g.queries["POST /v26.0/APP1/uploads"])
+	if !strings.Contains(g.queries["POST /v27.0/APP1/uploads"], "file_type=image%2Fjpeg") {
+		t.Errorf("session query = %q, want the sniffed JPEG type", g.queries["POST /v27.0/APP1/uploads"])
 	}
 	if err := s.SetPhotoFromURL(context.Background(), "t1", "ftp://example.com/logo.png"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("ftp url: err = %v, want ErrInvalid", err)
@@ -374,7 +374,7 @@ func TestSyncFromBrandingFillsOnlyEmptyFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := g.body("POST /v26.0/P-t1/whatsapp_business_profile")
+	b := g.body("POST /v27.0/P-t1/whatsapp_business_profile")
 	if _, ok := b["about"]; ok {
 		t.Errorf("about was set already and must be kept, body = %v", b)
 	}
@@ -384,7 +384,7 @@ func TestSyncFromBrandingFillsOnlyEmptyFields(t *testing.T) {
 	if ws, _ := b["websites"].([]any); len(ws) != 1 || ws[0] != "https://hadia.example" {
 		t.Errorf("websites = %v", b["websites"])
 	}
-	if !g.called("POST /v26.0/APP1/uploads") {
+	if !g.called("POST /v27.0/APP1/uploads") {
 		t.Error("logo not uploaded although the profile has no photo")
 	}
 	filled := strings.Join(rep.Filled, ",")
@@ -424,7 +424,7 @@ func TestSyncFromBrandingLogoFailureIsAWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.body("POST /v26.0/P-t1/whatsapp_business_profile")["email"] != "hello@hadia.example" {
+	if g.body("POST /v27.0/P-t1/whatsapp_business_profile")["email"] != "hello@hadia.example" {
 		t.Error("email not filled")
 	}
 	if len(rep.Warnings) == 0 {
@@ -441,10 +441,10 @@ func TestSyncFromBrandingUsesTheTenantsOwnData(t *testing.T) {
 	if _, err := s.SyncFromBranding(context.Background(), "t2"); err != nil {
 		t.Fatal(err)
 	}
-	if b := g.body("POST /v26.0/P-t2/whatsapp_business_profile"); b["email"] != "two@t2.example" {
+	if b := g.body("POST /v27.0/P-t2/whatsapp_business_profile"); b["email"] != "two@t2.example" {
 		t.Errorf("t2 body = %v", b)
 	}
-	if g.called("POST /v26.0/P-t1") {
+	if g.called("POST /v27.0/P-t1") {
 		t.Fatal("t2's sync wrote to t1's number")
 	}
 	for _, id := range *asked {
@@ -460,7 +460,7 @@ func TestBrandingFromAboutIsCutToMetaLimit(t *testing.T) {
 	if _, err := s.SyncFromBranding(context.Background(), "t1"); err != nil {
 		t.Fatal(err)
 	}
-	about, _ := g.body("POST /v26.0/P-t1/whatsapp_business_profile")["about"].(string)
+	about, _ := g.body("POST /v27.0/P-t1/whatsapp_business_profile")["about"].(string)
 	if n := len([]rune(about)); n == 0 || n > MaxAbout {
 		t.Fatalf("about has %d characters, want 1..%d", n, MaxAbout)
 	}

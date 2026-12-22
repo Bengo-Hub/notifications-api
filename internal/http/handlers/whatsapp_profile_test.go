@@ -68,7 +68,7 @@ func (g *fakeProfileGraph) snapshot() ([]string, []string) {
 
 func newProfileHandler(t *testing.T, graph string, credsErr error) (*WhatsAppProfileHandler, *[]string) {
 	t.Helper()
-	t.Setenv("META_GRAPH_API_VERSION", "") // the default version, v26.0
+	t.Setenv("META_GRAPH_API_VERSION", "") // the default version, v27.0
 	var mu sync.Mutex
 	asked := &[]string{}
 	creds := func(_ context.Context, tenantID string) (profile.Credentials, error) {
@@ -126,7 +126,7 @@ func TestWhatsAppProfileUpdate(t *testing.T) {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 	calls, _ := g.snapshot()
-	if !contains(calls, "POST /v26.0/P-t1/whatsapp_business_profile") {
+	if !contains(calls, "POST /v27.0/P-t1/whatsapp_business_profile") {
 		t.Fatalf("calls = %v", calls)
 	}
 
@@ -163,7 +163,7 @@ func TestWhatsAppProfilePhotoMultipartAndURL(t *testing.T) {
 		t.Fatalf("multipart status %d: %s", w.Code, w.Body.String())
 	}
 	calls, auth := g.snapshot()
-	if !contains(calls, "POST /v26.0/APP1/uploads") || !contains(calls, "POST /v26.0/upload:S1") {
+	if !contains(calls, "POST /v27.0/APP1/uploads") || !contains(calls, "POST /v27.0/upload:S1") {
 		t.Fatalf("calls = %v", calls)
 	}
 	for i, c := range calls {
@@ -288,7 +288,7 @@ func TestEmbeddedSignupStartsProfileAutoSync(t *testing.T) {
 }
 
 func TestEmbeddedSignupNoProfileAutoSyncOnFailure(t *testing.T) {
-	for _, fail := range []string{"/v26.0/oauth/access_token", "/v26.0/W1/subscribed_apps", "/v26.0/P1/register"} {
+	for _, fail := range []string{"/v27.0/oauth/access_token", "/v27.0/W1/subscribed_apps", "/v27.0/P1/register"} {
 		g := &fakeGraph{failPath: fail}
 		srv := g.server(t)
 		h, _ := newSignupHandler(t, srv.URL, fullCreds)

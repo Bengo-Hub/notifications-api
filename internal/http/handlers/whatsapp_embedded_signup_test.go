@@ -98,7 +98,7 @@ func postSignup(h *WhatsAppEmbeddedSignupHandler, body string) *httptest.Respons
 	return w
 }
 
-var fullCreds = map[string]string{"app_id": "app-1", "app_secret": "shh", "access_token": "platform-token", "api_version": "v26.0"}
+var fullCreds = map[string]string{"app_id": "app-1", "app_secret": "shh", "access_token": "platform-token", "api_version": "v27.0"}
 
 // The fix for "Object with ID ... does not exist, cannot be loaded due to missing permissions":
 // the platform token has no rights on a WABA a customer just created, so the signup code must be
@@ -112,7 +112,7 @@ func TestEmbeddedSignupExchangesCodeAndUsesBusinessToken(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
-	want := []string{"GET /v26.0/oauth/access_token", "POST /v26.0/W1/subscribed_apps", "GET /v26.0/P1", "POST /v26.0/P1/register", "GET /v26.0/W1"}
+	want := []string{"GET /v27.0/oauth/access_token", "POST /v27.0/W1/subscribed_apps", "GET /v27.0/P1", "POST /v27.0/P1/register", "GET /v27.0/W1"}
 	if strings.Join(g.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("calls = %v, want %v", g.calls, want)
 	}
@@ -121,13 +121,13 @@ func TestEmbeddedSignupExchangesCodeAndUsesBusinessToken(t *testing.T) {
 			t.Errorf("code exchange query %q missing %q", g.exchange, q)
 		}
 	}
-	for _, p := range []string{"/v26.0/W1/subscribed_apps", "/v26.0/P1/register"} {
+	for _, p := range []string{"/v27.0/W1/subscribed_apps", "/v27.0/P1/register"} {
 		if g.auth[p] != "Bearer business-token" {
 			t.Errorf("%s used %q, want the business token", p, g.auth[p])
 		}
 	}
 	var reg map[string]string
-	_ = json.Unmarshal([]byte(g.bodies["/v26.0/P1/register"]), &reg)
+	_ = json.Unmarshal([]byte(g.bodies["/v27.0/P1/register"]), &reg)
 	if reg["messaging_product"] != "whatsapp" || reg["pin"] != "123456" {
 		t.Errorf("register body = %v", reg)
 	}
@@ -237,12 +237,12 @@ func TestDisconnectReleasesOnMetaAndRemovesLocally(t *testing.T) {
 	for _, deleted := range []bool{false, true} {
 		g := &fakeGraph{}
 		if deleted {
-			g.failPath = "/v26.0/P1/deregister"
+			g.failPath = "/v27.0/P1/deregister"
 		}
 		srv := g.server(t)
 		h, _ := newSignupHandler(t, srv.URL, fullCreds)
 		removed := ""
-		h.conn = func(context.Context, string) (string, string, string, string) { return "P1", "W1", "biz-token", "v26.0" }
+		h.conn = func(context.Context, string) (string, string, string, string) { return "P1", "W1", "biz-token", "v27.0" }
 		h.remove = func(_ context.Context, tenantID string) error { removed = tenantID; return nil }
 
 		w := disconnectReq(h)
@@ -254,10 +254,10 @@ func TestDisconnectReleasesOnMetaAndRemovesLocally(t *testing.T) {
 		if res.Deregistered == deleted || !res.Unsubscribed {
 			t.Errorf("deleted=%v: result %+v", deleted, res)
 		}
-		if g.auth["/v26.0/P1/deregister"] != "Bearer biz-token" {
-			t.Errorf("deregister must use the tenant's own token, got %q", g.auth["/v26.0/P1/deregister"])
+		if g.auth["/v27.0/P1/deregister"] != "Bearer biz-token" {
+			t.Errorf("deregister must use the tenant's own token, got %q", g.auth["/v27.0/P1/deregister"])
 		}
-		if !strings.Contains(strings.Join(g.calls, "|"), "DELETE /v26.0/W1/subscribed_apps") {
+		if !strings.Contains(strings.Join(g.calls, "|"), "DELETE /v27.0/W1/subscribed_apps") {
 			t.Errorf("calls = %v, want the unsubscribe", g.calls)
 		}
 	}
@@ -294,7 +294,7 @@ func TestEmbeddedSignupNeedsAppIDAndSecret(t *testing.T) {
 }
 
 func TestEmbeddedSignupStopsWhenExchangeFails(t *testing.T) {
-	g := &fakeGraph{failPath: "/v26.0/oauth/access_token"}
+	g := &fakeGraph{failPath: "/v27.0/oauth/access_token"}
 	srv := g.server(t)
 	h, saved := newSignupHandler(t, srv.URL, fullCreds)
 	w := postSignup(h, `{"code":"bad","waba_id":"W1","phone_number_id":"P1"}`)
