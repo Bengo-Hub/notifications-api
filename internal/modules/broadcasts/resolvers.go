@@ -12,6 +12,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.uber.org/zap"
+
+	"github.com/bengobox/notifications-api/internal/ent"
+	entserviceconfig "github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 )
 
 // ResolverConfig is where audiences come from.
@@ -20,25 +24,49 @@ type ResolverConfig struct {
 	MarketflowAPI string
 	// MaskaniAPI serves estate residents for maskani_residents audiences.
 	MaskaniAPI string
-	APIKey        string // INTERNAL_SERVICE_KEY, sent as X-API-Key
+	APIKey     string // INTERNAL_SERVICE_KEY, sent as X-API-Key
 	// PlatformTenantID is the platform's own tenant (codevertex), never a recipient of a
 	// platform broadcast.
 	PlatformTenantID string
 	// ExcludedTenants never receive platform broadcasts (see AuthReach.ExcludedTenants).
 	ExcludedTenants []string
-	// MoreExcluded reads the platform setting broadcasts.excluded_tenants (see AuthReach).
+	// MoreExcluded reads the platform setting broadcasts.excluded_tenants (see AuthReach and
+	// ExcludedTenantsSetting).
 	MoreExcluded func(ctx context.Context) []string
+	// Logger reports fallbacks that could not run (the business WhatsApp lookup).
+	Logger *zap.Logger
+}
+
+// ExcludedTenantsSetting reads the platform setting broadcasts.excluded_tenants (comma separated
+// slugs or names) for ResolverConfig.MoreExcluded. Both the API (review, estimate) and the worker
+// (sending) use it: until 23 Dec 2026 only the API read the setting, so a tenant left out on the
+// settings page was still sent to.
+func ExcludedTenantsSetting(client *ent.Client) func(ctx context.Context) []string {
+	return func(ctx context.Context) []string {
+		row, err := client.ServiceConfig.Query().
+			Where(entserviceconfig.ConfigKey("broadcasts.excluded_tenants"), entserviceconfig.TenantIDIsNil()).
+			Only(ctx)
+		if err != nil {
+			return nil
+		}
+		return strings.Split(row.ConfigValue, ",")
+	}
 }
 
 // DefaultResolvers is the one place audience types are wired, used by both the API (estimates)
 // and the worker (sending), so the two never disagree about who an audience is.
 func DefaultResolvers(c ResolverConfig) map[string]Resolver {
 	client := &http.Client{Timeout: 25 * time.Second}
-	auth := &AuthReach{BaseURL: c.AuthAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID, ExcludedTenants: c.ExcludedTenants, MoreExcluded: c.MoreExcluded}
+	auth := &AuthReach{BaseURL: c.AuthAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID, ExcludedTenants: c.ExcludedTenants, MoreExcluded: c.MoreExcluded,
+		Logger: c.Logger}
+	// A nil *MarketflowBusinessPhones must stay a nil interface, or addBusinessPhones would call it.
+	if bp := NewMarketflowBusinessPhones(c.MarketflowAPI, c.APIKey, c.Logger); bp != nil {
+		auth.Business = bp
+	}
 	return map[string]Resolver{
-		AudiencePlatformTenants: auth,
-		AudienceTenantUsers:     &AuthStaff{Reach: auth},
-		AudienceTenantCustomers: &MarketflowContacts{BaseURL: c.MarketflowAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID},
+		AudiencePlatformTenants:  auth,
+		AudienceTenantUsers:      &AuthStaff{Reach: auth},
+		AudienceTenantCustomers:  &MarketflowContacts{BaseURL: c.MarketflowAPI, APIKey: c.APIKey, HTTP: client, PlatformTenantID: c.PlatformTenantID},
 		AudienceMaskaniResidents: &MaskaniResidents{BaseURL: c.MaskaniAPI, APIKey: c.APIKey, HTTP: client},
 	}
 }

@@ -31,19 +31,18 @@ import (
 	"github.com/bengobox/notifications-api/internal/contacts"
 	entdb "github.com/bengobox/notifications-api/internal/database"
 	"github.com/bengobox/notifications-api/internal/encryption"
-	"github.com/bengobox/notifications-api/internal/fxrate"
 	"github.com/bengobox/notifications-api/internal/ent"
-	"github.com/bengobox/notifications-api/internal/erpcalendar"
-	entserviceconfig "github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	enttenant "github.com/bengobox/notifications-api/internal/ent/tenant"
+	"github.com/bengobox/notifications-api/internal/erpcalendar"
+	"github.com/bengobox/notifications-api/internal/fxrate"
 	handlers "github.com/bengobox/notifications-api/internal/http/handlers"
 	identityhandler "github.com/bengobox/notifications-api/internal/http/handlers/identity"
-	"github.com/bengobox/notifications-api/internal/messaging"
 	devauth "github.com/bengobox/notifications-api/internal/http/middleware"
 	router "github.com/bengobox/notifications-api/internal/http/router"
+	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/modules/announcements"
-	"github.com/bengobox/notifications-api/internal/modules/credits"
 	"github.com/bengobox/notifications-api/internal/modules/broadcasts"
+	"github.com/bengobox/notifications-api/internal/modules/credits"
 	"github.com/bengobox/notifications-api/internal/modules/engagement"
 	eventsmod "github.com/bengobox/notifications-api/internal/modules/events"
 	"github.com/bengobox/notifications-api/internal/modules/identity"
@@ -55,13 +54,13 @@ import (
 	templatesmod "github.com/bengobox/notifications-api/internal/modules/templates"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
-	"github.com/bengobox/notifications-api/internal/platformkey"
 	"github.com/bengobox/notifications-api/internal/platform/database"
 	"github.com/bengobox/notifications-api/internal/platform/events"
 	"github.com/bengobox/notifications-api/internal/platform/templates"
+	"github.com/bengobox/notifications-api/internal/platformkey"
 	"github.com/bengobox/notifications-api/internal/providers"
-	"github.com/bengobox/notifications-api/internal/providers/gdrive"
 	providerconfig "github.com/bengobox/notifications-api/internal/providers/config"
+	"github.com/bengobox/notifications-api/internal/providers/gdrive"
 	"github.com/bengobox/notifications-api/internal/rolesync"
 	sandboxmod "github.com/bengobox/notifications-api/internal/sandbox"
 	"github.com/bengobox/notifications-api/internal/shared/logger"
@@ -261,14 +260,7 @@ func New(ctx context.Context) (*App, error) {
 		occasionSvc,
 		suppressionSvc,
 		broadcasts.DefaultResolvers(broadcasts.ResolverConfig{AuthAPI: cfg.Services.AuthAPI, MarketflowAPI: cfg.Services.MarketflowAPI, MaskaniAPI: cfg.Services.MaskaniAPI, APIKey: cfg.Security.APIKey, PlatformTenantID: platformIDStr, ExcludedTenants: cfg.Services.BroadcastExcludedTenants,
-			MoreExcluded: func(ctx context.Context) []string {
-				// Platform setting broadcasts.excluded_tenants: comma separated slugs or names.
-				row, err := entClient.ServiceConfig.Query().Where(entserviceconfig.ConfigKey("broadcasts.excluded_tenants"), entserviceconfig.TenantIDIsNil()).Only(ctx)
-				if err != nil {
-					return nil
-				}
-				return strings.Split(row.ConfigValue, ",")
-			}}),
+			MoreExcluded: broadcasts.ExcludedTenantsSetting(entClient), Logger: log.Named("broadcasts.audience")}),
 		log).WithCompose(cfg.Services.MarketflowAPI, cfg.Services.MarketflowAI, cfg.Security.APIKey)
 
 	deviceTokenHandler := handlers.NewDeviceTokenHandler(log, entClient)

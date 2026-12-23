@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 )
 
 // Audience types.
@@ -92,6 +93,10 @@ type AuthReach struct {
 	// MoreExcluded, when set, adds the platform setting broadcasts.excluded_tenants (edited on the
 	// platform settings page), read once per page so a change applies to the next page sent.
 	MoreExcluded func(ctx context.Context) []string
+	// Business, when set, is the last phone fallback: the business WhatsApp number MarketFlow
+	// keeps for a tenant that auth-api has no number for (addBusinessPhones).
+	Business BusinessPhones
+	Logger   *zap.Logger
 }
 
 // excluded is true for the platform tenant and for any tenant matching ExcludedTenants or more.
@@ -149,6 +154,7 @@ func (a *AuthReach) Page(ctx context.Context, audience map[string]any, _ *uuid.U
 			kept = append(kept, p)
 		}
 	}
+	addBusinessPhones(ctx, a.Business, a.Logger, kept)
 	return kept, next, nil
 }
 

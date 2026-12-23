@@ -75,3 +75,33 @@ by inheritance and goes out by email and WhatsApp (`occasion_birthday_v1`).
 Platform broadcasts never reach the platform tenant, the tenants in `BROADCAST_EXCLUDED_TENANTS`, or
 the tenants listed in the platform setting `broadcasts.excluded_tenants` (comma separated slugs or
 names, edited on the platform settings page). The setting is seeded with `codevertex-it-solutions`.
+The review (API) and the sending (worker) read the setting through the same
+`broadcasts.ExcludedTenantsSetting`. Until 23 Dec 2026 only the API read it, so a tenant left out
+on the settings page still showed as left out in the review but was sent to by the worker.
+
+## Platform broadcasts: where each business's message goes
+
+A platform broadcast sends one message per business on each channel, to the first valid address in
+the order auth-api gives (`GET /api/v1/s2s/tenants/reach?purpose=broadcast`); the rest are backups.
+
+- **Who counts as the owner.** The business's owners come first, then its other admins. A tenant
+  `superuser` is the owner (the founder's role, which no tenant admin can hand out) unless the
+  person is platform staff, meaning a platform owner by their `codevertex` membership. Platform
+  staff on a tenant never receive its messages. Before 23 Dec 2026 every superuser was left out,
+  so The Nook's owner received nothing.
+- **Emails.** Only verified addresses of the owners and admins, then the tenant's and the main
+  outlet's contact email when it is a verified address of an account.
+- **Phones (WhatsApp, SMS).** In order: the owners' and admins' proven numbers; the tenant's
+  contact phone (the column, then `whatsapp_number`, `contact_phone` and `phone` in the tenant's
+  metadata); the main outlet's phone; the owners' and admins' numbers that were never proven
+  (unverified phones, the profile phone). When auth-api has no number at all, the review and the
+  worker both ask MarketFlow for the business WhatsApp number on the tenant's profile
+  (`GET /api/v1/internal/tenants/whatsapp-numbers?tenant_ids=`, one call per page, 4 s a call and
+  6 s in all, through the shared service client's breaker). If MarketFlow does not answer, those
+  businesses get email only for that page and a warning is logged.
+- **The review.** A channel a person does not get says why: "no number on file", "no email on
+  file", "sent on WhatsApp instead", or "number already used for another recipient". Before 23 Dec
+  2026 it showed a bare "Not used", which read like a fault for owners whose number was on file in
+  MarketFlow only.
+- **Consent.** Business owners have no per-channel consent in this audience (they accepted the
+  platform terms). Customer audiences use MarketFlow's consent flags.

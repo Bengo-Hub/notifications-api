@@ -235,7 +235,7 @@ func Review(ctx context.Context, res Resolver, supp *suppression.Service, b *ent
 	if err := markSuppressed(ctx, supp, b, cands, channels); err != nil {
 		return nil, "", err
 	}
-	rows :=make([]ReviewRow, 0, len(people))
+	rows := make([]ReviewRow, 0, len(people))
 	index := map[string]int{}
 	for _, c := range cands {
 		i, ok := index[c.person.Key]
@@ -260,7 +260,41 @@ func Review(ctx context.Context, res Resolver, supp *suppression.Service, b *ent
 		}
 		rows[i].Channels[c.channel] = rc
 	}
+	// A channel of the broadcast that a person does not get says why, instead of a bare "Not
+	// used" (owners with no number on file looked like a bug, 23 Dec 2026).
+	seen := map[string]bool{}
+	for _, c := range cands {
+		if seen[c.person.Key] {
+			continue
+		}
+		seen[c.person.Key] = true
+		row := rows[index[c.person.Key]]
+		for _, ch := range channels {
+			if _, ok := row.Channels[ch]; !ok {
+				row.Channels[ch] = ReviewChannel{Reason: missingChannelReason(c.person, ch, row.Channels)}
+			}
+		}
+	}
 	return rows, next, nil
+}
+
+// missingChannelReason says why a person gets nothing on channel ch, which selectCandidates left
+// out for them (personChannels): nothing on file, the other phone channel used instead, or the
+// address already given to someone else in this broadcast.
+func missingChannelReason(p Person, ch string, got map[string]ReviewChannel) string {
+	if ch == "email" {
+		if addr, _, _ := firstValidEmail(p, nil); addr == "" {
+			return "no email on file"
+		}
+		return "email already used for another recipient"
+	}
+	if phones, _ := validPhones(p); len(phones) == 0 {
+		return "no number on file"
+	}
+	if _, ok := got["whatsapp"]; ok && ch == "sms" {
+		return "sent on WhatsApp instead"
+	}
+	return "number already used for another recipient"
 }
 
 // MaxExcluded caps how many people one broadcast can leave out by hand (kept in metadata); a
