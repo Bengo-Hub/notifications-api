@@ -968,6 +968,17 @@
     ]
   },
   {
+    "name": "digitika_project_marked_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/digitika/project_marked.txt (params: name, who, project, course, mark and result; button: digitika/<course>/learn?lesson=<lesson>)",
+    "body": "Hello {{1}},\n\n{{2}} sent in the project *{{3}}* for *{{4}}*, and the instructor has now marked it. The mark is {{5}}.\n\nThe instructor's notes are on the lesson page, under the project.",
+    "example": ["Sarah", "Clara Jessica Otieno", "My Scratch Game", "Scratch Programming Level 1", "78 out of 100, a pass"],
+    "buttons": [
+      {"type": "URL", "text": "Open the lesson", "url": "https://codevertexafrica.com/{{1}}", "example": ["digitika/cmabc123/learn?lesson=cmdef456"]}
+    ]
+  },
+  {
     "name": "digitika_badge_awarded_v1_btn",
     "category": "UTILITY",
     "meta_category": "MARKETING",

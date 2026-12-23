@@ -1,0 +1,29 @@
+{{ define "content" }}
+  <p>Hello {{ .name }},</p>
+  <p>{{ if .for_student }}The project {{ .for_student }} sent in{{ else }}The project you sent in{{ end }} for <strong>{{ .course_name }}</strong> was marked on {{ .marked_on }}.</p>
+  <table style="width:100%; border-collapse:collapse; margin:16px 0; background:#f3f6fb; border-radius:12px;">
+    <tr>
+      <td style="padding:12px 16px; color:#6b7280; width:120px;">Project</td>
+      <td style="padding:12px 16px; font-weight:700;">{{ .project_title }}</td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px; color:#6b7280;">Mark</td>
+      <td style="padding:12px 16px; font-weight:700;">{{ .mark }}</td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px; color:#6b7280;">Result</td>
+      <td style="padding:12px 16px; font-weight:700;">{{ if .passed }}Passed{{ else }}Changes asked for{{ end }}</td>
+    </tr>
+  </table>
+  {{ if .remarks }}
+  <p><strong>Notes from the instructor</strong></p>
+  <p style="white-space:pre-wrap; background:#fafafa; border-left:3px solid #d1d5db; padding:12px 16px;">{{ .remarks }}</p>
+  {{ end }}
+  {{ if not .passed }}
+  <p>Update the work, then send the link again from the lesson page. The instructor marks it again once it is sent.</p>
+  {{ end }}
+  <p>
+    <a class="button" href="{{ .lesson_link }}">Open the lesson</a>
+  </p>
+  <p class="muted">The lesson page shows the mark and the notes under the project. Contact us at support@codevertexafrica.com if you need help.</p>
+{{ end }}

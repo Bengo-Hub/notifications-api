@@ -99,6 +99,7 @@ var digitikaBuilders = map[string]func(p map[string]any) (digitikaNotice, bool){
 	"contact.received":      buildContactReceived,
 	"certificate.issued":    buildCertificateIssued,
 	"badge.awarded":         buildBadgeAwarded,
+	"project.marked":        buildProjectMarked,
 }
 
 func buildEnrollmentConfirmed(p map[string]any) (digitikaNotice, bool) {
@@ -419,6 +420,51 @@ func buildBadgeAwarded(p map[string]any) (digitikaNotice, bool) {
 			}
 		}),
 	}, badge != "" && hasContact(people)
+}
+
+// buildProjectMarked tells the learner and guardian that an instructor marked a project: the
+// mark, and whether it passed or changes were asked for. The instructor's notes go by email only,
+// as free text cannot sit in a WhatsApp parameter; the WhatsApp button opens the lesson page,
+// which shows them under the project.
+func buildProjectMarked(p map[string]any) (digitikaNotice, bool) {
+	people := peopleFromPayload(p)
+	course, project := str(p, "courseName"), str(p, "projectTitle")
+	score, outOf := num(p, "score"), num(p, "maxScore")
+	passed, _ := p["passed"].(bool)
+	link := str(p, "lessonLink")
+	marked := prettyDate(str(p, "markedOn"))
+	if marked == "" {
+		marked = time.Now().Format("2 Jan 2006")
+	}
+	mark := fmt.Sprintf("%.0f out of %.0f", score, outOf)
+	result := mark + ", with changes asked for"
+	if passed {
+		result = mark + ", a pass"
+	}
+	return digitikaNotice{
+		TemplateID: "digitika/project_marked",
+		Subject:    "Project marked: " + project,
+		Data: map[string]any{
+			"student_name":  people.StudentName,
+			"course_name":   course,
+			"project_title": project,
+			"mark":          mark,
+			"passed":        passed,
+			"remarks":       strings.TrimSpace(str(p, "remarks")),
+			"marked_on":     marked,
+			"lesson_link":   link,
+		},
+		Parties: people.parties(messaging.TargetCustomer, func(r recipient) *partyWhatsApp {
+			return &partyWhatsApp{
+				Name: "digitika_project_marked_v1_btn",
+				Params: []string{
+					waParam(r.Name, "there"), waParam(r.Who(), "The learner"), waParam(project, "a project"),
+					waParam(course, "the course"), result,
+				},
+				Button: digitikaButton(link),
+			}
+		}),
+	}, project != "" && outOf > 0 && hasContact(people)
 }
 
 // hasContact reports whether anyone in the notice can be reached at all.

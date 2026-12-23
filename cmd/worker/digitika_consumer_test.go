@@ -30,6 +30,20 @@ func minorPayload(extra map[string]any) map[string]any {
 	return p
 }
 
+// A project an instructor marked, as codevertex-website publishes it (digitika.project.marked).
+func projectPayload(extra map[string]any) map[string]any {
+	p := minorPayload(map[string]any{
+		"courseName": "Scratch Programming Level 1", "projectTitle": "My Scratch Game",
+		"score": 78.0, "maxScore": 100.0, "passed": true, "remarks": "Good use of loops.\nAdd a score next time.",
+		"markedOn": "2026-12-23", "lessonLink": "https://codevertexafrica.com/digitika/course-1/learn?lesson=lesson-9",
+		"assessmentId": "asmt-1",
+	})
+	for k, v := range extra {
+		p[k] = v
+	}
+	return p
+}
+
 // A website contact form enquiry, as codevertex-website publishes it.
 func enquiryPayload(extra map[string]any) map[string]any {
 	p := map[string]any{
@@ -257,12 +271,13 @@ func TestDigitikaWhatsAppTemplatesMatchTheManifest(t *testing.T) {
 		"installment.overdue":  minorPayload(map[string]any{"daysUntilDue": -2.0}),
 		"certificate.issued":   minorPayload(nil),
 		"badge.awarded":        minorPayload(nil),
+		"project.marked":       projectPayload(nil),
 		"contact.received":     enquiryPayload(nil),
 	}
 	builders := map[string]func(map[string]any) (digitikaNotice, bool){
 		"enrollment.confirmed": buildEnrollmentConfirmed, "payment.succeeded": buildInstallmentReceipt, "payment.complete": buildInstallmentReceipt,
 		"installment.reminder": buildInstallmentReminder, "installment.overdue": buildInstallmentReminder, "certificate.issued": buildCertificateIssued,
-		"contact.received": buildContactReceived, "badge.awarded": buildBadgeAwarded,
+		"contact.received": buildContactReceived, "badge.awarded": buildBadgeAwarded, "project.marked": buildProjectMarked,
 	}
 	for name, p := range payloads {
 		n, _ := builders[name](p)
@@ -397,6 +412,69 @@ func TestDigitikaEmailsRenderForTheLearnerAndTheParent(t *testing.T) {
 		if !strings.Contains(parentBadge, want) {
 			t.Errorf("parent badge email lacks %q", want)
 		}
+	}
+}
+
+// A marked project tells the family the mark and the result. The notes go by email only, the
+// WhatsApp button opens the lesson, and a mark with changes asked for says so plainly.
+func TestProjectMarkedReachesTheFamily(t *testing.T) {
+	n, ok := buildProjectMarked(projectPayload(nil))
+	if !ok || n.Subject != "Project marked: My Scratch Game" || partyByKey(n, "guardian") == nil {
+		t.Fatalf("ok=%v subject=%q", ok, n.Subject)
+	}
+	g := partyByKey(n, "guardian").WhatsApp
+	if g.Name != "digitika_project_marked_v1_btn" || g.Button != "digitika/course-1/learn?lesson=lesson-9" ||
+		g.Params[1] != "Clara Jessica Otieno" || g.Params[4] != "78 out of 100, a pass" {
+		t.Errorf("guardian WhatsApp: %+v", g)
+	}
+	if s := partyByKey(n, "student").WhatsApp; s.Params[1] != "You" {
+		t.Errorf("the learner reads \"You sent in\", got %q", s.Params[1])
+	}
+
+	render := func(n digitikaNotice, key string) string {
+		tpl, err := template.ParseFiles("../../templates/email/" + n.TemplateID + ".html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := map[string]any{}
+		for k, v := range n.Data {
+			d[k] = v
+		}
+		for k, v := range partyByKey(n, key).Data {
+			d[k] = v
+		}
+		var out bytes.Buffer
+		if err := tpl.ExecuteTemplate(&out, "content", d); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	parent := render(n, "guardian")
+	for _, want := range []string{"Hello Sarah Digo", "The project Clara Jessica Otieno sent in", "23 Dec 2026", "78 out of 100", "Passed", "Good use of loops.", "learn?lesson=lesson-9"} {
+		if !strings.Contains(parent, want) {
+			t.Errorf("parent email lacks %q", want)
+		}
+	}
+	if strings.Contains(parent, "send the link again") {
+		t.Error("a pass does not ask for the work again")
+	}
+
+	redo, _ := buildProjectMarked(projectPayload(map[string]any{"score": 40.0, "passed": false, "remarks": "<b>more</b>"}))
+	if wa := partyByKey(redo, "guardian").WhatsApp; wa.Params[4] != "40 out of 100, with changes asked for" {
+		t.Errorf("changes asked for: %q", wa.Params[4])
+	}
+	child := render(redo, "student")
+	for _, want := range []string{"The project you sent in", "Changes asked for", "send the link again", "&lt;b&gt;more&lt;/b&gt;"} {
+		if !strings.Contains(child, want) {
+			t.Errorf("learner email lacks %q", want)
+		}
+	}
+
+	if _, ok := buildProjectMarked(projectPayload(map[string]any{"projectTitle": ""})); ok {
+		t.Error("a notice without a project is not sent")
+	}
+	if _, ok := buildProjectMarked(projectPayload(map[string]any{"maxScore": 0.0})); ok {
+		t.Error("a notice without a mark is not sent")
 	}
 }
 

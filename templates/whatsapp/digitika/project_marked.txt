@@ -1,0 +1,5 @@
+Hello {{ .name }},
+
+{{ if .for_student }}{{ .for_student }}{{ else }}You{{ end }} sent in the project *{{ .project_title }}* for *{{ .course_name }}*, and the instructor has now marked it. The mark is {{ .mark }}{{ if .passed }}, a pass{{ else }}, with changes asked for{{ end }}.
+
+The instructor's notes are on the lesson page, under the project.

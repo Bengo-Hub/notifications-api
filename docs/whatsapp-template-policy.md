@@ -236,6 +236,7 @@ Templates waiting for a Meta sync after their deploy:
 | `codevertex_enquiry_received_v2_btn` | the reply to a website enquiry (sent now through the fallback to v1); platform WABA |
 | `provider_balance_low_v3_btn` | a MarketFlow provider balance alert to the platform owner (sent now through the fallback to v1, whose button on the same domain takes the same redirect suffix); platform WABA. It replaces `provider_balance_low_v2_btn`, never approved, whose body pointed at the MarketFlow providers page; if v2 was submitted it can stay on the WABA unused |
 | `logistics_delivery_completed_v4_btn`, `hrm_leave_approved_v2` | nothing yet (no code sends them) |
+| `digitika_project_marked_v1_btn` | a Digitika project marked by the instructor, to the learner and the guardian (added 23 December 2026). It has no older template to fall back to, so WhatsApp is skipped for this notice until Meta approves it and the email still goes; platform WABA |
 | `mf_ads_change_pending_v1_btn`, `mf_google_ads_week_v1_btn` | a MarketFlow spend change waiting for approval and the Monday Google Ads summary, outside the approver's window (section 5); platform WABA |
 
 Approved as UTILITY on 16 November 2026 within the hour, with their `superseded.go` fallbacks removed:
