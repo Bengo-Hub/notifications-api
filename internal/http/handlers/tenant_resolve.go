@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	httpware "github.com/Bengo-Hub/httpware"
+	authclient "github.com/Bengo-Hub/shared-auth-client"
 	"github.com/google/uuid"
 )
 
@@ -41,14 +42,15 @@ func resolveActingTenantID(r *http.Request) string {
 }
 
 // sendingTenant decides which tenant a send is billed to and attributed to. Platform owners and
-// service callers (the internal key) may name any tenant in the request body, because producers
-// send on behalf of tenants. Every other caller always sends as their own authenticated tenant:
-// the body field is ignored, so a tenant can never bill or impersonate another tenant by naming it.
+// platform keys (the shared internal service key is a platform App) may name any tenant in the
+// request body, because producers send on behalf of tenants. Every other caller, a tenant's own
+// App key included, always sends as their own authenticated tenant: the body field is ignored, so
+// a tenant can never bill or impersonate another tenant by naming it.
 func sendingTenant(r *http.Request, bodyTenant, platformID string) string {
 	acting := resolveActingTenantID(r)
-	// Privileged callers only (the signed platform-owner claim or a service key; see the router's
-	// tenantContext). Being in the platform tenant is not enough: that let any plain member of
-	// codevertex send, and be billed, as any tenant (security audit 2026-11-10).
+	// Privileged callers only (the signed platform-owner claim; see the router's tenantContext).
+	// Being in the platform tenant is not enough: that let any plain member of codevertex send,
+	// and be billed, as any tenant (security audit 2026-11-10).
 	if httpware.IsPlatformOwner(r.Context()) {
 		if bodyTenant != "" {
 			return bodyTenant
@@ -59,6 +61,17 @@ func sendingTenant(r *http.Request, bodyTenant, platformID string) string {
 		return acting
 	}
 	return ""
+}
+
+// keyOutlet is the outlet an App key acts for, "" for every other caller. auth-api binds a merged
+// business's own apps to its outlet (appoutlet), so that key sends as that outlet only. A user's
+// token is left alone: its outlet claim is where they signed in, not a limit on what they send.
+func keyOutlet(r *http.Request) string {
+	c, ok := authclient.ClaimsFromContext(r.Context())
+	if !ok || c == nil || !c.IsTenantApp {
+		return ""
+	}
+	return c.OutletID
 }
 
 // tenantUUID resolves the requesting tenant from context (TenantV2 middleware), honoring the

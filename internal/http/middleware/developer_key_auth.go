@@ -29,16 +29,6 @@ func NewDeveloperKeyAuth(authServiceURL string, log *zap.Logger) *DeveloperKeyAu
 	return &DeveloperKeyAuth{client: serviceclient.New(cfg), log: log}
 }
 
-type validateKeyResponse struct {
-	ClientID    string   `json:"client_id"`
-	TenantID    string   `json:"tenant_id"`
-	TenantSlug  string   `json:"tenant_slug"`
-	Scopes      []string `json:"scopes"`
-	Roles       []string `json:"roles"`
-	Service     string   `json:"service"`
-	Environment string   `json:"environment"`
-}
-
 type envContextKey struct{}
 type developerKeyContextKey struct{}
 
@@ -78,7 +68,7 @@ func (a *DeveloperKeyAuth) TryDeveloperKey(w http.ResponseWriter, r *http.Reques
 		http.Error(w, `{"error":"invalid or expired API key"}`, http.StatusUnauthorized)
 		return nil, true
 	}
-	var validated validateKeyResponse
+	var validated authclient.APIKeyValidationResult
 	if decErr := resp.DecodeJSON(&validated); decErr != nil || validated.TenantID == "" {
 		a.log.Warn("developer key auth: could not decode key validation response", zap.Error(decErr))
 		http.Error(w, `{"error":"invalid or expired API key"}`, http.StatusUnauthorized)
@@ -93,32 +83,18 @@ func (a *DeveloperKeyAuth) TryDeveloperKey(w http.ResponseWriter, r *http.Reques
 	// Without this a platform service key (service "platform", role superuser, the key producers
 	// such as truload-backend send with) lost its privilege here: every send it made for a tenant
 	// was pinned to the key's own tenant, codevertex, and went out through the platform mail
-	// account (13 November 2026). An ordinary tenant developer key has no service and no
-	// superuser role, so it stays pinned to its own tenant.
-	out = authclient.ContextWithClaims(out, developerKeyClaims(validated))
+	// account (13 November 2026). A tenant's own App key is a service caller too (service
+	// "tenant") but has no superuser role, so the router keeps it pinned to its own tenant, and
+	// a key bound to one outlet (outlet_id) sends as that outlet only.
+	claims := validated.ToClaims()
+	claims.Subject = validated.ClientID // the API key's client id, as auth-client's API-key path stores it
+	// A tenant's key made for another service (The Nook's treasury key) is not a notifications key.
+	if claims.IsTenantApp && !authclient.ScopeCovers(validated.Scopes, "notifications") {
+		http.Error(w, `{"error":"key has no scope for notifications"}`, http.StatusForbidden)
+		return nil, true
+	}
+	out = authclient.ContextWithClaims(out, claims)
 	return out, true
-}
-
-// developerKeyClaims mirrors auth-client's APIKeyValidationResult.ToClaims for a validated key.
-func developerKeyClaims(v validateKeyResponse) *authclient.Claims {
-	isPlatformOwner := false
-	for _, role := range v.Roles {
-		if role == "superuser" {
-			isPlatformOwner = true
-			break
-		}
-	}
-	c := &authclient.Claims{
-		TenantID:        v.TenantID,
-		TenantSlug:      v.TenantSlug,
-		Scope:           v.Scopes,
-		Roles:           v.Roles,
-		ServiceName:     v.Service,
-		IsService:       v.Service != "",
-		IsPlatformOwner: isPlatformOwner,
-	}
-	c.Subject = v.ClientID // the API key's client id, as auth-client's API-key path stores it
-	return c
 }
 
 // IsDeveloperKeyRequest reports whether this request was already authenticated via a

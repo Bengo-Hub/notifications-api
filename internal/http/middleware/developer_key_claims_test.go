@@ -21,6 +21,12 @@ func TestDeveloperKeyCarriesItsIdentity(t *testing.T) {
 			_, _ = w.Write([]byte(`{"client_id":"c1","tenant_id":"t-codevertex","tenant_slug":"codevertex","roles":["superuser"],"service":"platform","environment":"production"}`))
 		case "bng_tenant":
 			_, _ = w.Write([]byte(`{"client_id":"c2","tenant_id":"t-acme","tenant_slug":"acme","roles":["developer"],"environment":"production"}`))
+		case "bng_app_outlet":
+			// What auth-api returns for a tenant's own App: service "tenant", role "service", and
+			// the outlet a merged business's site key acts for.
+			_, _ = w.Write([]byte(`{"client_id":"c3","tenant_id":"t-urban","tenant_slug":"urban-loft","roles":["service"],"service":"tenant","environment":"production","outlet_id":"o-nook","scopes":["notifications:read","notifications:write"]}`))
+		case "bng_app_treasury":
+			_, _ = w.Write([]byte(`{"client_id":"c4","tenant_id":"t-urban","roles":["service"],"service":"tenant","environment":"production","scopes":["treasury:*"]}`))
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
 		}
@@ -50,5 +56,17 @@ func TestDeveloperKeyCarriesItsIdentity(t *testing.T) {
 	ten := claimsFor("bng_tenant")
 	if ten.IsService || ten.IsPlatformOwner || ten.TenantID != "t-acme" {
 		t.Fatalf("an ordinary developer key must stay a plain tenant caller: %+v", ten)
+	}
+	app := claimsFor("bng_app_outlet")
+	if !app.IsTenantApp || app.ActsForAnyTenant() || app.TenantID != "t-urban" || app.OutletID != "o-nook" || app.Subject != "c3" {
+		t.Fatalf("a tenant App key keeps its tenant and outlet and is never a platform owner: %+v", app)
+	}
+
+	// A tenant's key made for another service is refused here.
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/notifications/messages", nil)
+	r.Header.Set("X-API-Key", "bng_app_treasury")
+	rec := httptest.NewRecorder()
+	if ctx, isDev := a.TryDeveloperKey(rec, r); !isDev || ctx != nil || rec.Code != http.StatusForbidden {
+		t.Fatalf("treasury-scoped key: handled=%v ctx=%v code=%d", isDev, ctx != nil, rec.Code)
 	}
 }

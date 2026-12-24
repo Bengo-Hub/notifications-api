@@ -28,6 +28,10 @@ The Notifications Service is a centralized communications platform for all Codev
 
 **Headers**: `Authorization: Bearer <JWT>` or `X-API-Key`; optional `Idempotency-Key`
 
+The body `tenant` counts only for a platform owner or a platform App key; every other caller sends as its
+own tenant, and a key bound to one outlet sends as that outlet (api-contracts.md, "A key bound to one
+outlet").
+
 **Request**:
 ```json
 {

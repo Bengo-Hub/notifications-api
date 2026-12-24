@@ -138,6 +138,31 @@ A tenant-scope send may name one of its tenant's outlets in `metadata.outlet_id`
 - When auth cannot be read, the outlet's last read brand is used; an outlet never read sends as its tenant
   and the worker logs `outlet brand not read`.
 
+#### A key bound to one outlet
+
+Added on 24 December 2026. auth-api binds a merged business's own App keys to the outlet it became (App
+`metadata.outlet_id`; key validation and client_credentials tokens return `outlet_id`). Such a key:
+
+- sends as that outlet: `metadata.outlet_id` is set to it and any `metadata.outlet_code` is dropped, whatever
+  the caller names. `POST /notifications/messages/render` renders as that outlet too;
+- may call only `POST /notifications/messages`, `POST /notifications/messages/render`,
+  `GET /notifications/credits` and `GET /sandbox/messages`. Every other tenant route answers 403
+  `this key acts for one outlet and may only send`, because delivery logs, the WhatsApp inbox and settings
+  belong to the whole business the outlet joined.
+
+A user's outlet claim changes nothing here: it is where they signed in, not a limit on what they send.
+
+#### Who may send for another tenant
+
+Only the signed platform-owner claim: a platform owner's token, or a platform App key (role `superuser`;
+the shared internal service key producers send with is one). Such a caller may name a tenant in the body
+`tenant` or in `X-Tenant-ID`. Every other caller sends and reads as its own tenant, and a tenant's own App
+key is one of them even though it is a service caller. Until 24 December 2026 any App key counted as
+privileged, so a tenant's key could send and read for another tenant.
+
+A tenant's App key also needs a notifications scope (`notifications:...` or `*`); a key made for another
+service gets 403 `key has no scope for notifications` (auth-client v0.22.1 `ScopeCovers`).
+
 ### The Nook messages (`the_nook/*`)
 
 The Nook's site sends every email and SMS by template id and data (20 December 2026). Through Codevertex it

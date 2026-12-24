@@ -14,24 +14,6 @@ import (
 	"github.com/bengobox/notifications-api/internal/testdb"
 )
 
-func TestMessageOutlet(t *testing.T) {
-	cases := []struct {
-		meta map[string]any
-		want string
-	}{
-		{nil, ""},
-		{map[string]any{"outlet_id": " o-1 "}, "o-1"},
-		{map[string]any{"outlet_code": "NOOK"}, "NOOK"},
-		{map[string]any{"outlet_id": "o-1", "outlet_code": "NOOK"}, "o-1"},
-		{map[string]any{"outlet_id": 7}, ""},
-	}
-	for _, c := range cases {
-		if got := messageOutlet(&messaging.Message{Metadata: c.meta}); got != c.want {
-			t.Errorf("messageOutlet(%v) = %q, want %q", c.meta, got, c.want)
-		}
-	}
-}
-
 func TestOutletBrandsKeepsLastRead(t *testing.T) {
 	down := errors.New("auth unreachable")
 	var answer error

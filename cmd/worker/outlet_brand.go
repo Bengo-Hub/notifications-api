@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,22 +17,6 @@ import (
 // merged into another sends as an outlet of the business it joined. The outlet's effective brand
 // comes from auth's public outlet list through the shared cache. Its sender mode decides which
 // accounts send it: "inherit" uses the tenant's, "own" never does (providers/outlet_scope.go).
-
-// Metadata keys naming the outlet a message is for.
-const (
-	metaOutletID   = "outlet_id"
-	metaOutletCode = "outlet_code"
-)
-
-// messageOutlet is the outlet id or code a message names, "" when none.
-func messageOutlet(msg *messaging.Message) string {
-	for _, k := range []string{metaOutletID, metaOutletCode} {
-		if v, _ := msg.Metadata[k].(string); strings.TrimSpace(v) != "" {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
-}
 
 // outletBrands reads outlet brands and keeps the last good read of each, so an auth outage
 // never turns an outlet that sends as itself back into its parent tenant's sender.
@@ -83,7 +66,7 @@ type outletBrandKey struct{}
 // the outlet's provider scope, for every provider lookup of the send. ctx is unchanged when msg
 // names no outlet or the outlet is unknown.
 func withMessageOutlet(ctx context.Context, tr *tenantResolver, msg *messaging.Message, logg *zap.Logger) context.Context {
-	ref := messageOutlet(msg)
+	ref := messaging.Outlet(msg.Metadata)
 	// A platform-scope message is Codevertex's own notice, sent from the platform's accounts in its
 	// brand; an outlet named on it changes neither.
 	if ref == "" || tr == nil || tr.outlets == nil || msg.EffectiveSenderScope() == messaging.SenderScopePlatform {

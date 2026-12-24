@@ -102,6 +102,9 @@ func (h *NotificationHandler) Render(w http.ResponseWriter, r *http.Request) {
 		reply(http.StatusBadRequest, errorResponse{Error: "tenant required"})
 		return
 	}
+	if o := keyOutlet(r); o != "" {
+		req.Outlet = o // a key bound to one outlet renders as that outlet, as its sends go out
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), renderBudget)
 	defer cancel()
 

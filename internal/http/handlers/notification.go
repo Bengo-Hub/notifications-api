@@ -178,6 +178,8 @@ func (h *NotificationHandler) Enqueue(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(errorResponse{Error: "tenant required"})
 		return
 	}
+	// A key bound to one outlet sends as that outlet, whatever outlet the caller names.
+	req.Metadata = messaging.PinOutlet(req.Metadata, keyOutlet(r))
 
 	// Normalize recipients: split any comma/semicolon/newline-joined elements into
 	// individual validated addresses so no address is dropped (and SMTP doesn't 501

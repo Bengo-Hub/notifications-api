@@ -231,6 +231,7 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 			// Base group for tenant-scoped operations
 			protected.Group(func(tenantRouter chi.Router) {
 				tenantRouter.Use(tenantContext())
+				tenantRouter.Use(outletKeyLimit)
 
 				// JIT tenant sync: ensure tenant exists in local DB when slug is in context.
 				// Every Use on this group must come before its first route (chi panics otherwise).
@@ -467,11 +468,14 @@ func tenantContext() func(http.Handler) http.Handler {
 			if !found {
 				return "", "", false, false
 			}
-			// Privileged: the signed is_platform_owner claim (auth-api sets it for admin-tier roles in
-			// the platform tenant, whichever tenant is active), or a service key, since producers send
-			// on behalf of tenants. Never the platform tenant's slug alone: that made every plain
-			// member of codevertex act for any tenant (security audit 2026-11-10).
-			isPO := claims.IsPlatformOwner || claims.IsService
+			// Privileged: the signed is_platform_owner claim only. auth-api sets it for admin-tier
+			// roles in the platform tenant, and for platform App keys (role superuser; the shared
+			// internal service key producers send with is one). Never the platform tenant's slug
+			// alone: that made every plain member of codevertex act for any tenant (security audit
+			// 2026-11-10). Never IsService alone either: every App key is a service caller, a
+			// tenant's own key included, and that let a tenant's key read and send for any tenant
+			// through X-Tenant-ID or the body tenant (2026-12-24).
+			isPO := claims.ActsForAnyTenant()
 			return claims.TenantID, claims.GetTenantSlug(), isPO, true
 		},
 		URLParamFunc: chi.URLParam,
