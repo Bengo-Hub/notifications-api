@@ -70,6 +70,23 @@ by inheritance and goes out by email and WhatsApp (`occasion_birthday_v1`).
   tenant can switch birthdays off or change the wording on its occasions page. "Prepare now" does
   not apply to birthdays.
 
+## Customer Year in Review links (25 December 2026)
+
+MarketFlow sends a tenant's customers their own Year in Review (what they bought from the
+business that year, composed from POS and online orders) as a link in an SMS or email.
+
+- The audience is the tenant's customers with `recap_year` (for example 2026), optionally a
+  segment. The reach page goes to MarketFlow as `GET /internal/contacts/reach?recap_year=`.
+  MarketFlow keeps only the contacts who have a recap for that year and gives each one `link`, a
+  signed page of their own. It must answer `recap_filter: true`. Without it the broadcast stops
+  rather than message every contact.
+- The message uses the `{link}` token. When any channel's text has `{link}`, a recipient without a
+  link is skipped. The engine logs one count per page, not a line per person.
+- The reach page may take longer here (MarketFlow composes each contact's year), so this audience
+  gets a 60 second timeout instead of 20.
+- It is marketing, so the usual consent, opt-out, STOP line, credit, pacing and approval checks
+  apply unchanged.
+
 ## Platform broadcasts: who is left out
 
 Platform broadcasts never reach the platform tenant, the tenants in `BROADCAST_EXCLUDED_TENANTS`, or

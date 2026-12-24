@@ -26,6 +26,28 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestLinkToken(t *testing.T) {
+	v := Vars{FirstName: "Amina", Link: "https://marketflow.codevertexafrica.com/r/abc"}
+	if got := Render("{first_name}, your year: {link}", v); got != "Amina, your year: https://marketflow.codevertexafrica.com/r/abc" {
+		t.Fatalf("got %q", got)
+	}
+	if back := VarsFromMap(v.Map()); back.Link != v.Link {
+		t.Fatalf("link lost on the recipient row: %+v", back)
+	}
+	if _, ok := (Vars{FirstName: "A"}).Map()["link"]; ok {
+		t.Fatal("an empty link must not be stored")
+	}
+	if err := ValidateText(map[string]string{"sms.body": "See {link}"}); err != nil {
+		t.Fatal(err)
+	}
+	if !ContentUsesLink(map[string]any{"sms": map[string]any{"body": "See {link}"}}) {
+		t.Fatal("{link} in the SMS body not seen")
+	}
+	if ContentUsesLink(map[string]any{"sms": map[string]any{"body": "Hi {first_name}"}}) {
+		t.Fatal("a message without {link} needs no links")
+	}
+}
+
 func TestUnknownTokensAndValidate(t *testing.T) {
 	if u := UnknownTokens("Hi {firstname} and {first_name} {firstname}"); len(u) != 1 || u[0] != "firstname" {
 		t.Fatalf("got %v", u)

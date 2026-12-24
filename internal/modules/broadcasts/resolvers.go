@@ -211,11 +211,16 @@ type mfReachResponse struct {
 		SMSConsent      bool   `json:"subscribed_sms"`
 		ConsentRecorded bool   `json:"consent_recorded"`
 		EmailConfirmed  bool   `json:"email_verified"`
+		// Link is the contact's own page (their Year in Review) when the audience asked for one.
+		Link string `json:"link"`
 	} `json:"data"`
 	Next string `json:"next"`
 	// BirthdayFilter is MarketFlow confirming it applied birth_month and birth_day. Without it a
 	// MarketFlow that predates the filter would return every contact for a birthday greeting.
 	BirthdayFilter bool `json:"birthday_filter"`
+	// RecapFilter is MarketFlow confirming it kept only contacts with a Year in Review for
+	// recap_year and gave each one its link.
+	RecapFilter bool `json:"recap_filter"`
 }
 
 // Page implements Resolver for AudienceTenantCustomers.
@@ -256,7 +261,15 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 		q.Set("birth_month", strconv.Itoa(m))
 		q.Set("birth_day", strconv.Itoa(d))
 	}
-	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	// A customer Year in Review: only contacts who have one for that year, each with their link.
+	// MarketFlow composes each contact's year from POS and ordering, so the page takes longer.
+	recapYear := intOf(audience["recap_year"])
+	timeout := 20 * time.Second
+	if recapYear > 0 {
+		q.Set("recap_year", strconv.Itoa(recapYear))
+		timeout = 60 * time.Second
+	}
+	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, strings.TrimRight(m.BaseURL, "/")+"/api/v1/internal/contacts/reach?"+q.Encode(), nil)
 	if err != nil {
@@ -266,6 +279,13 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 	client := m.HTTP
 	if client == nil {
 		client = http.DefaultClient
+	}
+	if client.Timeout > 0 && client.Timeout < timeout {
+		// The shared client's own cap (25s) would cut a Year in Review page short of its
+		// deadline; the context's deadline bounds the request instead.
+		c := *client
+		c.Timeout = timeout
+		client = &c
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -286,11 +306,14 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 	if birthday && !out.BirthdayFilter {
 		return nil, "", fmt.Errorf("%w: MarketFlow does not filter contacts by birthday yet", ErrAudienceUnavailable)
 	}
+	if recapYear > 0 && !out.RecapFilter {
+		return nil, "", fmt.Errorf("%w: MarketFlow does not offer Year in Review links yet", ErrAudienceUnavailable)
+	}
 	people := make([]Person, 0, len(out.Data))
 	for _, c := range out.Data {
 		name := strings.TrimSpace(c.FirstName + " " + c.LastName)
 		emailOK, smsOK := c.EmailConsent, c.SMSConsent
-		p := Person{Key: c.ID, Name: name, Region: c.Country, EmailConsent: &emailOK, SMSConsent: &smsOK, ConsentRecorded: c.ConsentRecorded}
+		p := Person{Key: c.ID, Name: name, Region: c.Country, EmailConsent: &emailOK, SMSConsent: &smsOK, ConsentRecorded: c.ConsentRecorded, Link: c.Link}
 		if c.Email != "" {
 			p.Emails = []Address{{Value: c.Email, Source: "contact", Verified: c.EmailConfirmed, FirstName: c.FirstName}}
 		}

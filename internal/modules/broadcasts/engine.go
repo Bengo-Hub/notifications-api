@@ -36,7 +36,7 @@ const (
 	// MetaAddressVerified tells the worker the audience source (auth-api) already vouched for this
 	// email, so its own users table, a projection that can lag behind auth, must not gate it.
 	MetaAddressVerified = "address_verified"
-	MetaUnsubscribe = "list_unsubscribe_url"
+	MetaUnsubscribe     = "list_unsubscribe_url"
 	// TemplateID is the template every broadcast message renders through.
 	TemplateID = "broadcast/message"
 )
@@ -321,13 +321,30 @@ func (e *Engine) insertRecipients(ctx context.Context, b *ent.Broadcast, people 
 		return err
 	}
 	cands := selectCandidates(b, people, channels, taken)
+	// A message with {link} goes only to people the audience gave a link (their own Year in
+	// Review page); anyone else would get a broken message. Counted, logged once per page.
+	if ContentUsesLink(b.Content) {
+		kept, skipped := cands[:0], 0
+		for _, c := range cands {
+			if strings.TrimSpace(c.person.Link) == "" {
+				skipped++
+				continue
+			}
+			kept = append(kept, c)
+		}
+		cands = kept
+		if skipped > 0 && e.Log != nil {
+			e.Log.Info("broadcast: recipients without a link skipped",
+				zap.String("broadcast_id", b.ID.String()), zap.Int("skipped", skipped))
+		}
+	}
 	if err := markSuppressed(ctx, e.Suppress, b, cands, channels); err != nil {
 		return err
 	}
 
 	builders := make([]*ent.BroadcastRecipientCreate, 0, len(cands))
 	for _, c := range cands {
-		vars := Vars{FirstName: c.first, Name: c.person.Name, BusinessName: c.person.BusinessName, SenderName: senderName, Occasion: occasionName, Year: year}
+		vars := Vars{FirstName: c.first, Name: c.person.Name, BusinessName: c.person.BusinessName, SenderName: senderName, Occasion: occasionName, Year: year, Link: c.person.Link}
 		vm := vars.Map()
 		if len(c.backups) > 0 {
 			vm["backups"] = c.backups

@@ -4,6 +4,7 @@
 package broadcasts
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -12,8 +13,9 @@ import (
 	"time"
 )
 
-// Tokens a message may use. Values come from the recipient (first_name, name, business_name) and
-// the sender (sender_name), plus the occasion being greeted.
+// Tokens a message may use. Values come from the recipient (first_name, name, business_name, and
+// link: the person's own page when the audience supplies one) and the sender (sender_name), plus
+// the occasion being greeted.
 var allowedTokens = map[string]bool{
 	"first_name":    true,
 	"name":          true,
@@ -21,6 +23,14 @@ var allowedTokens = map[string]bool{
 	"sender_name":   true,
 	"year":          true,
 	"occasion":      true,
+	"link":          true,
+}
+
+// ContentUsesLink is true when any channel's text in a broadcast's stored content uses {link}:
+// then every recipient needs a link of their own.
+func ContentUsesLink(content map[string]any) bool {
+	raw, err := json.Marshal(content)
+	return err == nil && strings.Contains(string(raw), "{link}")
 }
 
 var tokenRe = regexp.MustCompile(`\{([a-z_]+)\}`)
@@ -48,11 +58,12 @@ type Vars struct {
 	SenderName   string
 	Occasion     string
 	Year         int
+	Link         string
 }
 
 // Map is the form stored on a recipient row.
 func (v Vars) Map() map[string]any {
-	return map[string]any{
+	m := map[string]any{
 		"first_name":    v.FirstName,
 		"name":          v.Name,
 		"business_name": v.BusinessName,
@@ -60,6 +71,10 @@ func (v Vars) Map() map[string]any {
 		"occasion":      v.Occasion,
 		"year":          v.Year,
 	}
+	if v.Link != "" {
+		m["link"] = v.Link
+	}
+	return m
 }
 
 // VarsFromMap reads a recipient row's vars.
@@ -73,7 +88,7 @@ func VarsFromMap(m map[string]any) Vars {
 		y = n
 	}
 	return Vars{FirstName: s("first_name"), Name: s("name"), BusinessName: s("business_name"),
-		SenderName: s("sender_name"), Occasion: s("occasion"), Year: y}
+		SenderName: s("sender_name"), Occasion: s("occasion"), Year: y, Link: s("link")}
 }
 
 // greetingName is who "Dear ..." addresses: the person's first name, else their business
@@ -109,6 +124,7 @@ func Render(text string, v Vars) string {
 		"sender_name":   strings.TrimSpace(v.SenderName),
 		"year":          strconv.Itoa(year),
 		"occasion":      strings.TrimSpace(v.Occasion),
+		"link":          strings.TrimSpace(v.Link),
 	}
 	return tokenRe.ReplaceAllStringFunc(text, func(m string) string {
 		key := m[1 : len(m)-1]
@@ -145,7 +161,7 @@ func ValidateText(fields map[string]string) error {
 		}
 	}
 	if len(bad) > 0 {
-		return fmt.Errorf("unknown placeholders: %s (use {first_name}, {name}, {business_name}, {sender_name}, {year} or {occasion})", strings.Join(bad, ", "))
+		return fmt.Errorf("unknown placeholders: %s (use {first_name}, {name}, {business_name}, {sender_name}, {year}, {occasion} or {link})", strings.Join(bad, ", "))
 	}
 	return nil
 }

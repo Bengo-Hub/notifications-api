@@ -37,11 +37,37 @@ func TestMarketflowContactsPlatformAndFilters(t *testing.T) {
 	}
 }
 
+// A customer Year in Review asks MarketFlow for recap_year, carries each contact's link, and
+// refuses a MarketFlow that did not confirm it filtered (it would return every contact).
+func TestMarketflowContactsRecapLinks(t *testing.T) {
+	var got url.Values
+	confirm := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"id": "c1", "first_name": "Ann", "phone": "+254700000001",
+			"subscribed_sms": true, "consent_recorded": true, "link": "https://mf.example/r/t1"}}, "next": "", "recap_filter": confirm})
+	}))
+	defer srv.Close()
+	tenant := uuid.New()
+	m := &MarketflowContacts{BaseURL: srv.URL, APIKey: "k"}
+	people, _, err := m.Page(context.Background(), map[string]any{"type": AudienceTenantCustomers, "recap_year": 2026}, &tenant, "", 50)
+	if err != nil || len(people) != 1 || people[0].Link != "https://mf.example/r/t1" {
+		t.Fatalf("%v %v", people, err)
+	}
+	if got.Get("recap_year") != "2026" {
+		t.Fatalf("query %v", got)
+	}
+	confirm = false
+	if _, _, err := m.Page(context.Background(), map[string]any{"type": AudienceTenantCustomers, "recap_year": 2026}, &tenant, "", 50); err == nil {
+		t.Fatal("a MarketFlow without the recap filter must be refused")
+	}
+}
+
 // The platform may pick its own contacts, but not a tenant's staff.
 func TestPlatformMayMessageItsContacts(t *testing.T) {
 	s := &Service{}
 	in := Input{Title: "Launch", Kind: "announcement", Channels: []string{"email"},
-		Content: Content{Email: &EmailContent{Subject: "Hi {first_name}", Body: "News"}},
+		Content:  Content{Email: &EmailContent{Subject: "Hi {first_name}", Body: "News"}},
 		Audience: map[string]any{"type": AudienceTenantCustomers}}
 	if err := s.Validate(in, Sender{Platform: true}); err != nil {
 		t.Fatalf("platform to its contacts: %v", err)

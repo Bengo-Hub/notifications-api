@@ -51,6 +51,9 @@ type Person struct {
 	// ConsentRecorded says when and how consent was given is on file. Contacts from before
 	// consent was recorded only get marketing when the sender attests they agreed.
 	ConsentRecorded bool
+	// Link is the person's own page for this broadcast (a customer's Year in Review), filled by
+	// the audience when it asked for one; the message uses it as {link}.
+	Link string
 }
 
 // marketingBlocked says why a person may not get marketing on a channel ("" when they may).
