@@ -49,12 +49,14 @@ const (
 	TokenSourcePlatform = "platform"
 )
 
-// loadTenantOnlyWhatsApp reads the tenant's own whatsapp/meta_cloud rows (no platform fallback).
+// loadTenantOnlyWhatsApp reads the tenant's own whatsapp/meta_cloud rows (no platform fallback),
+// or, when ctx carries an outlet, that outlet's own number (an outlet that sends as itself never
+// borrows the tenant's number).
 func (m *Manager) loadTenantOnlyWhatsApp(ctx context.Context, tenantID string) (pcfg.Settings, error) {
 	if m.tenantOnlyWhatsApp != nil {
 		return m.tenantOnlyWhatsApp(ctx, tenantID)
 	}
-	return pcfg.LoadTenantOnlyProviderSettings(ctx, m.dbCfg, tenantID, m.env, "whatsapp", "meta_cloud", m.decryptionKey)
+	return m.ownSettings(ctx, scope(ctx, tenantID), "whatsapp", "meta_cloud")
 }
 
 // tenantWhatsAppSettings is the tenant's own whatsapp/meta_cloud settings with the access token
@@ -359,13 +361,14 @@ func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, pref
 
 // EmailReplyTo is the tenant's own Reply-To address for its emails (the `reply_to` setting of its
 // SMTP or Brevo account), "" when none is set. Hadia's is info@hadiafrica.com while it sends from
-// no-reply@ (owner, 10 November 2026). Only the tenant's own settings count, never the platform's.
+// no-reply@ (owner, 10 November 2026). Only the tenant's own settings count, never the platform's;
+// for an outlet on ctx, the outlet's own account as ownSettings resolves it.
 func (m *Manager) EmailReplyTo(ctx context.Context, tenantID string) string {
 	if tenantID == "" || tenantID == m.PlatformID {
 		return ""
 	}
 	for _, name := range []string{"smtp", "brevo"} {
-		s, err := pcfg.LoadTenantOnlyProviderSettings(ctx, m.dbCfg, tenantID, m.env, "email", name, m.decryptionKey)
+		s, err := m.ownSettings(ctx, scope(ctx, tenantID), "email", name)
 		if err == nil {
 			if v := strings.TrimSpace(s["reply_to"]); strings.Contains(v, "@") {
 				return v

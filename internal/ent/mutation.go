@@ -13446,6 +13446,7 @@ type ProviderSettingMutation struct {
 	typ                 string
 	id                  *int
 	tenant_id           *string
+	outlet_id           *string
 	channel             *string
 	provider            *string
 	provider_type       *string
@@ -13598,6 +13599,42 @@ func (m *ProviderSettingMutation) OldTenantID(ctx context.Context) (v string, er
 // ResetTenantID resets all changes to the "tenant_id" field.
 func (m *ProviderSettingMutation) ResetTenantID() {
 	m.tenant_id = nil
+}
+
+// SetOutletID sets the "outlet_id" field.
+func (m *ProviderSettingMutation) SetOutletID(s string) {
+	m.outlet_id = &s
+}
+
+// OutletID returns the value of the "outlet_id" field in the mutation.
+func (m *ProviderSettingMutation) OutletID() (r string, exists bool) {
+	v := m.outlet_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutletID returns the old "outlet_id" field's value of the ProviderSetting entity.
+// If the ProviderSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderSettingMutation) OldOutletID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutletID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutletID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutletID: %w", err)
+	}
+	return oldValue.OutletID, nil
+}
+
+// ResetOutletID resets all changes to the "outlet_id" field.
+func (m *ProviderSettingMutation) ResetOutletID() {
+	m.outlet_id = nil
 }
 
 // SetChannel sets the "channel" field.
@@ -14242,9 +14279,12 @@ func (m *ProviderSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProviderSettingMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.tenant_id != nil {
 		fields = append(fields, providersetting.FieldTenantID)
+	}
+	if m.outlet_id != nil {
+		fields = append(fields, providersetting.FieldOutletID)
 	}
 	if m.channel != nil {
 		fields = append(fields, providersetting.FieldChannel)
@@ -14298,6 +14338,8 @@ func (m *ProviderSettingMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case providersetting.FieldTenantID:
 		return m.TenantID()
+	case providersetting.FieldOutletID:
+		return m.OutletID()
 	case providersetting.FieldChannel:
 		return m.Channel()
 	case providersetting.FieldProvider:
@@ -14337,6 +14379,8 @@ func (m *ProviderSettingMutation) OldField(ctx context.Context, name string) (en
 	switch name {
 	case providersetting.FieldTenantID:
 		return m.OldTenantID(ctx)
+	case providersetting.FieldOutletID:
+		return m.OldOutletID(ctx)
 	case providersetting.FieldChannel:
 		return m.OldChannel(ctx)
 	case providersetting.FieldProvider:
@@ -14380,6 +14424,13 @@ func (m *ProviderSettingMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTenantID(v)
+		return nil
+	case providersetting.FieldOutletID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutletID(v)
 		return nil
 	case providersetting.FieldChannel:
 		v, ok := value.(string)
@@ -14581,6 +14632,9 @@ func (m *ProviderSettingMutation) ResetField(name string) error {
 	switch name {
 	case providersetting.FieldTenantID:
 		m.ResetTenantID()
+		return nil
+	case providersetting.FieldOutletID:
+		m.ResetOutletID()
 		return nil
 	case providersetting.FieldChannel:
 		m.ResetChannel()

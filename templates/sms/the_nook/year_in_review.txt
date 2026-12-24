@@ -1,0 +1,1 @@
+Hi {{ .first_name }}, thank you for staying with us in {{ .year }}.{{ if .year_url }} Here is your year with us: {{ .year_url }}{{ end }}

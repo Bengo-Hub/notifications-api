@@ -545,6 +545,12 @@ definitions:
     properties:
       data:
         type: object
+      outlet:
+        description: |-
+          Outlet is the outlet id or code the message is for, as in a send's metadata outlet_id or
+          outlet_code; its brand is shown over the tenant's.
+        example: NOOK
+        type: string
       template:
         example: the_nook/booking_confirmed
         type: string

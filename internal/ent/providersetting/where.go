@@ -57,6 +57,11 @@ func TenantID(v string) predicate.ProviderSetting {
 	return predicate.ProviderSetting(sql.FieldEQ(FieldTenantID, v))
 }
 
+// OutletID applies equality check predicate on the "outlet_id" field. It's identical to OutletIDEQ.
+func OutletID(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldEQ(FieldOutletID, v))
+}
+
 // Channel applies equality check predicate on the "channel" field. It's identical to ChannelEQ.
 func Channel(v string) predicate.ProviderSetting {
 	return predicate.ProviderSetting(sql.FieldEQ(FieldChannel, v))
@@ -190,6 +195,71 @@ func TenantIDEqualFold(v string) predicate.ProviderSetting {
 // TenantIDContainsFold applies the ContainsFold predicate on the "tenant_id" field.
 func TenantIDContainsFold(v string) predicate.ProviderSetting {
 	return predicate.ProviderSetting(sql.FieldContainsFold(FieldTenantID, v))
+}
+
+// OutletIDEQ applies the EQ predicate on the "outlet_id" field.
+func OutletIDEQ(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldEQ(FieldOutletID, v))
+}
+
+// OutletIDNEQ applies the NEQ predicate on the "outlet_id" field.
+func OutletIDNEQ(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldNEQ(FieldOutletID, v))
+}
+
+// OutletIDIn applies the In predicate on the "outlet_id" field.
+func OutletIDIn(vs ...string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldIn(FieldOutletID, vs...))
+}
+
+// OutletIDNotIn applies the NotIn predicate on the "outlet_id" field.
+func OutletIDNotIn(vs ...string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldNotIn(FieldOutletID, vs...))
+}
+
+// OutletIDGT applies the GT predicate on the "outlet_id" field.
+func OutletIDGT(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldGT(FieldOutletID, v))
+}
+
+// OutletIDGTE applies the GTE predicate on the "outlet_id" field.
+func OutletIDGTE(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldGTE(FieldOutletID, v))
+}
+
+// OutletIDLT applies the LT predicate on the "outlet_id" field.
+func OutletIDLT(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldLT(FieldOutletID, v))
+}
+
+// OutletIDLTE applies the LTE predicate on the "outlet_id" field.
+func OutletIDLTE(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldLTE(FieldOutletID, v))
+}
+
+// OutletIDContains applies the Contains predicate on the "outlet_id" field.
+func OutletIDContains(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldContains(FieldOutletID, v))
+}
+
+// OutletIDHasPrefix applies the HasPrefix predicate on the "outlet_id" field.
+func OutletIDHasPrefix(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldHasPrefix(FieldOutletID, v))
+}
+
+// OutletIDHasSuffix applies the HasSuffix predicate on the "outlet_id" field.
+func OutletIDHasSuffix(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldHasSuffix(FieldOutletID, v))
+}
+
+// OutletIDEqualFold applies the EqualFold predicate on the "outlet_id" field.
+func OutletIDEqualFold(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldEqualFold(FieldOutletID, v))
+}
+
+// OutletIDContainsFold applies the ContainsFold predicate on the "outlet_id" field.
+func OutletIDContainsFold(v string) predicate.ProviderSetting {
+	return predicate.ProviderSetting(sql.FieldContainsFold(FieldOutletID, v))
 }
 
 // ChannelEQ applies the EQ predicate on the "channel" field.

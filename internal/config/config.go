@@ -31,6 +31,9 @@ type ServicesConfig struct {
 	AuthAPI          string `envconfig:"SERVICES_AUTH_API_URL" default:"https://sso.codevertexafrica.com"`
 	SubscriptionsAPI string `envconfig:"SUBSCRIPTION_BASE_URL" default:"https://pricingapi.codevertexafrica.com"`
 	SubscriptionsURL string `envconfig:"SERVICES_SUBSCRIPTIONS_UPGRADE_URL" default:"https://pricingapi.codevertexafrica.com/upgrade"`
+	// OutletBrandTTL is how long an outlet's brand and sender mode (auth's public outlet list) is
+	// reused before auth is asked again.
+	OutletBrandTTL time.Duration `envconfig:"OUTLET_BRAND_TTL" default:"10m"`
 	// MarketflowAPI is where a tenant's customer list lives (broadcast audiences, AI drafts).
 	// In-cluster by default, like every other caller of marketflow-api.
 	MarketflowAPI string `envconfig:"MARKETFLOW_API_URL" default:"http://marketflow-api.marketflow.svc.cluster.local:4000"`

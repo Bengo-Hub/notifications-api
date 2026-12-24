@@ -13,6 +13,8 @@ const (
 	FieldID = "id"
 	// FieldTenantID holds the string denoting the tenant_id field in the database.
 	FieldTenantID = "tenant_id"
+	// FieldOutletID holds the string denoting the outlet_id field in the database.
+	FieldOutletID = "outlet_id"
 	// FieldChannel holds the string denoting the channel field in the database.
 	FieldChannel = "channel"
 	// FieldProvider holds the string denoting the provider field in the database.
@@ -49,6 +51,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldTenantID,
+	FieldOutletID,
 	FieldChannel,
 	FieldProvider,
 	FieldProviderType,
@@ -76,6 +79,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultOutletID holds the default value on creation for the "outlet_id" field.
+	DefaultOutletID string
 	// DefaultIsEncrypted holds the default value on creation for the "is_encrypted" field.
 	DefaultIsEncrypted bool
 	// DefaultIsPlatform holds the default value on creation for the "is_platform" field.
@@ -103,6 +108,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByTenantID orders the results by the tenant_id field.
 func ByTenantID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTenantID, opts...).ToFunc()
+}
+
+// ByOutletID orders the results by the outlet_id field.
+func ByOutletID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOutletID, opts...).ToFunc()
 }
 
 // ByChannel orders the results by the channel field.

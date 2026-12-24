@@ -31,6 +31,7 @@ func nookData() map[string]any {
 		"refund_note": "We are refunding KES 11,000 to your M-Pesa number.", "amount": "KES 11,000",
 		"directions": "We are on Hospital Road, past the market.", "arrival_note": "Call us when you reach the gate.",
 		"review_url":   "https://g.page/r/test-review",
+		"year": "2026", "year_url": "https://thenookbusia.com/booking/6f1c2b9e0a3d4e5f8a7b6c5d4e3f2a1b/year",
 		"channel_name": "Airbnb", "unit_name": "The Studio", "nights": "Fri 9 Jan 2027 to Sat 10 Jan 2027", "clash_with": "booking NK-24817",
 		"failures": "5", "last_error": "The calendar address answered 404.",
 	}
@@ -67,6 +68,7 @@ func TestRenderAllNookTemplates(t *testing.T) {
 		"refund_sent":       {"Refund sent for NK-24817", "refund of KES 11,000"},
 		"arrival_reminder":  {"See you soon at The Nook", "from 2:00 PM"},
 		"review_request":    {"Thank you for staying at The Nook", "https://g.page/r/test-review"},
+		"year_in_review":    {"Your 2026 with us", "Here is your year with us: https://thenookbusia.com/booking/6f1c2b9e0a3d4e5f8a7b6c5d4e3f2a1b/year"},
 		"owner_new_booking": {"New booking NK-24817", "Amina O'Neil"},
 		"owner_attention":   {"Please check booking NK-24817", "needs your attention"},
 		"calendar_clash":    {"Double booking risk: Airbnb, The Studio", "clashes with booking NK-24817"},
@@ -112,7 +114,7 @@ func TestRenderNookWhatsappAndOptionalLines(t *testing.T) {
 }
 
 func TestRenderAppliesTenantBranding(t *testing.T) {
-	h := renderHandler(func(_ context.Context, tenant string) (platformtemplates.Branding, bool) {
+	h := renderHandler(func(_ context.Context, tenant, _ string) (platformtemplates.Branding, bool) {
 		if tenant != "the-nook" {
 			t.Errorf("branding asked for %q, the tenant must come from the credential", tenant)
 		}

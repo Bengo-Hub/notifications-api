@@ -19,22 +19,16 @@ import (
 
 // scopedSettings returns the settings a tenant saved itself and the platform's, separately.
 // merged is the loader's key-by-key merge, used to honour platform-managed (forced) values.
+// When ctx carries an outlet (see outlet_scope.go), tenantOwn is that outlet's own account, or
+// the tenant's for an outlet that inherits, and merged is read for the outlet too.
 func (m *Manager) scopedSettings(ctx context.Context, tenantID, channel, provider string) (tenantOwn, platform, merged pcfg.Settings) {
-	merged, _ = pcfg.LoadTenantProviderSettings(ctx, m.dbCfg, tenantID, m.env, channel, provider, m.decryptionKey)
+	s := scope(ctx, tenantID)
+	merged, _ = pcfg.LoadScopedProviderSettings(ctx, m.dbCfg, s, m.env, channel, provider, m.decryptionKey, true)
 	platform, _ = pcfg.LoadTenantOnlyProviderSettings(ctx, m.dbCfg, "platform", m.env, channel, provider, m.decryptionKey)
 	if tenantID != "" && tenantID != "platform" {
-		tenantOwn, _ = pcfg.LoadTenantOnlyProviderSettings(ctx, m.dbCfg, tenantID, m.env, channel, provider, m.decryptionKey)
+		tenantOwn, _ = m.ownSettings(ctx, s, channel, provider)
 	}
-	if tenantOwn == nil {
-		tenantOwn = pcfg.Settings{}
-	}
-	if platform == nil {
-		platform = pcfg.Settings{}
-	}
-	if merged == nil {
-		merged = pcfg.Settings{}
-	}
-	return tenantOwn, platform, merged
+	return nonNilSettings(tenantOwn), nonNilSettings(platform), nonNilSettings(merged)
 }
 
 // ownsAccount reports whether the tenant's own value for the account's identifying key is the

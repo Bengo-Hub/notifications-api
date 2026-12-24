@@ -543,6 +543,7 @@ var (
 	ProviderSettingsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "tenant_id", Type: field.TypeString},
+		{Name: "outlet_id", Type: field.TypeString, Default: ""},
 		{Name: "channel", Type: field.TypeString, Nullable: true},
 		{Name: "provider", Type: field.TypeString, Nullable: true},
 		{Name: "provider_type", Type: field.TypeString, Nullable: true},
@@ -565,14 +566,14 @@ var (
 		PrimaryKey: []*schema.Column{ProviderSettingsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "providersetting_tenant_id_environment_provider_type_provider_name_key",
+				Name:    "providersetting_tenant_id_envi_4174d78779cdd3eabfc186faa75339aa",
 				Unique:  true,
-				Columns: []*schema.Column{ProviderSettingsColumns[1], ProviderSettingsColumns[12], ProviderSettingsColumns[4], ProviderSettingsColumns[5], ProviderSettingsColumns[6]},
+				Columns: []*schema.Column{ProviderSettingsColumns[1], ProviderSettingsColumns[2], ProviderSettingsColumns[13], ProviderSettingsColumns[5], ProviderSettingsColumns[6], ProviderSettingsColumns[7]},
 			},
 			{
 				Name:    "providersetting_tenant_id_environment_provider_type",
 				Unique:  false,
-				Columns: []*schema.Column{ProviderSettingsColumns[1], ProviderSettingsColumns[12], ProviderSettingsColumns[4]},
+				Columns: []*schema.Column{ProviderSettingsColumns[1], ProviderSettingsColumns[13], ProviderSettingsColumns[5]},
 			},
 		},
 	}

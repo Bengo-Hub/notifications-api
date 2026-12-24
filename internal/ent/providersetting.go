@@ -18,6 +18,8 @@ type ProviderSetting struct {
 	ID int `json:"id,omitempty"`
 	// TenantID holds the value of the "tenant_id" field.
 	TenantID string `json:"tenant_id,omitempty"`
+	// Empty for the tenant's own settings; an outlet id for settings that apply to that outlet only (a merged business keeps its sender as an outlet)
+	OutletID string `json:"outlet_id,omitempty"`
 	// Channel holds the value of the "channel" field.
 	Channel string `json:"channel,omitempty"`
 	// Provider holds the value of the "provider" field.
@@ -58,7 +60,7 @@ func (*ProviderSetting) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case providersetting.FieldID:
 			values[i] = new(sql.NullInt64)
-		case providersetting.FieldTenantID, providersetting.FieldChannel, providersetting.FieldProvider, providersetting.FieldProviderType, providersetting.FieldProviderName, providersetting.FieldKey, providersetting.FieldValue, providersetting.FieldDescription, providersetting.FieldEnvironment, providersetting.FieldStatus:
+		case providersetting.FieldTenantID, providersetting.FieldOutletID, providersetting.FieldChannel, providersetting.FieldProvider, providersetting.FieldProviderType, providersetting.FieldProviderName, providersetting.FieldKey, providersetting.FieldValue, providersetting.FieldDescription, providersetting.FieldEnvironment, providersetting.FieldStatus:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -86,6 +88,12 @@ func (_m *ProviderSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value.Valid {
 				_m.TenantID = value.String
+			}
+		case providersetting.FieldOutletID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field outlet_id", values[i])
+			} else if value.Valid {
+				_m.OutletID = value.String
 			}
 		case providersetting.FieldChannel:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -209,6 +217,9 @@ func (_m *ProviderSetting) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("tenant_id=")
 	builder.WriteString(_m.TenantID)
+	builder.WriteString(", ")
+	builder.WriteString("outlet_id=")
+	builder.WriteString(_m.OutletID)
 	builder.WriteString(", ")
 	builder.WriteString("channel=")
 	builder.WriteString(_m.Channel)

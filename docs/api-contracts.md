@@ -105,7 +105,8 @@
     credential; `tenant` in the body only counts for platform owners. Nothing is charged, logged or rate
     limited.
   - Body: `{ "template": "the_nook/booking_confirmed", "data": { ... } }`. `template` is an id of lowercase
-    letters, digits and `_` with at least one `/`.
+    letters, digits and `_` with at least one `/`. An optional `outlet` (an outlet id or code of the tenant,
+    added 24 December 2026) shows that outlet's brand over the tenant's, as a send naming it does.
   - Answer `200`: `{ "template", "subject", "html", "text", "sms", "whatsapp" }`. `html` is the email in the
     shared layout with the tenant's saved branding applied over the brand keys in `data`, exactly as the worker
     builds it; `subject` comes from the template's own `{{ define "subject" }}` block (empty when it has none);
@@ -116,6 +117,26 @@
     answer as worth retrying with growing gaps.
   - Email subjects: when a send names a template with a `subject` block and gives no `metadata.subject`, the
     worker uses the template's subject too.
+
+#### A message for one outlet (`metadata.outlet_id` or `metadata.outlet_code`)
+
+Added on 24 December 2026 for a business that joins another as one of its outlets (auth's tenant merge).
+A tenant-scope send may name one of its tenant's outlets in `metadata.outlet_id` (the auth outlet id) or
+`metadata.outlet_code`; a platform-scope send ignores both.
+
+- The outlet's effective brand comes from auth-api's public outlet list (`GET /api/v1/tenants/{slug}/outlets`,
+  its `effective_brand`) through the shared cache (`github.com/Bengo-Hub/cache` v0.5.12,
+  `GetOutletBranding`), kept for `OUTLET_BRAND_TTL` (default `10m`). It is applied over the tenant's brand:
+  what the outlet set wins, the rest is the tenant's.
+- Sender mode `inherit` sends through the tenant's own accounts, exactly as without an outlet. Sender mode
+  `own` never uses the tenant's own email, SMS or WhatsApp account or its sender details: the outlet's own
+  settings when it has any, else the platform's shared email and SMS accounts, and no WhatsApp number until the
+  outlet has its own. Its email shows the outlet's name and, with no Reply-To of its own, replies go to the
+  outlet's contact email.
+- Provider settings can belong to one outlet (`provider_settings.outlet_id`, empty for the tenant's own). An
+  outlet's settings for a provider are taken as one account and are never mixed key by key with the tenant's.
+- When auth cannot be read, the outlet's last read brand is used; an outlet never read sends as its tenant
+  and the worker logs `outlet brand not read`.
 
 ### The Nook messages (`the_nook/*`)
 
@@ -144,6 +165,7 @@ drop the line that would use it.
 | `amount` | Refund amount (`refund_sent`) | `KES 11,000` |
 | `directions`, `arrival_note` | Directions and arrival notes (`arrival_reminder`) | |
 | `review_url` | Review page (`review_request`) | `https://g.page/r/...` |
+| `year`, `year_url` | The year and the guest's Year in Review page (`year_in_review`) | `2026`, `https://thenookbusia.com/booking/<token>/year` |
 | `channel_name`, `unit_name`, `nights`, `clash_with` | A calendar clash (`calendar_clash`); `panel_url` opens Calendar sync | `Airbnb`, `The Studio` |
 | `channel_name`, `unit_name`, `failures`, `last_error` | A calendar that stopped syncing (`calendar_down`) | `5`, `The channel answered 503.` |
 
@@ -156,12 +178,13 @@ drop the line that would use it.
 | `the_nook/refund_sent` | guest | both |
 | `the_nook/arrival_reminder` | guest | both, plus WhatsApp |
 | `the_nook/review_request` | guest | both, plus WhatsApp |
+| `the_nook/year_in_review` | guest who agreed to hear from us, sent by the owner from the panel | both |
 | `the_nook/owner_new_booking` | owner | both |
 | `the_nook/owner_attention` | owner | both |
 | `the_nook/calendar_clash` | owner | both |
 | `the_nook/calendar_down` | owner | both |
 
-The render tests (`internal/http/handlers/render_test.go`) render all eleven with this data and check the
+The render tests (`internal/http/handlers/render_test.go`) render all twelve with this data and check the
 subject, the layout, and that each SMS stays within two parts.
 
 - `GET /api/v1/notifications/credits`

@@ -215,6 +215,8 @@ var Registry = []Type{
 	{Key: "the_nook/booking_confirmed", Label: "Booking confirmed", Group: "Bookings", Class: ClassEssential},
 	{Key: "the_nook/arrival_reminder", Label: "Arrival reminder", Group: "Bookings", Class: ClassEssential},
 	{Key: "the_nook/review_request", Label: "Review request after check-out", Group: "Bookings", Class: ClassEssential},
+	// Sent by the owner from the panel, only to guests who agreed to hear from us.
+	{Key: "the_nook/year_in_review", Label: "Year in Review for guests", Group: "Bookings", Class: ClassEssential},
 
 	{Key: "pos/receipt_on_sale", Label: "WhatsApp receipt after every sale", Group: "POS", Class: ClassOptional},
 	{Key: "pos/pos_payment_receipt", Label: "Payment received (sent from View Payments)", Group: "POS", Class: ClassEssential},

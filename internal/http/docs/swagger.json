@@ -4162,6 +4162,11 @@
                 "data": {
                     "type": "object"
                 },
+                "outlet": {
+                    "description": "Outlet is the outlet id or code the message is for, as in a send's metadata outlet_id or\noutlet_code; its brand is shown over the tenant's.",
+                    "type": "string",
+                    "example": "NOOK"
+                },
                 "template": {
                     "type": "string",
                     "example": "the_nook/booking_confirmed"

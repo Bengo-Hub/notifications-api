@@ -274,6 +274,7 @@ func (b *DriveBackup) drive(ctx context.Context) *gdrive.Client {
 func (b *DriveBackup) rows(tenantID uuid.UUID) []predicate.ProviderSetting {
 	return []predicate.ProviderSetting{
 		providersetting.TenantID(tenantID.String()),
+		providersetting.OutletIDEQ(""),
 		providersetting.ProviderType(backupProviderType),
 		providersetting.ProviderName(backupProviderName),
 	}

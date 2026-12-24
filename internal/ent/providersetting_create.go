@@ -27,6 +27,20 @@ func (_c *ProviderSettingCreate) SetTenantID(v string) *ProviderSettingCreate {
 	return _c
 }
 
+// SetOutletID sets the "outlet_id" field.
+func (_c *ProviderSettingCreate) SetOutletID(v string) *ProviderSettingCreate {
+	_c.mutation.SetOutletID(v)
+	return _c
+}
+
+// SetNillableOutletID sets the "outlet_id" field if the given value is not nil.
+func (_c *ProviderSettingCreate) SetNillableOutletID(v *string) *ProviderSettingCreate {
+	if v != nil {
+		_c.SetOutletID(*v)
+	}
+	return _c
+}
+
 // SetChannel sets the "channel" field.
 func (_c *ProviderSettingCreate) SetChannel(v string) *ProviderSettingCreate {
 	_c.mutation.SetChannel(v)
@@ -258,6 +272,10 @@ func (_c *ProviderSettingCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ProviderSettingCreate) defaults() {
+	if _, ok := _c.mutation.OutletID(); !ok {
+		v := providersetting.DefaultOutletID
+		_c.mutation.SetOutletID(v)
+	}
 	if _, ok := _c.mutation.IsEncrypted(); !ok {
 		v := providersetting.DefaultIsEncrypted
 		_c.mutation.SetIsEncrypted(v)
@@ -292,6 +310,9 @@ func (_c *ProviderSettingCreate) defaults() {
 func (_c *ProviderSettingCreate) check() error {
 	if _, ok := _c.mutation.TenantID(); !ok {
 		return &ValidationError{Name: "tenant_id", err: errors.New(`ent: missing required field "ProviderSetting.tenant_id"`)}
+	}
+	if _, ok := _c.mutation.OutletID(); !ok {
+		return &ValidationError{Name: "outlet_id", err: errors.New(`ent: missing required field "ProviderSetting.outlet_id"`)}
 	}
 	if _, ok := _c.mutation.IsEncrypted(); !ok {
 		return &ValidationError{Name: "is_encrypted", err: errors.New(`ent: missing required field "ProviderSetting.is_encrypted"`)}
@@ -341,6 +362,10 @@ func (_c *ProviderSettingCreate) createSpec() (*ProviderSetting, *sqlgraph.Creat
 	if value, ok := _c.mutation.TenantID(); ok {
 		_spec.SetField(providersetting.FieldTenantID, field.TypeString, value)
 		_node.TenantID = value
+	}
+	if value, ok := _c.mutation.OutletID(); ok {
+		_spec.SetField(providersetting.FieldOutletID, field.TypeString, value)
+		_node.OutletID = value
 	}
 	if value, ok := _c.mutation.Channel(); ok {
 		_spec.SetField(providersetting.FieldChannel, field.TypeString, value)
@@ -459,6 +484,18 @@ func (u *ProviderSettingUpsert) SetTenantID(v string) *ProviderSettingUpsert {
 // UpdateTenantID sets the "tenant_id" field to the value that was provided on create.
 func (u *ProviderSettingUpsert) UpdateTenantID() *ProviderSettingUpsert {
 	u.SetExcluded(providersetting.FieldTenantID)
+	return u
+}
+
+// SetOutletID sets the "outlet_id" field.
+func (u *ProviderSettingUpsert) SetOutletID(v string) *ProviderSettingUpsert {
+	u.Set(providersetting.FieldOutletID, v)
+	return u
+}
+
+// UpdateOutletID sets the "outlet_id" field to the value that was provided on create.
+func (u *ProviderSettingUpsert) UpdateOutletID() *ProviderSettingUpsert {
+	u.SetExcluded(providersetting.FieldOutletID)
 	return u
 }
 
@@ -729,6 +766,20 @@ func (u *ProviderSettingUpsertOne) SetTenantID(v string) *ProviderSettingUpsertO
 func (u *ProviderSettingUpsertOne) UpdateTenantID() *ProviderSettingUpsertOne {
 	return u.Update(func(s *ProviderSettingUpsert) {
 		s.UpdateTenantID()
+	})
+}
+
+// SetOutletID sets the "outlet_id" field.
+func (u *ProviderSettingUpsertOne) SetOutletID(v string) *ProviderSettingUpsertOne {
+	return u.Update(func(s *ProviderSettingUpsert) {
+		s.SetOutletID(v)
+	})
+}
+
+// UpdateOutletID sets the "outlet_id" field to the value that was provided on create.
+func (u *ProviderSettingUpsertOne) UpdateOutletID() *ProviderSettingUpsertOne {
+	return u.Update(func(s *ProviderSettingUpsert) {
+		s.UpdateOutletID()
 	})
 }
 
@@ -1199,6 +1250,20 @@ func (u *ProviderSettingUpsertBulk) SetTenantID(v string) *ProviderSettingUpsert
 func (u *ProviderSettingUpsertBulk) UpdateTenantID() *ProviderSettingUpsertBulk {
 	return u.Update(func(s *ProviderSettingUpsert) {
 		s.UpdateTenantID()
+	})
+}
+
+// SetOutletID sets the "outlet_id" field.
+func (u *ProviderSettingUpsertBulk) SetOutletID(v string) *ProviderSettingUpsertBulk {
+	return u.Update(func(s *ProviderSettingUpsert) {
+		s.SetOutletID(v)
+	})
+}
+
+// UpdateOutletID sets the "outlet_id" field to the value that was provided on create.
+func (u *ProviderSettingUpsertBulk) UpdateOutletID() *ProviderSettingUpsertBulk {
+	return u.Update(func(s *ProviderSettingUpsert) {
+		s.UpdateOutletID()
 	})
 }
 

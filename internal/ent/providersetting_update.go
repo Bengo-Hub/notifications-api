@@ -42,6 +42,20 @@ func (_u *ProviderSettingUpdate) SetNillableTenantID(v *string) *ProviderSetting
 	return _u
 }
 
+// SetOutletID sets the "outlet_id" field.
+func (_u *ProviderSettingUpdate) SetOutletID(v string) *ProviderSettingUpdate {
+	_u.mutation.SetOutletID(v)
+	return _u
+}
+
+// SetNillableOutletID sets the "outlet_id" field if the given value is not nil.
+func (_u *ProviderSettingUpdate) SetNillableOutletID(v *string) *ProviderSettingUpdate {
+	if v != nil {
+		_u.SetOutletID(*v)
+	}
+	return _u
+}
+
 // SetChannel sets the "channel" field.
 func (_u *ProviderSettingUpdate) SetChannel(v string) *ProviderSettingUpdate {
 	_u.mutation.SetChannel(v)
@@ -336,6 +350,9 @@ func (_u *ProviderSettingUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.TenantID(); ok {
 		_spec.SetField(providersetting.FieldTenantID, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.OutletID(); ok {
+		_spec.SetField(providersetting.FieldOutletID, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Channel(); ok {
 		_spec.SetField(providersetting.FieldChannel, field.TypeString, value)
 	}
@@ -434,6 +451,20 @@ func (_u *ProviderSettingUpdateOne) SetTenantID(v string) *ProviderSettingUpdate
 func (_u *ProviderSettingUpdateOne) SetNillableTenantID(v *string) *ProviderSettingUpdateOne {
 	if v != nil {
 		_u.SetTenantID(*v)
+	}
+	return _u
+}
+
+// SetOutletID sets the "outlet_id" field.
+func (_u *ProviderSettingUpdateOne) SetOutletID(v string) *ProviderSettingUpdateOne {
+	_u.mutation.SetOutletID(v)
+	return _u
+}
+
+// SetNillableOutletID sets the "outlet_id" field if the given value is not nil.
+func (_u *ProviderSettingUpdateOne) SetNillableOutletID(v *string) *ProviderSettingUpdateOne {
+	if v != nil {
+		_u.SetOutletID(*v)
 	}
 	return _u
 }
@@ -761,6 +792,9 @@ func (_u *ProviderSettingUpdateOne) sqlSave(ctx context.Context) (_node *Provide
 	}
 	if value, ok := _u.mutation.TenantID(); ok {
 		_spec.SetField(providersetting.FieldTenantID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.OutletID(); ok {
+		_spec.SetField(providersetting.FieldOutletID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Channel(); ok {
 		_spec.SetField(providersetting.FieldChannel, field.TypeString, value)

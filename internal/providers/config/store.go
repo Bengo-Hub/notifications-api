@@ -25,7 +25,27 @@ type Settings map[string]string
 // 3. Platform fallback settings (is_platform_managed=false, tenant_id='platform')
 // If decryptionKey is non-nil (32 bytes), values stored with is_encrypted=true are decrypted.
 func LoadTenantProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, tenantID, environment, channel, provider string, decryptionKey []byte) (Settings, error) {
-	return loadProviderSettings(ctx, dbCfg, tenantID, environment, channel, provider, decryptionKey, true)
+	return LoadScopedProviderSettings(ctx, dbCfg, Scope{TenantID: tenantID}, environment, channel, provider, decryptionKey, true)
+}
+
+// Scope names whose settings a send uses: a tenant and, optionally, one of its outlets.
+// OwnSender means the outlet sends as itself (its brand's sender is "own"), so the tenant's own
+// rows are skipped and only the outlet's and the platform's count. Without an outlet OwnSender
+// has no effect.
+type Scope struct {
+	TenantID  string
+	OutletID  string
+	OwnSender bool
+}
+
+func (s Scope) skipsTenant() bool { return s.OutletID != "" && s.OwnSender }
+
+// LoadScopedProviderSettings merges, key by key: platform fallback < the tenant's own rows
+// (skipped when the scope's outlet sends as itself) < the outlet's rows < platform managed.
+// includePlatformTiers false leaves out both platform tiers, as LoadTenantOnlyProviderSettings
+// does. Another outlet's rows never count.
+func LoadScopedProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, scope Scope, environment, channel, provider string, decryptionKey []byte, includePlatformTiers bool) (Settings, error) {
+	return loadProviderSettings(ctx, dbCfg, scope, environment, channel, provider, decryptionKey, includePlatformTiers)
 }
 
 // LoadTenantOnlyProviderSettings is LoadTenantProviderSettings with the platform-fallback and
@@ -36,7 +56,7 @@ func LoadTenantProviderSettings(ctx context.Context, dbCfg config.PostgresConfig
 // tenant gets a clear "not configured" error instead of unknowingly sending through whichever
 // number the platform tier happens to hold (e.g. the platform's own operational WhatsApp account).
 func LoadTenantOnlyProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, tenantID, environment, channel, provider string, decryptionKey []byte) (Settings, error) {
-	return loadProviderSettings(ctx, dbCfg, tenantID, environment, channel, provider, decryptionKey, false)
+	return LoadScopedProviderSettings(ctx, dbCfg, Scope{TenantID: tenantID}, environment, channel, provider, decryptionKey, false)
 }
 
 // settingsTTL is how long a resolved provider lookup is reused on this pod. A credential change
@@ -100,6 +120,7 @@ func ListTenantsWithSetting(ctx context.Context, dbCfg config.PostgresConfig, en
 	return client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantIDNEQ("platform"),
+			providersetting.OutletIDEQ(""),
 			providersetting.Or(
 				providersetting.EnvironmentEQ(environment),
 				providersetting.EnvironmentEQ("production"),
@@ -115,7 +136,7 @@ func ListTenantsWithSetting(ctx context.Context, dbCfg config.PostgresConfig, en
 		Strings(ctx)
 }
 
-func loadProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, tenantID, environment, channel, provider string, decryptionKey []byte, includePlatformTiers bool) (Settings, error) {
+func loadProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, scope Scope, environment, channel, provider string, decryptionKey []byte, includePlatformTiers bool) (Settings, error) {
 	dsn := dbCfg.URL
 	if env := os.Getenv("POSTGRES_URL"); env != "" {
 		dsn = env
@@ -126,7 +147,7 @@ func loadProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, tena
 		return Settings{}, nil
 	}
 
-	key := strings.Join([]string{tenantID, environment, channel, provider, strconv.FormatBool(includePlatformTiers)}, "|")
+	key := strings.Join([]string{scope.TenantID, scope.OutletID, strconv.FormatBool(scope.skipsTenant()), environment, channel, provider, strconv.FormatBool(includePlatformTiers)}, "|")
 	cacheMu.Lock()
 	if hit, ok := cache[key]; ok && time.Now().Before(hit.expires) {
 		cacheMu.Unlock()
@@ -138,7 +159,7 @@ func loadProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, tena
 	if err != nil {
 		return Settings{}, err
 	}
-	out, err := querySettings(ctx, client, tenantID, environment, channel, provider, decryptionKey, includePlatformTiers)
+	out, err := querySettings(ctx, client, scope, environment, channel, provider, decryptionKey, includePlatformTiers)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -148,18 +169,24 @@ func loadProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, tena
 	return out, nil
 }
 
-func querySettings(ctx context.Context, client *ent.Client, tenantID, environment, channel, provider string, decryptionKey []byte, includePlatformTiers bool) (Settings, error) {
+func querySettings(ctx context.Context, client *ent.Client, scope Scope, environment, channel, provider string, decryptionKey []byte, includePlatformTiers bool) (Settings, error) {
 
 	// Query tenant settings, plus platform settings too unless the caller explicitly wants only
-	// what's saved directly under tenantID (see LoadTenantOnlyProviderSettings).
-	tenantIDs := []string{tenantID}
+	// what's saved directly under the tenant (see LoadTenantOnlyProviderSettings). Rows of an
+	// outlet other than the scope's are never read.
+	tenantIDs := []string{scope.TenantID}
 	if includePlatformTiers {
 		tenantIDs = append(tenantIDs, "platform")
+	}
+	outletIDs := []string{""}
+	if scope.OutletID != "" {
+		outletIDs = append(outletIDs, scope.OutletID)
 	}
 	rows, err := client.ProviderSetting.
 		Query().
 		Where(
 			providersetting.TenantIDIn(tenantIDs...),
+			providersetting.OutletIDIn(outletIDs...),
 			providersetting.Or(
 				providersetting.EnvironmentEQ(environment),
 				providersetting.EnvironmentEQ("production"),
@@ -175,6 +202,7 @@ func querySettings(ctx context.Context, client *ent.Client, tenantID, environmen
 
 	platformManaged := Settings{}
 	tenantSpecific := Settings{}
+	outletSpecific := Settings{}
 	platformFallback := Settings{}
 
 	for _, r := range rows {
@@ -185,25 +213,22 @@ func querySettings(ctx context.Context, client *ent.Client, tenantID, environmen
 			}
 		}
 
-		if r.TenantID == "platform" {
-			if r.IsPlatformManaged {
-				platformManaged[r.Key] = val
-			} else {
-				platformFallback[r.Key] = val
-			}
-		} else {
+		switch {
+		case r.TenantID == "platform" && r.IsPlatformManaged:
+			platformManaged[r.Key] = val
+		case r.TenantID == "platform":
+			platformFallback[r.Key] = val
+		case r.OutletID != "":
+			outletSpecific[r.Key] = val
+		case !scope.skipsTenant():
 			tenantSpecific[r.Key] = val
 		}
 	}
 
-	// Merge with hierarchy: platformFallback < tenantSpecific < platformManaged
+	// Merge with hierarchy: platformFallback < tenantSpecific < outletSpecific < platformManaged
 	out := platformFallback
-	for k, v := range tenantSpecific {
-		out[k] = v
+	for _, tier := range []Settings{tenantSpecific, outletSpecific, platformManaged} {
+		maps.Copy(out, tier)
 	}
-	for k, v := range platformManaged {
-		out[k] = v
-	}
-
 	return out, nil
 }

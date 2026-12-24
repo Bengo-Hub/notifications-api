@@ -275,6 +275,7 @@ func main() {
 
 	// Tenant resolver for event consumers and template branding
 	tr := newTenantResolver(client, tenantCache, cfg.Services.AuthAPI)
+	tr.outlets = newOutletBrands(tenantCache, cfg.Services.AuthAPI, cfg.Services.OutletBrandTTL)
 
 	// Customer name, email and phone come from the MarketFlow CRM when an event carries
 	// crm_contact_id; the event's own fields are the fallback. Cached in process for 5 minutes.
@@ -340,8 +341,12 @@ func main() {
 			attempt = meta.NumDelivered
 		}
 
+		// A message for one outlet renders with the outlet's brand and sends through the outlet's
+		// scope (outlet_brand.go); any other message is unchanged.
+		sendCtx := withMessageOutlet(ctx, tr, &msg, logg)
+
 		// Render template
-		rendered, renderErr := renderMessage(ctx, cfg, tpl, tr, &msg, logg)
+		rendered, renderErr := renderMessage(sendCtx, cfg, tpl, tr, &msg, logg)
 		if renderErr != nil {
 			logg.Error("template render failed, dropping", zap.String("template", msg.TemplateID), zap.Error(renderErr))
 			_ = m.Ack() // template errors are not transient
@@ -355,7 +360,7 @@ func main() {
 		if meta != nil {
 			chargeKey = fmt.Sprintf("n%d:a%d", meta.Sequence.Stream, attempt)
 		}
-		deliverErr := deliver(ctx, cfg, pm, emailGuardian, creditsClient, tr, dbPool, nilIfTyped(redisClient), &msg, rendered, chargeKey, logg)
+		deliverErr := deliver(sendCtx, cfg, pm, emailGuardian, creditsClient, tr, dbPool, nilIfTyped(redisClient), &msg, rendered, chargeKey, logg)
 		if errors.Is(deliverErr, errSkippedNoSend) {
 			// Deliberately not sent (no valid/verified recipient, no SMS credit, no WhatsApp
 			// subscription/quota, etc.) — deliver() already logged the specific reason. Ack so
@@ -564,6 +569,10 @@ func renderMessage(ctx context.Context, cfg *config.Config, tpl *templates.Loade
 		// Load tenant branding from DB
 		if t, err := tr.resolveWithBranding(ctx, msg.TenantID); err == nil {
 			templates.ApplyBranding(data, t.branding())
+			// The outlet's brand over the tenant's: what the outlet set wins, the rest inherits.
+			if o, ok := outletBrandFrom(ctx); ok {
+				templates.ApplyBranding(data, outletTemplateBranding(o))
+			}
 			// Resolve app URL for this message with cascading priority:
 			// 1. Caller explicitly set app_url (service knows its own URL — strongest signal)
 			// 2. service_id in message metadata → per-tenant ServiceURLs[service_id]
@@ -776,6 +785,12 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		}
 		// Compose "from" with tenant brand name for display (e.g., "Urban Loft Cafe <info@...>")
 		fromOverride := msg.From // explicit full "name <email>"/bare-email override, e.g. from erp.email.requested's from_email
+		// An outlet that sends as itself shows its own name, never the caller's tenant brand name.
+		outlet, forOutlet := outletBrandFrom(ctx)
+		ownOutlet := forOutlet && outlet.Own()
+		if fromOverride == "" && ownOutlet && outlet.Name != "" {
+			fromOverride = outlet.Name
+		}
 		if fromOverride == "" {
 			if brandName, ok := msg.Data["brand_name"].(string); ok && brandName != "" {
 				fromOverride = brandName // Provider will wrap as "BrandName <configured-email>"
@@ -791,6 +806,11 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// settings, reply_to), e.g. Hadia: no-reply@hadiafrica.com, replies to info@hadiafrica.com.
 		if replyTo == "" && msg.EffectiveSenderScope() != messaging.SenderScopePlatform {
 			replyTo = pm.EmailReplyTo(ctx, providerTenantID)
+		}
+		// An outlet that sends as itself through the platform's server is answered at its own
+		// contact address, not at the server's no-reply one.
+		if replyTo == "" && ownOutlet && strings.Contains(outlet.Email, "@") {
+			replyTo = outlet.Email
 		}
 		// Optional attachments (e.g. payslip PDFs the ERP sends on erp.email.requested).
 		var atts []email.Attachment

@@ -126,6 +126,13 @@ A repeat with the same idempotency key returns `"status": "duplicate"` and the o
 - auth records the pushed permissions only; the codes in tokens come from auth's seed. Keep
   `SystemRoles` and auth-api `cmd/seed/seed_permissions.go` in step.
 
+**Outlet brand (2026-12-24)**:
+- A message naming an outlet (`metadata.outlet_id` or `metadata.outlet_code`) reads that outlet's
+  `effective_brand` and sender mode from `GET {SERVICES_AUTH_API_URL}/api/v1/tenants/{slug}/outlets`
+  (public) through the shared cache's `GetOutletBranding`, cached for `OUTLET_BRAND_TTL` (default `10m`).
+  The worker and the render endpoint both use it. The rules are in
+  [api-contracts.md](api-contracts.md), "A message for one outlet".
+
 ### Treasury App
 
 **Integration Type**: Events (NATS) + REST API

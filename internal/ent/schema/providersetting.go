@@ -15,6 +15,9 @@ type ProviderSetting struct {
 func (ProviderSetting) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("tenant_id"),
+		field.String("outlet_id").
+			Default("").
+			Comment("Empty for the tenant's own settings; an outlet id for settings that apply to that outlet only (a merged business keeps its sender as an outlet)"),
 		field.String("channel"). // email, sms, push
 						Optional(),
 		field.String("provider"). // smtp, brevo, africastalking, meta_cloud, fcm
@@ -61,8 +64,11 @@ func (ProviderSetting) Edges() []ent.Edge {
 // Indexes of the ProviderSetting.
 func (ProviderSetting) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("tenant_id", "environment", "provider_type", "provider_name", "key").
-			Unique(),
+		// The name is the one the unique index had before outlet_id joined it, so the migration
+		// changes that index in place instead of leaving the old one behind.
+		index.Fields("tenant_id", "outlet_id", "environment", "provider_type", "provider_name", "key").
+			Unique().
+			StorageKey("providersetting_tenant_id_envi_4174d78779cdd3eabfc186faa75339aa"),
 		index.Fields("tenant_id", "environment", "provider_type"),
 	}
 }

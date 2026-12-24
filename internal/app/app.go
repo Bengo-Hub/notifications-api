@@ -223,7 +223,7 @@ func New(ctx context.Context) (*App, error) {
 	}
 	templateHandler := handlers.NewTemplateHandler(templateLoader, templateRepo, notificationHandler)
 	// Rendering without sending uses the same loader and the same tenant branding as the worker.
-	notificationHandler.SetRenderer(templateLoader, cfg.Templates.Directory, tenantBranding(entClient, templateCache, cfg.Services.AuthAPI))
+	notificationHandler.SetRenderer(templateLoader, cfg.Templates.Directory, tenantBranding(entClient, templateCache, cfg.Services.AuthAPI, cfg.Services.OutletBrandTTL))
 	// Provider-credential encryption key: DB-first (platform-owner configurable via
 	// ServiceConfig encryption_key, tenant_id IS NULL), env fallback
 	// (SECURITY_ENCRYPTION_KEY). No dev fallback; absent => encryption disabled.

@@ -16,9 +16,10 @@ import (
 	"github.com/bengobox/notifications-api/internal/providers/email"
 )
 
-// BrandingFunc returns a tenant's saved branding; false when it cannot be read (the caller's own
-// brand values are then used as sent).
-type BrandingFunc func(ctx context.Context, tenant string) (platformtemplates.Branding, bool)
+// BrandingFunc returns a tenant's saved branding, with the outlet's brand over it when outlet (an
+// id or code) is not empty; false when it cannot be read (the caller's own brand values are then
+// used as sent).
+type BrandingFunc func(ctx context.Context, tenant, outlet string) (platformtemplates.Branding, bool)
 
 // renderer is what the render endpoint needs; nil until SetRenderer wires it.
 type renderer struct {
@@ -38,6 +39,9 @@ type RenderMessageRequest struct {
 	Template string         `json:"template" example:"the_nook/booking_confirmed"`
 	Tenant   string         `json:"tenant,omitempty"`
 	Data     map[string]any `json:"data" swaggertype:"object"`
+	// Outlet is the outlet id or code the message is for, as in a send's metadata outlet_id or
+	// outlet_code; its brand is shown over the tenant's.
+	Outlet string `json:"outlet,omitempty" example:"NOOK"`
 }
 
 // RenderMessageResponse is the same text the worker would send for that template. A channel the
@@ -110,7 +114,7 @@ func (h *NotificationHandler) Render(w http.ResponseWriter, r *http.Request) {
 			data[k] = v
 		}
 		if h.render.branding != nil {
-			if b, ok := h.render.branding(ctx, tenant); ok {
+			if b, ok := h.render.branding(ctx, tenant, strings.TrimSpace(req.Outlet)); ok {
 				platformtemplates.ApplyBranding(data, b)
 			}
 		}

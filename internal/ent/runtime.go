@@ -484,32 +484,36 @@ func init() {
 	permission.DefaultID = permissionDescID.Default.(func() uuid.UUID)
 	providersettingFields := schema.ProviderSetting{}.Fields()
 	_ = providersettingFields
+	// providersettingDescOutletID is the schema descriptor for outlet_id field.
+	providersettingDescOutletID := providersettingFields[1].Descriptor()
+	// providersetting.DefaultOutletID holds the default value on creation for the outlet_id field.
+	providersetting.DefaultOutletID = providersettingDescOutletID.Default.(string)
 	// providersettingDescIsEncrypted is the schema descriptor for is_encrypted field.
-	providersettingDescIsEncrypted := providersettingFields[8].Descriptor()
+	providersettingDescIsEncrypted := providersettingFields[9].Descriptor()
 	// providersetting.DefaultIsEncrypted holds the default value on creation for the is_encrypted field.
 	providersetting.DefaultIsEncrypted = providersettingDescIsEncrypted.Default.(bool)
 	// providersettingDescIsPlatform is the schema descriptor for is_platform field.
-	providersettingDescIsPlatform := providersettingFields[9].Descriptor()
+	providersettingDescIsPlatform := providersettingFields[10].Descriptor()
 	// providersetting.DefaultIsPlatform holds the default value on creation for the is_platform field.
 	providersetting.DefaultIsPlatform = providersettingDescIsPlatform.Default.(bool)
 	// providersettingDescIsPlatformManaged is the schema descriptor for is_platform_managed field.
-	providersettingDescIsPlatformManaged := providersettingFields[10].Descriptor()
+	providersettingDescIsPlatformManaged := providersettingFields[11].Descriptor()
 	// providersetting.DefaultIsPlatformManaged holds the default value on creation for the is_platform_managed field.
 	providersetting.DefaultIsPlatformManaged = providersettingDescIsPlatformManaged.Default.(bool)
 	// providersettingDescEnvironment is the schema descriptor for environment field.
-	providersettingDescEnvironment := providersettingFields[11].Descriptor()
+	providersettingDescEnvironment := providersettingFields[12].Descriptor()
 	// providersetting.DefaultEnvironment holds the default value on creation for the environment field.
 	providersetting.DefaultEnvironment = providersettingDescEnvironment.Default.(string)
 	// providersettingDescIsSecret is the schema descriptor for is_secret field.
-	providersettingDescIsSecret := providersettingFields[12].Descriptor()
+	providersettingDescIsSecret := providersettingFields[13].Descriptor()
 	// providersetting.DefaultIsSecret holds the default value on creation for the is_secret field.
 	providersetting.DefaultIsSecret = providersettingDescIsSecret.Default.(bool)
 	// providersettingDescIsActive is the schema descriptor for is_active field.
-	providersettingDescIsActive := providersettingFields[13].Descriptor()
+	providersettingDescIsActive := providersettingFields[14].Descriptor()
 	// providersetting.DefaultIsActive holds the default value on creation for the is_active field.
 	providersetting.DefaultIsActive = providersettingDescIsActive.Default.(bool)
 	// providersettingDescStatus is the schema descriptor for status field.
-	providersettingDescStatus := providersettingFields[14].Descriptor()
+	providersettingDescStatus := providersettingFields[15].Descriptor()
 	// providersetting.DefaultStatus holds the default value on creation for the status field.
 	providersetting.DefaultStatus = providersettingDescStatus.Default.(string)
 	ratelimitconfigFields := schema.RateLimitConfig{}.Fields()

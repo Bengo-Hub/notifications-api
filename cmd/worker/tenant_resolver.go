@@ -97,6 +97,8 @@ type tenantResolver struct {
 	cache   *cache.Aside
 	authURL string
 	syncer  *tenant.Syncer
+	// outlets reads the brand of the outlet a message names (outlet_brand.go); nil reads none.
+	outlets *outletBrands
 }
 
 func newTenantResolver(client *ent.Client, c *cache.Aside, authURL string) *tenantResolver {

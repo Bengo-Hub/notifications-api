@@ -178,6 +178,7 @@ func (h *TenantProviders) SelectProvider(w http.ResponseWriter, r *http.Request)
 	_, _ = h.client.ProviderSetting.Delete().
 		Where(
 			providersetting.TenantID(tenantID),
+			providersetting.OutletIDEQ(""),
 			providersetting.ProviderType(req.ProviderType),
 			providersetting.EnvironmentEQ(req.Environment),
 			providersetting.KeyEQ("_preferred"),
@@ -223,6 +224,7 @@ func (h *TenantProviders) GetSelected(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
+			providersetting.OutletIDEQ(""),
 			providersetting.KeyEQ("_preferred"),
 		).
 		All(r.Context())
@@ -307,6 +309,7 @@ func (h *TenantProviders) GetProviderSettings(w http.ResponseWriter, r *http.Req
 	settings, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
+			providersetting.OutletIDEQ(""),
 			providersetting.ProviderType(providerType),
 			providersetting.ProviderName(providerName),
 			providersetting.IsActive(true),
@@ -397,6 +400,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 	existingRows, _ := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
+			providersetting.OutletIDEQ(""),
 			providersetting.ProviderType(req.ProviderType),
 			providersetting.ProviderName(req.ProviderName),
 			providersetting.KeyNEQ("_config"),
@@ -427,6 +431,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 	_, _ = h.client.ProviderSetting.Delete().
 		Where(
 			providersetting.TenantID(tenantID),
+			providersetting.OutletIDEQ(""),
 			providersetting.ProviderType(req.ProviderType),
 			providersetting.ProviderName(req.ProviderName),
 			providersetting.KeyNEQ("_config"),
