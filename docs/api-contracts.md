@@ -184,6 +184,11 @@ drop the line that would use it.
 | `the_nook/calendar_clash` | owner | both |
 | `the_nook/calendar_down` | owner | both |
 
+`the_nook/year_in_review` is marked marketing in the preferences registry (`Marketing: true`), so a send of
+it drops every recipient who unsubscribed from or replied STOP to the tenant on that channel, and an email to
+one recipient carries its own unsubscribe link (`unsubscribe_url`, shown as "Stop these emails", plus the
+List-Unsubscribe headers). When the opt-outs cannot be read the message is held and logged as skipped.
+
 The render tests (`internal/http/handlers/render_test.go`) render all twelve with this data and check the
 subject, the layout, and that each SMS stays within two parts.
 

@@ -305,6 +305,9 @@ func main() {
 	// A run of failed SMS sends switches SMS credits off in subscriptions-api (channelhealth).
 	channelHealth := channelhealth.NewTracker(channelhealth.NATS(nc, logg))
 
+	// Opt-outs (unsubscribes, STOP replies, bounces), shared by single marketing sends and broadcasts.
+	optOuts := suppression.NewService(client, keyProvider.Candidates(ctx)...)
+
 	msgHandler := func(m *nats.Msg) {
 		var msg messaging.Message
 		if err := json.Unmarshal(m.Data, &msg); err != nil {
@@ -330,6 +333,28 @@ func main() {
 				zap.String("template", msg.TemplateID),
 				zap.String("tenant_id", msg.TenantID),
 				zap.String("channel", msg.Channel))
+			_ = m.Ack()
+			return
+		}
+
+		// A marketing template sent on its own keeps its recipients' opt-outs (marketing_optout.go).
+		// A lookup that fails holds the message: consent is never assumed.
+		keep, optErr := marketingOptOut(ctx, optOuts, cfg.HTTP.PublicBaseURL, &msg, gateTenant, func() string {
+			if t, err := tr.resolve(ctx, gateTenant); err == nil && t != nil {
+				return dialCodeForCountry(t.Country)
+			}
+			return ""
+		})
+		if optErr != nil || !keep {
+			reason := errSkippedNoSend
+			if optErr != nil {
+				reason = fmt.Errorf("%w: opt-outs not read: %w", errSkippedNoSend, optErr)
+			}
+			logg.Info("marketing message not sent to opted-out recipients",
+				zap.String("template", msg.TemplateID), zap.String("tenant_id", msg.TenantID),
+				zap.String("channel", msg.Channel), zap.Error(optErr))
+			recordDeliveryLog(ctx, client, &msg, gateTenant, "skipped", "", reason)
+			broadcasts.RecordOutcome(ctx, client, &msg, "skipped", reason)
 			_ = m.Ack()
 			return
 		}
@@ -442,7 +467,7 @@ func main() {
 		Events:     cfg.Events,
 		Redis:      nilIfTyped(redisClient),
 		Limiter:    ratelimit.NewLimiter(nilIfTyped(redisClient), logg, "notifications"),
-		Suppress:   suppression.NewService(client, keyProvider.Candidates(ctx)...),
+		Suppress:   optOuts,
 		Occasions:  occasionSvc,
 		PlatformID: platformIDStr,
 		PublicURL:  cfg.HTTP.PublicBaseURL,

@@ -33,6 +33,10 @@ type Type struct {
 	Label string `json:"label"` // human label for the settings UI
 	Group string `json:"group"` // settings-UI grouping
 	Class Class  `json:"class"`
+	// Marketing marks a promotional message sent one at a time (not as a broadcast): the worker
+	// drops recipients who opted out of the sender's marketing and adds an unsubscribe link
+	// (cmd/worker marketing_optout.go). Class still decides whether the tenant has it switched on.
+	Marketing bool `json:"marketing,omitempty"`
 }
 
 // ConfigKey returns the ServiceConfig key storing the enabled/disabled toggle for a template id.
@@ -215,8 +219,9 @@ var Registry = []Type{
 	{Key: "the_nook/booking_confirmed", Label: "Booking confirmed", Group: "Bookings", Class: ClassEssential},
 	{Key: "the_nook/arrival_reminder", Label: "Arrival reminder", Group: "Bookings", Class: ClassEssential},
 	{Key: "the_nook/review_request", Label: "Review request after check-out", Group: "Bookings", Class: ClassEssential},
-	// Sent by the owner from the panel, only to guests who agreed to hear from us.
-	{Key: "the_nook/year_in_review", Label: "Year in Review for guests", Group: "Bookings", Class: ClassEssential},
+	// Sent by the owner from the panel, only to guests who agreed to hear from us. On by default
+	// because the owner sends it on purpose; a guest's unsubscribe or STOP still stops it.
+	{Key: "the_nook/year_in_review", Label: "Year in Review for guests", Group: "Bookings", Class: ClassEssential, Marketing: true},
 
 	{Key: "pos/receipt_on_sale", Label: "WhatsApp receipt after every sale", Group: "POS", Class: ClassOptional},
 	{Key: "pos/pos_payment_receipt", Label: "Payment received (sent from View Payments)", Group: "POS", Class: ClassEssential},
