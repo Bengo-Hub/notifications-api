@@ -74,6 +74,12 @@ func selectCandidates(b *ent.Broadcast, people []Person, channels []string, take
 	for _, p := range people {
 		email, emailFirst, emailVerified := firstValidEmail(p, func(a string) bool { return free("email", a, p.Key) })
 		allPhones, phoneFirst := validPhones(p)
+		// A business number (the tenant's or the outlet's) has no person behind it. The WhatsApp
+		// greeting then said "Dear The Nook Busia BnB team" while the email to the same business
+		// said "Dear Taka" (Christmas 2026), so the phone greets whoever the email greets.
+		if phoneFirst == "" {
+			phoneFirst = emailFirst
+		}
 		phoneFree := map[string]bool{}
 		for _, ch := range []string{"whatsapp", "sms"} {
 			if contains(channels, ch) {

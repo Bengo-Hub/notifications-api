@@ -111,3 +111,25 @@ func TestSelectCandidatesSharedAdminPlaceholderAndRerun(t *testing.T) {
 		t.Errorf("re-run got %v, want %v", again, want)
 	}
 }
+
+// A business number has no name behind it: the WhatsApp greeting uses the name the email greets,
+// so one business is not "Dear Taka" by email and "Dear The Nook Busia BnB team" on WhatsApp.
+func TestSelectCandidatesBusinessPhoneGreetsEmailName(t *testing.T) {
+	b := &ent.Broadcast{Class: entbroadcast.ClassTransactional, Metadata: map[string]any{}}
+	people := []Person{
+		{Key: "nook", Region: "KE", BusinessName: "The Nook Busia BnB",
+			Emails: []Address{{Value: "taka@gmail.com", Source: "owner", FirstName: "Taka"}},
+			Phones: []Address{{Value: "0711000156", Source: "tenant"}}},
+		{Key: "own", Region: "KE",
+			Emails: []Address{{Value: "ann@gmail.com", FirstName: "Ann"}},
+			Phones: []Address{{Value: "0722000740", FirstName: "Tracey"}}},
+	}
+	got := map[string]string{}
+	for _, c := range selectCandidates(b, people, []string{"email", "whatsapp"}, nil) {
+		got[c.person.Key+":"+c.channel] = c.first
+	}
+	want := map[string]string{"nook:email": "Taka", "nook:whatsapp": "Taka", "own:email": "Ann", "own:whatsapp": "Tracey"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

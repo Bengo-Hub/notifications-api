@@ -99,6 +99,10 @@ the order auth-api gives (`GET /api/v1/s2s/tenants/reach?purpose=broadcast`); th
   (`GET /api/v1/internal/tenants/whatsapp-numbers?tenant_ids=`, one call per page, 4 s a call and
   6 s in all, through the shared service client's breaker). If MarketFlow does not answer, those
   businesses get email only for that page and a warning is logged.
+- **The greeting.** A business number (the tenant's, the main outlet's or MarketFlow's) has no
+  person behind it, so the WhatsApp or SMS greeting uses the name the business's email greets,
+  which is the owner when the owner has an email. On Christmas 2026 The Nook's owner got
+  "Dear Taka" by email and "The Nook Busia BnB team" on WhatsApp; since 24 Dec both use Taka.
 - **The review.** A channel a person does not get says why: "no number on file", "no email on
   file", "sent on WhatsApp instead", or "number already used for another recipient". Before 23 Dec
   2026 it showed a bare "Not used", which read like a fault for owners whose number was on file in
