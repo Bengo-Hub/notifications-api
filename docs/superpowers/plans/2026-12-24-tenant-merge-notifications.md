@@ -86,5 +86,7 @@ Built 2026-12-24 (`cmd/worker/outlet_brand.go`): metadata `outlet_id` or `outlet
 - S's notification users that T has (same auth user id) are dropped from S; the others move.
 - Idempotency: a marker row per merge (outbox answer or a `service_configs` key `merge:<merge_id>`) records the rows.
 
-- [ ] Tests on the Nook shape (2 broadcasts, 3 recipients, 5 logs, 1 user): all on T after one call, the answer's rows, nothing moved by a redelivery, a request without our step ignored.
-- [ ] Implement, test (build slot), update docs, push to main, watch CI.
+- [x] Tests on the Nook shape (2 broadcasts, 3 recipients, 5 logs, 1 user): all on T after one call, the answer's rows, nothing moved by a redelivery, a request without our step ignored.
+- [x] Implement, test (build slot), update docs, push to main, watch CI.
+
+Built 2026-12-24 (`internal/modules/tenantmerge`, wired in `internal/app` next to the tenant purger, so it runs in the API process with its outbox publisher). Beyond the list above: S's opt-outs always move (a guest who said stop stays stopped under T), push devices move with their users, and the WhatsApp inbox moves with history. A row T already holds under the same key is left on S and reported in the answer's `left`. S's `service_configs`, roles, occasions, announcements and digests stay on S. The marker is a `service_configs` row on T, `tenant_merge.<merge_id>`, written in the same transaction as the moves and the outbox answer, under an advisory lock per target.

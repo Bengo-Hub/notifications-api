@@ -53,6 +53,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
 	templatesmod "github.com/bengobox/notifications-api/internal/modules/templates"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
+	"github.com/bengobox/notifications-api/internal/modules/tenantmerge"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
 	"github.com/bengobox/notifications-api/internal/platform/database"
 	"github.com/bengobox/notifications-api/internal/platform/events"
@@ -371,6 +372,12 @@ func New(ctx context.Context) (*App, error) {
 				if err := purger.Subscribe(js); err != nil {
 					log.Warn("tenant purge consumer not started", zap.Error(err))
 				}
+				// auth.tenant.merge.requested: move a merged business's records to the business it
+				// joined, as the outlet it became, and answer auth through the outbox.
+				tenantmerge.NewConsumer(log, tenantmerge.New(sqlDB, outboxRepo, func(ctx context.Context, id uuid.UUID) error {
+					_, err := tenantSyncer.SyncTenantByID(ctx, id)
+					return err
+				}, log)).Subscribe(ctx, js)
 			} else {
 				log.Warn("failed to create sql.DB for outbox, publisher disabled", zap.Error(err))
 			}

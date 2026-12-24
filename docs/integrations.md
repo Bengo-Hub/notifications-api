@@ -879,7 +879,28 @@ I decided on 2026-11-12 to build a platform cost report: for every WhatsApp Busi
 7. Log delivery attempt
 8. Publish delivery status event
 
+**auth.tenant.merge.requested** (JetStream stream `auth`, durable and queue `notifications-tenant-merge`,
+2026-12-24): auth merges a business (S) into another (T) as one of its outlets and asks each service for its
+step (auth-api `docs/integrations.md`, "Merge events"). Only a request whose `steps` names `notifications` is
+ours (`internal/modules/tenantmerge`). In one transaction:
+- always: S's provider settings become settings of the outlet S became (`hq_outlet_id`), S's opt-outs, users
+  and push devices move to T;
+- with `history: true`: S's broadcasts and their recipients, its delivery log and its WhatsApp inbox move too,
+  each broadcast and log row stamped `metadata.outlet_id` and `metadata.merged_from`;
+- a row T already holds under the same key (an opt-out, a user's email, a sender key for that outlet) stays T's;
+  S's copy is left on S and counted in the answer's `left`;
+- S's own settings, roles, occasions, announcements and digests stay on S.
+
+A `service_configs` row (tenant T, key `tenant_merge.<merge_id>`) records what moved, so a redelivered request
+is answered again and moves nothing. A request without an outlet is answered failed at once; any other error is
+retried and answered failed on the fifth delivery.
+
 ### Outbound Events (Published)
+
+**notifications.tenant.merge.completed** and **notifications.tenant.merge.failed** (outbox, aggregate
+`notifications.tenant.merge`, aggregate id = merge id, tenant = T): the answer to a merge request, payload
+`{merge_id, service: "notifications", rows, moved: {table: n}, left: {table: n}}` or `{merge_id, service,
+reason}`.
 
 **notifications.delivery.status** (JetStream): the final outcome of a message whose metadata carries `source_service`, `reference_type` and `reference_id`. Messages without these keys publish nothing.
 
