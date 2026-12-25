@@ -39,11 +39,18 @@ type SMSContent struct {
 
 // WhatsAppContent names an approved template and the tokens filling its {{1}}, {{2}}, ... in
 // order (first_name, sender_name, year, occasion, or "message" for the broadcast's own text).
+// Buttons fill the template's URL buttons' dynamic suffixes in button order; the only token is
+// link_path, the recipient's own link without its scheme and host (a template's URL button keeps
+// the host fixed, so the link must be on that host).
 type WhatsAppContent struct {
 	Template string   `json:"template"`
 	Params   []string `json:"params"`
 	Message  string   `json:"message,omitempty"`
+	Buttons  []string `json:"buttons,omitempty"`
 }
+
+// whatsappButtonTokens are the values a WhatsApp URL button suffix may take.
+var whatsappButtonTokens = map[string]bool{"link_path": true}
 
 // PushContent is a push title and body.
 type PushContent struct {
@@ -171,6 +178,11 @@ func (s *Service) Validate(in Input, sender Sender) error {
 				}
 				if p == "message" && strings.TrimSpace(w.Message) == "" {
 					return errors.New("the WhatsApp template uses the message text, which is empty")
+				}
+			}
+			for _, b := range w.Buttons {
+				if !whatsappButtonTokens[b] {
+					return fmt.Errorf("WhatsApp button value %q is not link_path", b)
 				}
 			}
 			texts["whatsapp.message"] = w.Message

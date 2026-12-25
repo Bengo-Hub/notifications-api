@@ -6,6 +6,7 @@ package broadcasts
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -26,11 +27,41 @@ var allowedTokens = map[string]bool{
 	"link":          true,
 }
 
-// ContentUsesLink is true when any channel's text in a broadcast's stored content uses {link}:
-// then every recipient needs a link of their own.
+// ContentUsesLink is true when any channel's text in a broadcast's stored content uses {link}, or
+// a WhatsApp URL button takes link_path: then every recipient needs a link of their own.
 func ContentUsesLink(content map[string]any) bool {
 	raw, err := json.Marshal(content)
-	return err == nil && strings.Contains(string(raw), "{link}")
+	if err != nil {
+		return false
+	}
+	if strings.Contains(string(raw), "{link}") {
+		return true
+	}
+	var c Content
+	if json.Unmarshal(raw, &c) != nil || c.WhatsApp == nil {
+		return false
+	}
+	for _, b := range c.WhatsApp.Buttons {
+		if b == "link_path" {
+			return true
+		}
+	}
+	return false
+}
+
+// LinkPath is a link without its scheme and host ("r/abc?x=1" for https://host/r/abc?x=1): the
+// dynamic suffix of a WhatsApp URL button whose fixed part is "https://host/". Empty when the
+// link is not an absolute http(s) URL.
+func LinkPath(link string) string {
+	u, err := url.Parse(strings.TrimSpace(link))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return ""
+	}
+	p := strings.TrimPrefix(u.EscapedPath(), "/")
+	if u.RawQuery != "" {
+		p += "?" + u.RawQuery
+	}
+	return p
 }
 
 var tokenRe = regexp.MustCompile(`\{([a-z_]+)\}`)

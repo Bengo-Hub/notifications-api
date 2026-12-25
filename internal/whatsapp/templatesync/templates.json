@@ -642,6 +642,18 @@
     "example": ["Titus", "Codevertex Africa", "Our systems will be down for planned maintenance on Sunday from 1am to 3am."]
   },
   {
+    "name": "broadcast_year_recap_v1",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: a customer's Year in Review link, sent from MarketFlow's send-recap (params: first_name, sender_name; the URL button takes link_path, the customer's page on marketflow.codevertexafrica.com). No fallback: MarketFlow offers WhatsApp only once this is approved",
+    "body": "Hi {{1}},\n\nYour year with {{2}} is ready: what you came back for, your busiest month and more, all on one page.\n\nThank you for choosing us. Tap below to see it.",
+    "example": ["Wanjiku", "The Urban Loft Cafe"],
+    "buttons": [
+      {"type": "URL", "text": "See your year", "url": "https://marketflow.codevertexafrica.com/{{1}}", "example": ["r/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdEfGh"]},
+      {"type": "QUICK_REPLY", "text": "Stop promotions"}
+    ]
+  },
+  {
     "name": "gateway_downtime_report_v1",
     "category": "UTILITY",
     "language": "en_US",

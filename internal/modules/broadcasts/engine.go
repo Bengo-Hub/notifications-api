@@ -637,6 +637,20 @@ func (e *Engine) buildMessage(b *ent.Broadcast, content Content, r claimedRow) (
 		}
 		msg.Metadata["template_name"] = w.Template
 		msg.Metadata["template_params"] = params
+		if len(w.Buttons) > 0 {
+			buttons := make([]string, 0, len(w.Buttons))
+			for _, b := range w.Buttons {
+				v := ""
+				if b == "link_path" {
+					v = LinkPath(vars.Link)
+				}
+				if v == "" {
+					return msg, errors.New("no value for the WhatsApp button " + b)
+				}
+				buttons = append(buttons, v)
+			}
+			msg.Metadata["template_button_params"] = buttons
+		}
 		msg.Data["body"] = Render(w.Message, vars)
 		if backups := stringList(r.Vars["backups"]); len(backups) > 0 {
 			msg.Metadata[messaging.MetaFallbackTo] = backups

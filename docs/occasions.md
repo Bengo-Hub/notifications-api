@@ -82,6 +82,13 @@ business that year, composed from POS and online orders) as a link in an SMS or 
   rather than message every contact.
 - The message uses the `{link}` token. When any channel's text has `{link}`, a recipient without a
   link is skipped. The engine logs one count per page, not a line per person.
+- WhatsApp carries no link in its text. It sends `broadcast_year_recap_v1` (first name and the
+  business), whose "See your year" URL button takes the link. The content is
+  `{"template": "broadcast_year_recap_v1", "params": ["first_name", "sender_name"], "buttons": ["link_path"]}`.
+  `link_path` is the link without `https://marketflow.codevertexafrica.com/`, and a button taking
+  it counts as using the link, so people without one are skipped here too. The template was added
+  on 25 December 2026. It has no fallback, so MarketFlow offers WhatsApp only once Meta has
+  approved it on the sending business's WhatsApp account.
 - The reach page may take longer here (MarketFlow composes each contact's year), so this audience
   gets a 60 second timeout instead of 20.
 - It is marketing, so the usual consent, opt-out, STOP line, credit, pacing and approval checks
