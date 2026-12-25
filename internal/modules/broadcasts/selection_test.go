@@ -133,3 +133,32 @@ func TestSelectCandidatesBusinessPhoneGreetsEmailName(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// An email greeting lists everyone in the audience, in order: a phone-only customer shows with
+// "no email on file" instead of vanishing (Hadia's New Year greeting listed 1 of 9 hosts).
+func TestReviewListsPeopleWithoutAnAddress(t *testing.T) {
+	b := &ent.Broadcast{Class: entbroadcast.ClassTransactional, Channels: []string{"email"},
+		Metadata: map[string]any{"excluded": []any{"ryan"}}}
+	res := fakeResolver{people: []Person{
+		{Key: "ryan", Name: "Ryan", Region: "KE", Emails: []Address{{Value: "254700000288@placeholder.local"}},
+			Phones: []Address{{Value: "0700000288"}}},
+		{Key: "titus", Name: "Titus", Region: "KE", Emails: []Address{{Value: "titus@example.co.ke", FirstName: "Titus"}}},
+		{Key: "walk-in", Name: "Walk-in", Region: "KE"},
+	}}
+	rows, next, err := Review(context.Background(), res, nil, b, "", 50)
+	if err != nil || next != "" {
+		t.Fatalf("review: %v, next %q", err, next)
+	}
+	type row struct {
+		key, reason string
+		sends, out  bool
+	}
+	var got []row
+	for _, r := range rows {
+		got = append(got, row{r.Key, r.Channels["email"].Reason, r.Channels["email"].Sends, r.Excluded})
+	}
+	want := []row{{"ryan", "no email on file", false, true}, {"titus", "", true, false}, {"walk-in", "no email on file", false, false}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}

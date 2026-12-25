@@ -266,22 +266,32 @@ func Review(ctx context.Context, res Resolver, supp *suppression.Service, b *ent
 		}
 		rows[i].Channels[c.channel] = rc
 	}
-	// A channel of the broadcast that a person does not get says why, instead of a bare "Not
-	// used" (owners with no number on file looked like a bug, 23 Dec 2026).
-	seen := map[string]bool{}
-	for _, c := range cands {
-		if seen[c.person.Key] {
+	// Everyone in the audience is listed, in the audience's order, even with no address on any
+	// of the broadcast's channels: Hadia's hosts sign up with a phone only, so an email greeting
+	// listed one person out of nine and the owner thought the others were missing (25 Dec
+	// 2026). A channel a person does not get says why, instead of a bare "Not used" (owners
+	// with no number on file looked like a bug, 23 Dec 2026).
+	excluded := excludedKeys(b)
+	out := make([]ReviewRow, 0, len(people))
+	listed := map[string]bool{}
+	for _, p := range people {
+		if listed[p.Key] {
 			continue
 		}
-		seen[c.person.Key] = true
-		row := rows[index[c.person.Key]]
+		listed[p.Key] = true
+		row := ReviewRow{Key: p.Key, Name: firstNonEmpty(p.Name, p.BusinessName), BusinessName: p.BusinessName,
+			Excluded: excluded[p.Key], Channels: map[string]ReviewChannel{}}
+		if i, ok := index[p.Key]; ok {
+			row = rows[i]
+		}
 		for _, ch := range channels {
 			if _, ok := row.Channels[ch]; !ok {
-				row.Channels[ch] = ReviewChannel{Reason: missingChannelReason(c.person, ch, row.Channels)}
+				row.Channels[ch] = ReviewChannel{Reason: missingChannelReason(p, ch, row.Channels)}
 			}
 		}
+		out = append(out, row)
 	}
-	return rows, next, nil
+	return out, next, nil
 }
 
 // missingChannelReason says why a person gets nothing on channel ch, which selectCandidates left
