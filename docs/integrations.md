@@ -1012,6 +1012,10 @@ own is never sent through the platform's).
 - Stored in K8s secrets
 - Rotated quarterly
 - Per-tenant API keys for external integrations
+- Outbound calls carry `X-API-Key: INTERNAL_SERVICE_KEY`. The worker's plan expiry check
+  (`GET {SUBSCRIPTIONS_API}/api/v1/subscriptions/expiring`, every 6 hours) sent none until
+  25 December 2026, so it got 401 and no plan expiry warning went out. subscriptions-api now serves
+  that list to internal services and platform owners only.
 
 ### Authorization
 

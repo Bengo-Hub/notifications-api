@@ -59,6 +59,14 @@ func NewScheduledNotifier(
 	}
 }
 
+// serviceHeaders carries the internal service key on calls to subscriptions-api.
+func (s *ScheduledNotifier) serviceHeaders() map[string]string {
+	if s.cfg == nil || s.cfg.Security.APIKey == "" {
+		return nil
+	}
+	return map[string]string{"X-API-Key": s.cfg.Security.APIKey}
+}
+
 // Start begins the background polling loop for scheduled notifications.
 func (s *ScheduledNotifier) Start(ctx context.Context) {
 	go s.run(ctx)
@@ -130,7 +138,9 @@ func (s *ScheduledNotifier) checkExpiringSubscriptions(ctx context.Context) {
 }
 
 func (s *ScheduledNotifier) sendExpiryWarnings(ctx context.Context, days int) {
-	resp, err := s.subscriptionsClient.Get(ctx, fmt.Sprintf("/api/v1/subscriptions/expiring?days=%d", days), nil)
+	// The list is every tenant's expiring plans, so subscriptions-api serves it to internal services
+	// only. Without the service key every check answered 401 and no expiry warning ever went out.
+	resp, err := s.subscriptionsClient.Get(ctx, fmt.Sprintf("/api/v1/subscriptions/expiring?days=%d", days), s.serviceHeaders())
 	if err != nil {
 		s.logger.Warn("failed to fetch expiring subscriptions",
 			zap.Int("days", days),
