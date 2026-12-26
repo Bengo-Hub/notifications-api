@@ -314,3 +314,17 @@ func TestParseRangeDefaultsToThisMonth(t *testing.T) {
 		}
 	}
 }
+
+func TestSoleTenant(t *testing.T) {
+	for want, accounts := range map[string][]Account{
+		"":     {{TenantID: "loft"}, {TenantID: "hadia"}},
+		"loft": {{TenantID: "loft", PhoneNumberID: "1"}, {TenantID: "loft", PhoneNumberID: "2"}},
+	} {
+		if got := (&wabaGroup{Accounts: accounts}).soleTenant(); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	if got := (&wabaGroup{}).soleTenant(); got != "" {
+		t.Errorf("empty group = %q", got)
+	}
+}

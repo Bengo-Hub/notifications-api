@@ -187,16 +187,14 @@ func TestReviewAndExclusionsMatchWhatIsSent(t *testing.T) {
 	}
 
 	rows, next, err := Review(ctx, res, supp, b, "", 50)
-	if err != nil || next != "" || len(rows) != 2 {
+	if err != nil || next != "" || len(rows) != 3 {
 		t.Fatalf("review: %d rows, next %q, %v", len(rows), next, err)
 	}
 	if r := rows[0]; r.Name != "Titus" || !r.Channels["email"].Sends || r.Channels["email"].Address != "t***@urbanloft.co.ke" {
 		t.Errorf("row a: %+v", r)
 	}
-	for _, r := range rows {
-		if r.Key == "c" {
-			t.Errorf("Shop C has no valid address and must not be listed: %+v", r)
-		}
+	if r := rows[2]; r.Key != "c" || r.Channels["email"].Sends || r.Channels["email"].Reason != "no email on file" {
+		t.Errorf("Shop C is listed with the reason it gets nothing: %+v", r)
 	}
 
 	// The sender unticks Shop B.

@@ -373,15 +373,16 @@ func (h *WhatsAppTemplates) RegisterS2STemplateRoutes(r chi.Router) {
 
 // RegisterTenantTemplateRoutes mounts the tenant template routes on the tenant /settings router.
 // adminOnly guards both: the status call reads the tenant's WABA with its own token, and only a
-// tenant admin (the role that can connect the number) may use it.
+// tenant admin (the role that can connect the number) may use it. With an outlet picked they act
+// on the account of that outlet's number (OutletConnection).
 func (h *WhatsAppTemplates) RegisterTenantTemplateRoutes(r chi.Router, adminOnly func(http.Handler) http.Handler) {
 	// The credit guide only reads the tenant's own sends: any settings reader may see it.
 	r.Get("/whatsapp/credit-categories", h.CreditCategories)
 	if h.tenant == nil {
 		return
 	}
-	r.With(adminOnly).Get("/whatsapp/templates", h.TenantStatus)
-	r.With(adminOnly).Post("/whatsapp/templates/sync", h.TenantSync)
+	r.With(adminOnly, OutletConnection).Get("/whatsapp/templates", h.TenantStatus)
+	r.With(adminOnly, OutletConnection).Post("/whatsapp/templates/sync", h.TenantSync)
 }
 
 // RegisterWhatsAppTemplateRoutes registers the sync endpoint under /platform.

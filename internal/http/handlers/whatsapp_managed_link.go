@@ -99,22 +99,13 @@ func (h *WhatsAppEmbeddedSignupHandler) ManagedLink(w http.ResponseWriter, r *ht
 		jsonError(w, http.StatusConflict, "this is the platform's own WhatsApp number, it can only be linked to the platform (Codevertex)")
 		return
 	}
-	if h.linkedElsewhere != nil {
-		// A number in the platform's own account is checked by its phone number only.
-		wabaToCheck := req.WABAID
-		if req.WABAID == strings.TrimSpace(creds["waba_id"]) {
-			wabaToCheck = ""
-		}
-		taken, err := h.linkedElsewhere(ctx, tenantID, req.PhoneNumberID, wabaToCheck)
-		if err != nil {
-			h.log.Error("managed link: checking existing links failed", zap.Error(err))
-			jsonError(w, http.StatusInternalServerError, "could not check whether the number is already linked, try again")
-			return
-		}
-		if taken {
-			jsonError(w, http.StatusConflict, "this number or WhatsApp account is already linked to another tenant: disconnect it there first")
-			return
-		}
+	// A number in the platform's own account is checked by its phone number only.
+	wabaToCheck := req.WABAID
+	if req.WABAID == strings.TrimSpace(creds["waba_id"]) {
+		wabaToCheck = ""
+	}
+	if !h.linkTargetOK(ctx, w, tenantID, req.PhoneNumberID, wabaToCheck) {
+		return
 	}
 	apiVersion := whatsapp.GraphVersion(creds["api_version"])
 

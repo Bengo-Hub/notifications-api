@@ -100,10 +100,10 @@ func InvalidateCache() {
 	cacheMu.Unlock()
 }
 
-// ListTenantsWithSetting returns the tenants (never the literal "platform" tiers) holding an
-// active, non-empty key for channel/provider, e.g. every tenant with a whatsapp/meta_cloud
-// waba_id. Used by platform reports that walk every connected account.
-func ListTenantsWithSetting(ctx context.Context, dbCfg config.PostgresConfig, environment, channel, provider, key string) ([]string, error) {
+// ListScopesWithSetting returns the tenants and outlets (never the literal "platform" tiers)
+// holding an active, non-empty key of their own for channel/provider, e.g. everyone with a
+// whatsapp/meta_cloud waba_id. Used by platform reports that walk every connected account.
+func ListScopesWithSetting(ctx context.Context, dbCfg config.PostgresConfig, environment, channel, provider, key string) ([]Scope, error) {
 	dsn := dbCfg.URL
 	if env := os.Getenv("POSTGRES_URL"); env != "" {
 		dsn = env
@@ -117,10 +117,13 @@ func ListTenantsWithSetting(ctx context.Context, dbCfg config.PostgresConfig, en
 	if err != nil {
 		return nil, err
 	}
-	return client.ProviderSetting.Query().
+	var rows []struct {
+		TenantID string `json:"tenant_id"`
+		OutletID string `json:"outlet_id"`
+	}
+	err = client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantIDNEQ("platform"),
-			providersetting.OutletIDEQ(""),
 			providersetting.Or(
 				providersetting.EnvironmentEQ(environment),
 				providersetting.EnvironmentEQ("production"),
@@ -131,9 +134,18 @@ func ListTenantsWithSetting(ctx context.Context, dbCfg config.PostgresConfig, en
 			providersetting.ValueNEQ(""),
 			providersetting.IsActive(true),
 		).
+		Order(providersetting.ByTenantID(), providersetting.ByOutletID()).
 		Unique(true).
-		Select(providersetting.FieldTenantID).
-		Strings(ctx)
+		Select(providersetting.FieldTenantID, providersetting.FieldOutletID).
+		Scan(ctx, &rows)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Scope, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Scope{TenantID: r.TenantID, OutletID: r.OutletID, OwnSender: r.OutletID != ""})
+	}
+	return out, nil
 }
 
 func loadProviderSettings(ctx context.Context, dbCfg config.PostgresConfig, scope Scope, environment, channel, provider string, decryptionKey []byte, includePlatformTiers bool) (Settings, error) {

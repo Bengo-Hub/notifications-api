@@ -22,8 +22,8 @@ type WhatsAppCostAccount struct {
 }
 
 // WhatsAppCostAccounts lists the platform tenant's own WhatsApp account (with the platform Meta
-// token) and every tenant row holding a waba_id, each with its token resolved by the managed link
-// rule (tenantWhatsAppSettings).
+// token) and every tenant or outlet holding a waba_id, each with its token resolved by the managed
+// link rule (tenantWhatsAppSettings). An outlet's number is its tenant's.
 func (m *Manager) WhatsAppCostAccounts(ctx context.Context) ([]WhatsAppCostAccount, error) {
 	var out []WhatsAppCostAccount
 	plat, err := m.LoadPlatformMetaCredentials(ctx)
@@ -37,17 +37,18 @@ func (m *Manager) WhatsAppCostAccounts(ctx context.Context) ([]WhatsAppCostAccou
 			APIVersion:    strings.TrimSpace(plat["api_version"]),
 		})
 	}
-	ids, err := pcfg.ListTenantsWithSetting(ctx, m.dbCfg, m.env, "whatsapp", "meta_cloud", "waba_id")
+	scopes, err := pcfg.ListScopesWithSetting(ctx, m.dbCfg, m.env, "whatsapp", "meta_cloud", "waba_id")
 	if err != nil {
 		return nil, fmt.Errorf("list WhatsApp accounts: %w", err)
 	}
-	for _, id := range ids {
-		if id == "" || strings.EqualFold(id, m.PlatformID) {
+	for _, sc := range scopes {
+		id := sc.TenantID
+		if id == "" || (sc.OutletID == "" && strings.EqualFold(id, m.PlatformID)) {
 			continue
 		}
 		// The same token rule as sending: tenantWhatsAppSettings gives a managed link
 		// (token_source=platform) the platform token, and every other row only its own.
-		s, err := m.tenantWhatsAppSettings(ctx, id)
+		s, err := m.tenantWhatsAppSettings(WithOutlet(ctx, OutletScope{ID: sc.OutletID, OwnSender: true}), id)
 		if err != nil {
 			return nil, fmt.Errorf("load WhatsApp settings of tenant %s: %w", id, err)
 		}

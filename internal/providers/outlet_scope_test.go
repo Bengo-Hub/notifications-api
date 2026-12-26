@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/bengobox/notifications-api/internal/config"
@@ -82,5 +83,55 @@ func TestOutletScopeSenderRule(t *testing.T) {
 	}
 	if s, err := m.loadTenantOnlyWhatsApp(inherit, tenant); err != nil || s["phone_number_id"] != "loft-number" {
 		t.Fatalf("inheriting outlet whatsapp = %v, %v", s, err)
+	}
+}
+
+// The profile, the templates and the cost report read an outlet's own number, never its tenant's,
+// and an outlet without one says so.
+func TestOutletNumberCredentials(t *testing.T) {
+	db := testdb.Open(t)
+	const tenant = "tenant-outlet-numbers"
+	for _, r := range []struct{ outlet, key, value string }{
+		{"", "phone_number_id", "loft-number"}, {"", "waba_id", "loft-waba"}, {"", "access_token", "loft-token"},
+		{"nook", "phone_number_id", "nook-number"}, {"nook", "waba_id", "nook-waba"}, {"nook", "access_token", "nook-token"},
+	} {
+		if err := db.Client.ProviderSetting.Create().
+			SetTenantID(tenant).SetOutletID(r.outlet).
+			SetChannel("whatsapp").SetProvider("meta_cloud").SetProviderType("whatsapp").SetProviderName("meta_cloud").
+			SetKey(r.key).SetValue(r.value).Exec(context.Background()); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+	m := NewManager(nil, config.PostgresConfig{URL: db.DSN}, config.ProviderConfig{}, nil, "production", "platform-tenant-id")
+	plain := context.Background()
+	at := func(id string) context.Context { return WithOutlet(plain, OutletScope{ID: id, OwnSender: true}) }
+
+	for _, c := range []struct {
+		ctx          context.Context
+		number, waba string
+	}{{plain, "loft-number", "loft-waba"}, {at("nook"), "nook-number", "nook-waba"}, {WithoutOutlet(at("nook")), "loft-number", "loft-waba"}} {
+		number, _, _, err := m.LoadTenantWhatsAppProfileCredentials(c.ctx, tenant)
+		waba, _, werr := m.LoadTenantWhatsAppTemplateCredentials(c.ctx, tenant)
+		if err != nil || werr != nil || number != c.number || waba != c.waba {
+			t.Errorf("outlet %q got %s/%s (%v, %v), want %s/%s", OutletFrom(c.ctx).ID, number, waba, err, werr, c.number, c.waba)
+		}
+	}
+	if _, _, _, err := m.LoadTenantWhatsAppProfileCredentials(at("other"), tenant); !errors.Is(err, ErrNoOutletNumber) {
+		t.Errorf("profile of an outlet with no number: %v", err)
+	}
+	if _, _, err := m.LoadTenantWhatsAppTemplateCredentials(at("other"), tenant); !errors.Is(err, ErrNoOutletNumber) {
+		t.Errorf("templates of an outlet with no number: %v", err)
+	}
+
+	accounts, err := m.WhatsAppCostAccounts(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, a := range accounts {
+		got[a.PhoneNumberID] = a.TenantID + "/" + a.WABAID
+	}
+	if len(got) != 2 || got["loft-number"] != tenant+"/loft-waba" || got["nook-number"] != tenant+"/nook-waba" {
+		t.Errorf("cost accounts = %v", got)
 	}
 }

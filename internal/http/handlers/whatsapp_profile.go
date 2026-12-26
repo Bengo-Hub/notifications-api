@@ -38,15 +38,17 @@ func NewWhatsAppProfileHandler(svc *profile.Service, log *zap.Logger) *WhatsAppP
 
 // RegisterRoutes mounts the profile routes on the tenant /settings router. adminOnly guards all of
 // them: they read and write the tenant's number with its own token, which only a tenant admin (the
-// role that connects the number) may use.
+// role that connects the number) may use. With an outlet picked it is that outlet's number, never
+// the business's (OutletConnection).
 func (h *WhatsAppProfileHandler) RegisterRoutes(r chi.Router, adminOnly func(http.Handler) http.Handler) {
 	if h == nil || h.svc == nil {
 		return
 	}
-	r.With(adminOnly).Get("/whatsapp/profile", h.Get)
-	r.With(adminOnly).Put("/whatsapp/profile", h.Update)
-	r.With(adminOnly).Post("/whatsapp/profile/photo", h.Photo)
-	r.With(adminOnly).Post("/whatsapp/profile/sync-branding", h.SyncBranding)
+	r = r.With(adminOnly, OutletConnection)
+	r.Get("/whatsapp/profile", h.Get)
+	r.Put("/whatsapp/profile", h.Update)
+	r.Post("/whatsapp/profile/photo", h.Photo)
+	r.Post("/whatsapp/profile/sync-branding", h.SyncBranding)
 }
 
 // begin resolves the acting tenant (the token's own; X-Tenant-ID only for a platform owner) and a

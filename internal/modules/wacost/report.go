@@ -395,6 +395,21 @@ func groupAccounts(accounts []Account) []*wabaGroup {
 	return out
 }
 
+// soleTenant is the tenant every account of the group belongs to (its own number and its outlets'),
+// "" when there are several or none.
+func (g *wabaGroup) soleTenant() string {
+	if len(g.Accounts) == 0 {
+		return ""
+	}
+	id := g.Accounts[0].TenantID
+	for _, a := range g.Accounts {
+		if a.TenantID != id {
+			return ""
+		}
+	}
+	return id
+}
+
 type wabaResult struct {
 	Numbers  []PhoneNumber
 	Pricing  Pricing
@@ -574,7 +589,7 @@ func (s *Service) assemble(ctx context.Context, rng Range, groups []*wabaGroup, 
 				switch {
 				case g.HasPlatform:
 					r.Tenant = "platform"
-				case len(g.Accounts) == 1:
+				case g.soleTenant() != "":
 					r.Tenant, r.TenantID = tenantLabel(g.Accounts[0]), g.Accounts[0].TenantID
 				default:
 					r.Tenant = "unassigned"
@@ -593,8 +608,8 @@ func (s *Service) assemble(ctx context.Context, rng Range, groups []*wabaGroup, 
 				if whole == nil {
 					whole = &Row{WABAID: g.WABAID, Tenant: w.Owner, WholeAccount: true,
 						Note: "Whole account: Meta did not split these charges by number."}
-					if !g.HasPlatform && len(g.Accounts) == 1 {
-						whole.TenantID = g.Accounts[0].TenantID
+					if !g.HasPlatform {
+						whole.TenantID = g.soleTenant()
 					}
 					rows = append(rows, whole)
 					if _, seen := s.noPhoneLogged.LoadOrStore(g.WABAID, true); !seen {

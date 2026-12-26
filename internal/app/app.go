@@ -238,7 +238,9 @@ func New(ctx context.Context) (*App, error) {
 	providerManager := providers.NewManager(dbPool, cfg.Postgres, cfg.Providers, keyProvider.Primary(ctx), cfg.App.Env, platformIDStr)
 	platformProviders := handlers.NewPlatformProviders(entClient, log, keyProvider, providerManager).
 		WithChannelHealth(channelhealth.NATS(natsConn, log))
-	tenantProviders := handlers.NewTenantProviders(entClient, log, platformIDStr, keyProvider, providerManager, creditsClient)
+	outletBrand := waprofile.AuthAPIOutletBrand(entClient, templateCache, cfg.Services.AuthAPI, cfg.Services.OutletBrandTTL)
+	tenantProviders := handlers.NewTenantProviders(entClient, log, platformIDStr, keyProvider, providerManager, creditsClient).
+		WithOutlets(handlers.OutletLookup(outletBrand))
 	encryptionKeyHandler := handlers.NewEncryptionKeyHandler(entClient, log, keyProvider)
 	analyticsHandler := handlers.NewAnalyticsHandler(entClient, log)
 	announcementSvc := announcements.NewService(entClient)
@@ -505,12 +507,13 @@ func New(ctx context.Context) (*App, error) {
 			}
 			return "", err
 		},
-		waprofile.AuthAPIBranding(entClient, templateCache, cfg.Services.AuthAPI),
+		waprofile.AuthAPIBranding(entClient, templateCache, cfg.Services.AuthAPI, outletBrand),
 		log)
 	whatsappProfileHandler := handlers.NewWhatsAppProfileHandler(whatsappProfileService, log)
 	whatsappEmbeddedSignupHandler := handlers.NewWhatsAppEmbeddedSignupHandler(entClient, log, providerManager).
 		WithTemplateAutoSync(tenantTemplates.AutoSync).
 		WithProfileAutoSync(whatsappProfileService.AutoSync).
+		WithOutlets(handlers.OutletLookup(outletBrand)).
 		WithVerifyLimitStore(redisClient)
 	whatsappTemplatesHandler := handlers.NewWhatsAppTemplates(providerManager, log, tenantTemplates).WithDeliveryLog(entClient)
 	mailDeliveryHandler := handlers.NewMailDeliveryHandler(

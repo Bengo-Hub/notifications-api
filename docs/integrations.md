@@ -133,9 +133,30 @@ A repeat with the same idempotency key returns `"status": "duplicate"` and the o
 **Outlet view (2026-12-26)**: a signed-in request naming an outlet (`X-Outlet-ID` or `outlet_id`)
 reads that outlet's conversations, delivery log, broadcasts and WhatsApp connection
 (`internal/platform/outletview`). An outlet with its own WhatsApp number sees that number's records
-only; one without also sees what names no outlet. Linking, status and disconnect under
-`/billing/whatsapp` act on the picked outlet's number. `GET /billing/whatsapp/registration` answers
+only; one without also sees what names no outlet. `GET /billing/whatsapp/registration` answers
 `shared_number: true` for a business that sends from the shared Codevertex number.
+
+**One WhatsApp number per outlet (2026-12-26)**: a business and each of its outlets can hold a
+number of their own (`provider_settings.outlet_id`, empty for the business's).
+- With an outlet picked, linking, status, verification and disconnect (`/billing/whatsapp`), the
+  business profile and the templates (`/settings/whatsapp`), and `/providers/settings` for WhatsApp
+  read and write that outlet's number only (`handlers.OutletConnection`). An outlet without a number
+  gets "no WhatsApp number is linked to this outlet yet"; the business's is never shown or edited in
+  its place. Email and SMS accounts are the whole business's.
+- Sending follows the outlet's sender mode. Its own number always wins. Without one, a branch
+  (`inherit`) sends from the business's number and an outlet that sends as itself (`own`) sends
+  nothing. `POST /providers/test` uses the same rule, names the number it went out from and is logged
+  as `whatsapp/test_message` under the outlet. Until this date it always used the business's number,
+  so The Nook's test came from Urban Loft.
+- A number has one owner: Embedded Signup and the managed link answer 409 when another business, the
+  business itself or another outlet holds it, or when the outlet is not one of the business's.
+- `GET /billing/whatsapp/registration` for an outlet without a number adds `outlet_sends_as_itself`,
+  and `business_phone_number_id` when it sends from the business's.
+- Filling a profile from branding uses the outlet's own brand. For an outlet that sends as itself the
+  business's logo, email and website are left out (`profile.brandingForOutlet`).
+- The tenant `/providers` routes need `notifications.providers.view` to read and
+  `notifications.providers.manage` to select, save or test. Before, any signed-in user of the business
+  could change them. `GET /branding` stays open to every signed-in user.
 
 **Outlet brand (2026-12-24)**:
 - A message naming an outlet (`metadata.outlet_id` or `metadata.outlet_code`) reads that outlet's

@@ -31,6 +31,11 @@ func WithOutlet(ctx context.Context, o OutletScope) context.Context {
 	return context.WithValue(ctx, outletScopeKey{}, o)
 }
 
+// WithoutOutlet returns ctx for the business itself, whatever outlet it carried.
+func WithoutOutlet(ctx context.Context) context.Context {
+	return context.WithValue(ctx, outletScopeKey{}, OutletScope{})
+}
+
 // OutletFrom is the outlet ctx carries, the zero value when none.
 func OutletFrom(ctx context.Context) OutletScope {
 	o, _ := ctx.Value(outletScopeKey{}).(OutletScope)

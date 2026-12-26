@@ -175,6 +175,9 @@ func (h *WhatsAppEmbeddedSignupHandler) RegistrationStatus(w http.ResponseWriter
 	if phoneID == "" && h.sharedNumber != nil {
 		out["shared_number"] = h.sharedNumber(ctx, tenantID)
 	}
+	if phoneID == "" {
+		h.outletWithoutNumber(ctx, tenantID, out)
+	}
 	if phoneID == "" || token == "" {
 		jsonResponse(w, http.StatusOK, out)
 		return

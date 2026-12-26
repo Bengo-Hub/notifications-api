@@ -74,10 +74,12 @@ type WhatsAppEmbeddedSignupHandler struct {
 	// removeKeys deletes the named tenant whatsapp/meta_cloud rows: a managed link drops an old
 	// tenant access_token, and Embedded Signup drops an old token_source marker.
 	removeKeys func(ctx context.Context, tenantID string, keys ...string) error
-	// linkedElsewhere reports whether the phone number ID, or a WhatsApp account ID outside the
-	// portfolio, is already saved on a tenant other than tenantID. An empty wabaID skips the
-	// account check (see numberLinkedElsewhere).
+	// linkedElsewhere reports whether the phone number ID is already saved on another tenant or
+	// another outlet of this one, or a WhatsApp account ID outside the portfolio on another
+	// tenant. An empty wabaID skips the account check (see numberLinkedElsewhere).
 	linkedElsewhere func(ctx context.Context, tenantID, phoneNumberID, wabaID string) (bool, error)
+	// outlets reads one outlet of a tenant (WithOutlets).
+	outlets OutletLookup
 	// sharedNumber reports whether the tenant sends from the shared number.
 	sharedNumber func(ctx context.Context, tenantID string) bool
 	// sharedConfig is the platform's shared number setting; false when none is set up.
@@ -298,6 +300,9 @@ func (h *WhatsAppEmbeddedSignupHandler) Complete(w http.ResponseWriter, r *http.
 	var req completeSignupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Code == "" || req.WABAID == "" || req.PhoneNumberID == "" {
 		jsonError(w, http.StatusBadRequest, "code, waba_id and phone_number_id are required")
+		return
+	}
+	if !h.linkTargetOK(ctx, w, tenantID, req.PhoneNumberID, "") {
 		return
 	}
 

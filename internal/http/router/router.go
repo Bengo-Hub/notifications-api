@@ -367,8 +367,14 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 					})
 				}
 
-				// Tenant provider selection
-				tenantProviders.RegisterTenantProviderRoutes(tenantRouter)
+				// Tenant provider selection and settings
+				providersRead := func(next http.Handler) http.Handler { return next }
+				providersManage := providersRead
+				if authenticator != nil {
+					providersRead = authenticator.RequirePermissions(identity.PermProvidersRead)
+					providersManage = authenticator.RequirePermissions(identity.PermProvidersManage)
+				}
+				tenantProviders.RegisterTenantProviderRoutes(tenantRouter, providersRead, providersManage)
 
 				// WhatsApp Business account connection. Balances, plans and purchases are owned by
 				// subscriptions-api (GET /credits, POST /credits/{service}/purchase there).

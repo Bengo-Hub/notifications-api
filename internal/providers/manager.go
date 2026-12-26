@@ -193,7 +193,20 @@ func (m *Manager) LoadTenantWhatsAppTemplateCredentials(ctx context.Context, ten
 		return "", "", errors.New("tenant id is required")
 	}
 	s, loadErr := m.tenantWhatsAppSettings(ctx, tenantID)
-	return tenantTemplateCredentials(s, loadErr)
+	wabaID, accessToken, err = tenantTemplateCredentials(s, loadErr)
+	return wabaID, accessToken, outletNumberError(ctx, err)
+}
+
+// ErrNoOutletNumber: the picked outlet has no WhatsApp number of its own, and the business's is
+// never used or edited in its place.
+var ErrNoOutletNumber = errors.New("no WhatsApp number is linked to this outlet yet: link one for it under Settings > Providers > WhatsApp first")
+
+// outletNumberError says a missing number is the outlet's when ctx carries one.
+func outletNumberError(ctx context.Context, err error) error {
+	if OutletFrom(ctx).ID != "" && (errors.Is(err, ErrNoTenantPhoneNumber) || errors.Is(err, ErrNoTenantWABA)) {
+		return ErrNoOutletNumber
+	}
+	return err
 }
 
 // LoadTenantWhatsAppProfileCredentials resolves a tenant's own Cloud API number, the business
@@ -205,7 +218,8 @@ func (m *Manager) LoadTenantWhatsAppProfileCredentials(ctx context.Context, tena
 		return "", "", "", errors.New("tenant id is required")
 	}
 	s, loadErr := m.tenantWhatsAppSettings(ctx, tenantID)
-	return tenantProfileCredentials(s, loadErr)
+	phoneNumberID, accessToken, apiVersion, err = tenantProfileCredentials(s, loadErr)
+	return phoneNumberID, accessToken, apiVersion, outletNumberError(ctx, err)
 }
 
 // ErrNoTenantPhoneNumber: the tenant has not connected a WhatsApp number of its own.
@@ -533,11 +547,19 @@ func (m *Manager) TestConnection(ctx context.Context, tenantID, channel, provide
 		}
 		// The approved test template, else a free text (see whatsAppTestSend).
 		if to != "" {
+			info := map[string]interface{}{"template": WhatsAppTestTemplate}
+			// The number it goes out from, so the answer can name it. Read before the send: Meta's
+			// delivery report can arrive within a second of it.
+			if infoProv, ok := prov.(AccountInfoProvider); ok {
+				if acc, aerr := infoProv.AccountInfo(ctx); aerr == nil {
+					info["phone_number_id"], info["from_number"], info["from_name"] = acc["id"], acc["display_phone_number"], acc["verified_name"]
+				}
+			}
 			sentAs, messageID, err := whatsAppTestSend(ctx, prov, to)
 			if err != nil {
 				return nil, err
 			}
-			info := map[string]interface{}{"sent_as": sentAs, "template": WhatsAppTestTemplate}
+			info["sent_as"] = sentAs
 			if messageID != "" {
 				info["message_id"] = messageID
 			}

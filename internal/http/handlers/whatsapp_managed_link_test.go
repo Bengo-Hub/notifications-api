@@ -346,7 +346,7 @@ func TestManagedLinkAlreadyLinkedElsewhere(t *testing.T) {
 		return true, nil
 	}
 	w := postLink(h, true, `{"phone_number_id":"109","waba_id":"209"}`)
-	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "another tenant") {
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "another business or outlet") {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 	if asked != [3]string{"hadia", "109", "209"} {

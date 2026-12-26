@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
+	cache "github.com/Bengo-Hub/cache"
 	httpware "github.com/Bengo-Hub/httpware"
 	"github.com/bengobox/notifications-api/internal/encryption"
 	"github.com/bengobox/notifications-api/internal/ent"
@@ -67,6 +69,13 @@ type TenantProviders struct {
 	keyProvider *encryption.KeyProvider
 	manager     *providers.Manager
 	credits     *credits.Client
+	outlets     OutletLookup
+}
+
+// WithOutlets lets the WhatsApp test go out from the picked outlet's number.
+func (h *TenantProviders) WithOutlets(fn OutletLookup) *TenantProviders {
+	h.outlets = fn
+	return h
 }
 
 // NewTenantProviders creates a new TenantProviders handler.
@@ -335,11 +344,7 @@ func (h *TenantProviders) GetProviderSettings(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// An outlet can hold its own WhatsApp number: with one picked, show that outlet's connection.
-	outletID := ""
-	if providerType == "whatsapp" {
-		outletID, _ = outletview.Picked(r)
-	}
+	outletID := settingsOutlet(r, providerType)
 
 	settings, err := h.client.ProviderSetting.Query().
 		Where(
@@ -403,13 +408,23 @@ func (h *TenantProviders) GetProviderSettings(w http.ResponseWriter, r *http.Req
 	jsonResponse(w, http.StatusOK, resp)
 }
 
+// settingsOutlet is the outlet whose provider settings a request reads or saves. Only WhatsApp is
+// set per outlet, each with its own number; email and SMS accounts are the whole business's.
+func settingsOutlet(r *http.Request, providerType string) string {
+	if providerType != "whatsapp" {
+		return ""
+	}
+	outlet, _ := outletview.Picked(r)
+	return outlet
+}
+
 type saveTenantSettingsRequest struct {
 	ProviderType string            `json:"provider_type"`
 	ProviderName string            `json:"provider_name"`
 	Settings     map[string]string `json:"settings"`
 }
 
-// SaveProviderSettings saves tenant-level provider settings.
+// SaveProviderSettings saves the tenant's provider settings, or for WhatsApp the picked outlet's.
 func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tenantID := resolveActingTenantID(r)
@@ -431,11 +446,13 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	outletID := settingsOutlet(r, req.ProviderType)
+
 	// Fetch existing settings before delete so we can preserve values not supplied in the request
 	existingRows, _ := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(""),
+			providersetting.OutletIDEQ(outletID),
 			providersetting.ProviderType(req.ProviderType),
 			providersetting.ProviderName(req.ProviderName),
 			providersetting.KeyNEQ("_config"),
@@ -466,7 +483,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 	_, _ = h.client.ProviderSetting.Delete().
 		Where(
 			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(""),
+			providersetting.OutletIDEQ(outletID),
 			providersetting.ProviderType(req.ProviderType),
 			providersetting.ProviderName(req.ProviderName),
 			providersetting.KeyNEQ("_config"),
@@ -504,6 +521,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 
 		_, err := h.client.ProviderSetting.Create().
 			SetTenantID(tenantID).
+			SetOutletID(outletID).
 			SetChannel(req.ProviderType).
 			SetProvider(req.ProviderName).
 			SetProviderType(req.ProviderType).
@@ -531,6 +549,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 		}
 		_, err := h.client.ProviderSetting.Create().
 			SetTenantID(tenantID).
+			SetOutletID(outletID).
 			SetChannel(req.ProviderType).
 			SetProvider(req.ProviderName).
 			SetProviderType(req.ProviderType).
@@ -561,6 +580,9 @@ type testTenantProviderRequest struct {
 // TestProvider sends a live test message through the calling tenant's own configured provider
 // (mirrors PlatformProviders.TestProvider, but resolved via LoadTenantProviderSettings's
 // tenant-over-platform hierarchy so it tests exactly what a real send for this tenant would use).
+// A WhatsApp test is for the picked outlet: it goes out from that outlet's number, as its real
+// messages do. Until 26 December 2026 it always used the business's, so The Nook's test arrived
+// from Urban Loft.
 func (h *TenantProviders) TestProvider(w http.ResponseWriter, r *http.Request) {
 	if h.manager == nil {
 		jsonError(w, http.StatusServiceUnavailable, "test connection is not available")
@@ -581,6 +603,20 @@ func (h *TenantProviders) TestProvider(w http.ResponseWriter, r *http.Request) {
 	if req.ProviderType == "email" && req.To == "" {
 		jsonError(w, http.StatusBadRequest, "to is required to test an email provider")
 		return
+	}
+
+	var outlet cache.OutletBranding
+	if req.ProviderType == "whatsapp" {
+		var oerr error
+		if ctx, outlet, oerr = sendingOutlet(r, tenantID, h.outlets); oerr != nil {
+			h.logger.Warn("whatsapp test: outlet not read", zap.String("tenant_id", tenantID), zap.Error(oerr))
+			jsonResponse(w, http.StatusBadRequest, map[string]any{
+				"success": false,
+				"error":   "the picked outlet could not be read, so nothing was sent: pick it again and retry",
+				"message": "test connection failed",
+			})
+			return
+		}
 	}
 
 	// A recipient for a whatsapp test means a real send is about to happen (see
@@ -618,13 +654,20 @@ func (h *TenantProviders) TestProvider(w http.ResponseWriter, r *http.Request) {
 	info, err := h.manager.TestConnection(ctx, tenantID, req.ProviderType, req.ProviderName, req.To)
 	if err != nil {
 		h.logger.Warn("tenant provider test failed",
-			zap.String("tenant_id", tenantID), zap.String("provider", req.ProviderName), zap.Error(err))
+			zap.String("tenant_id", tenantID), zap.String("outlet_id", outlet.OutletID), zap.String("provider", req.ProviderName), zap.Error(err))
+		reason := err.Error()
+		if outlet.Own() && errors.Is(err, providers.ErrNoWhatsAppNumber) {
+			reason = outlet.Name + " sends only from its own WhatsApp number and none is linked to it yet: link one for it first"
+		}
 		jsonResponse(w, http.StatusBadRequest, map[string]any{
 			"success": false,
-			"error":   err.Error(),
+			"error":   reason,
 			"message": "test connection failed",
 		})
 		return
+	}
+	if req.ProviderType == "whatsapp" && req.To != "" {
+		h.recordWhatsAppTest(ctx, tenantID, outlet.OutletID, req.To, info)
 	}
 	awaitWhatsAppTestOutcome(ctx, req.ProviderType, info)
 
@@ -632,9 +675,47 @@ func (h *TenantProviders) TestProvider(w http.ResponseWriter, r *http.Request) {
 		"success":       true,
 		"provider_type": req.ProviderType,
 		"provider_name": req.ProviderName,
-		"message":       providerTestMessage(req.ProviderType, req.To, info),
+		"message":       providerTestMessage(req.ProviderType, req.To, info) + whatsAppTestSender(info),
 		"info":          info,
 	})
+}
+
+// whatsAppTestSender names the number a WhatsApp test went out from, "" when Meta did not say.
+func whatsAppTestSender(info map[string]interface{}) string {
+	number, _ := info["from_number"].(string)
+	if number == "" {
+		return ""
+	}
+	if name, _ := info["from_name"].(string); name != "" {
+		number += " (" + name + ")"
+	}
+	return ". Sent from " + number
+}
+
+// recordWhatsAppTest puts a WhatsApp test in the delivery log, under the outlet it was for, where
+// Meta's status webhook moves it on. The test is sent here and not by the worker, which logs every
+// other message. A failed write never fails the test: the message is already on its way.
+func (h *TenantProviders) recordWhatsAppTest(ctx context.Context, tenantID, outletID, to string, info map[string]interface{}) {
+	from, _ := info["phone_number_id"].(string)
+	h.logger.Info("whatsapp test sent", zap.String("tenant_id", tenantID), zap.String("outlet_id", outletID), zap.String("phone_number_id", from))
+	if h.client == nil {
+		return
+	}
+	row := h.client.DeliveryLog.Create().
+		SetTenantID(tenantID).
+		SetTemplateID("whatsapp/test_message").
+		SetChannel("whatsapp").
+		SetRecipient(to).
+		SetStatus("sent")
+	if id, _ := info["message_id"].(string); id != "" {
+		row.SetProviderMessageID(id)
+	}
+	if outletID != "" {
+		row.SetMetadata(map[string]any{outletview.Key: outletID})
+	}
+	if err := row.Exec(ctx); err != nil {
+		h.logger.Warn("whatsapp test not recorded in the delivery log", zap.String("tenant_id", tenantID), zap.Error(err))
+	}
 }
 
 // providerTestMessage is the Test button's answer. A WhatsApp test send reports how it went out:
@@ -673,15 +754,17 @@ func parseUUID(s string) uuid.UUID {
 	return u
 }
 
-// RegisterTenantProviderRoutes registers tenant provider routes.
-func (h *TenantProviders) RegisterTenantProviderRoutes(r chi.Router) {
+// RegisterTenantProviderRoutes registers tenant provider routes. read guards the routes that show
+// the provider setup, manage the ones that change it or send a test. Branding stays readable by
+// every signed-in user: the pages draw their logo and colours from it.
+func (h *TenantProviders) RegisterTenantProviderRoutes(r chi.Router, read, manage func(http.Handler) http.Handler) {
 	r.Route("/providers", func(prov chi.Router) {
-		prov.Get("/available", h.ListAvailable)
-		prov.Post("/select", h.SelectProvider)
-		prov.Get("/selected", h.GetSelected)
-		prov.Get("/settings", h.GetProviderSettings)
-		prov.Post("/settings", h.SaveProviderSettings)
-		prov.Post("/test", h.TestProvider)
+		prov.With(read).Get("/available", h.ListAvailable)
+		prov.With(read).Get("/selected", h.GetSelected)
+		prov.With(read).Get("/settings", h.GetProviderSettings)
+		prov.With(manage).Post("/select", h.SelectProvider)
+		prov.With(manage).Post("/settings", h.SaveProviderSettings)
+		prov.With(manage).Post("/test", h.TestProvider)
 	})
 	r.Get("/branding", h.GetBranding)
 	r.Put("/branding", h.UpdateBranding)
