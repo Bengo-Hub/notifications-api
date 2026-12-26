@@ -472,7 +472,7 @@ func New(ctx context.Context) (*App, error) {
 	// Messages to the platform WhatsApp number go to MarketFlow's assistant (Sprint 17).
 	webhookHandler.WithAssistantInbound(natsConn)
 	if natsConn != nil && redisClient != nil {
-		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService,
+		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService, webhookHandler.PublishFiledInbound,
 			wapool.NewRouter(redisClient), cfg.Services.MarketflowServiceURL, cfg.Security.APIKey, log)
 	}
 	// Per-tenant template sync: the templates each tenant uses, to its own WABA (see package

@@ -77,6 +77,8 @@ type WhatsAppEmbeddedSignupHandler struct {
 	// portfolio, is already saved on a tenant other than tenantID. An empty wabaID skips the
 	// account check (see numberLinkedElsewhere).
 	linkedElsewhere func(ctx context.Context, tenantID, phoneNumberID, wabaID string) (bool, error)
+	// sharedNumber reports whether the tenant sends from the shared number.
+	sharedNumber func(ctx context.Context, tenantID string) bool
 	// sharedUse reports whether the phone number ID or WhatsApp account ID is also saved on another
 	// tenant or on the platform tier, so Disconnect leaves it registered and subscribed on Meta.
 	sharedUse func(ctx context.Context, tenantID, phoneNumberID, wabaID string) (phoneShared, wabaShared bool, err error)
@@ -146,6 +148,10 @@ func NewWhatsAppEmbeddedSignupHandler(client *ent.Client, log *zap.Logger, pm *p
 	h.sharedUse = h.connectionSharedUse
 	h.storedPIN = pm.LoadTenantWhatsAppRegistrationPIN
 	h.platformID = pm.PlatformID
+	h.sharedNumber = func(ctx context.Context, tenantID string) bool {
+		_, ok := pm.SharedPool(ctx, tenantID)
+		return ok
+	}
 	return h
 }
 

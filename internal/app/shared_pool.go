@@ -30,7 +30,8 @@ const (
 // startSharedPoolAsker answers unknown senders on the shared WhatsApp number. A message that
 // keeps failing is dropped after a few spaced tries; the person can write again.
 func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client, pm *providers.Manager,
-	inbox *whatsappinbox.Service, router *wapool.Router, marketflowURL, serviceKey string, log *zap.Logger) {
+	inbox *whatsappinbox.Service,
+	filed func(tenantID uuid.UUID, phoneNumberID, waMessageID, from, msgType, text, contactName string), router *wapool.Router, marketflowURL, serviceKey string, log *zap.Logger) {
 	js, err := nc.JetStream()
 	if err != nil {
 		log.Warn("shared number asker not started", zap.Error(err))
@@ -66,7 +67,12 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 			return p.SendWhatsApp(ctx, "", []string{to}, body, metadata)
 		},
 		Record: func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound) error {
-			return inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
+			if err := inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName); err != nil {
+				return err
+			}
+			// MarketFlow and ticketing see it as they see one that arrived already matched.
+			filed(tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
+			return nil
 		},
 		Name: func(ctx context.Context, tenantID uuid.UUID) string {
 			t, err := client.Tenant.Get(ctx, tenantID)

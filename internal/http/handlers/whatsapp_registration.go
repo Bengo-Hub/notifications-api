@@ -171,6 +171,10 @@ func (h *WhatsAppEmbeddedSignupHandler) RegistrationStatus(w http.ResponseWriter
 	}
 	phoneID, token, version := h.linkedNumber(ctx, tenantID)
 	out := map[string]any{"phone_number_id": phoneID, "known": false, "registered": false}
+	// A business with no number of its own may send from the shared one.
+	if phoneID == "" && h.sharedNumber != nil {
+		out["shared_number"] = h.sharedNumber(ctx, tenantID)
+	}
 	if phoneID == "" || token == "" {
 		jsonResponse(w, http.StatusOK, out)
 		return

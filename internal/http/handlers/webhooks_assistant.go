@@ -98,6 +98,12 @@ func (h *WebhookHandler) publishTenantInbound(tenantID uuid.UUID, phoneNumberID 
 	broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppTenantInbound, "whatsapp.tenant_inbound", &tenantID, uuid.New(), event)
 }
 
+// PublishFiledInbound hands on a message filed in a business's inbox after the fact: one sent to
+// the shared number before the person said which business they meant.
+func (h *WebhookHandler) PublishFiledInbound(tenantID uuid.UUID, phoneNumberID, waMessageID, from, msgType, text, contactName string) {
+	h.publishTenantInbound(tenantID, phoneNumberID, waInboundMessage{ID: waMessageID, From: from, Type: msgType}, text, contactName)
+}
+
 // tenantInbound is the SubjectWhatsAppTenantInbound event body.
 func tenantInbound(tenantID uuid.UUID, phoneNumberID string, m waInboundMessage, text, contactName string) map[string]any {
 	p := map[string]any{
