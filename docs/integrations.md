@@ -130,6 +130,13 @@ A repeat with the same idempotency key returns `"status": "duplicate"` and the o
 - auth records the pushed permissions only; the codes in tokens come from auth's seed. Keep
   `SystemRoles` and auth-api `cmd/seed/seed_permissions.go` in step.
 
+**Outlet view (2026-12-26)**: a signed-in request naming an outlet (`X-Outlet-ID` or `outlet_id`)
+reads that outlet's conversations, delivery log, broadcasts and WhatsApp connection
+(`internal/platform/outletview`). An outlet with its own WhatsApp number sees that number's records
+only; one without also sees what names no outlet. Linking, status and disconnect under
+`/billing/whatsapp` act on the picked outlet's number. `GET /billing/whatsapp/registration` answers
+`shared_number: true` for a business that sends from the shared Codevertex number.
+
 **Outlet brand (2026-12-24)**:
 - A message naming an outlet (`metadata.outlet_id` or `metadata.outlet_code`) reads that outlet's
   `effective_brand` and sender mode from `GET {SERVICES_AUTH_API_URL}/api/v1/tenants/{slug}/outlets`
