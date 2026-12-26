@@ -1,0 +1,12 @@
+{{ define "content" }}
+  <p>Hello,</p>
+  <p>The tax source watch tried {{ if eq .count 1 }}this page{{ else }}these {{ .count }} pages{{ end }} three times and could not read {{ if eq .count 1 }}it{{ else }}them{{ end }}. A rate change published there would be missed.</p>
+  <ul>
+    {{ range .pages }}<li><a href="{{ .url }}">{{ .title }}</a></li>
+    {{ end }}{{ if .more }}<li>and {{ .more }} more</li>{{ end }}
+  </ul>
+  <p>Open each page and check it still exists. If it has moved, replace its address in the source list. The watch keeps trying, and it will not email you about the same page again until that page has worked and stopped once more.</p>
+  <p>
+    <a class="button" href="{{ .review_link }}">Open the tax advisor</a>
+  </p>
+{{ end }}

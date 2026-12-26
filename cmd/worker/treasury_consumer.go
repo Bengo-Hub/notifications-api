@@ -40,6 +40,14 @@ type treasuryNotificationMapping struct {
 	DataBuilder  func(payload map[string]any, tenantWebsite string) map[string]any
 }
 
+var payoutUnresolvedMapping = treasuryNotificationMapping{
+	TemplateID:   "finance/payout_unresolved",
+	EmailSubject: "A payout needs checking before anyone pays it again",
+	DataBuilder: func(payload map[string]any, _ string) map[string]any {
+		return payoutUnresolvedData(payload)
+	},
+}
+
 var treasuryMappings = map[string]treasuryNotificationMapping{
 	"payment.succeeded": {
 		TemplateID:   "finance/payment_success",
@@ -216,6 +224,16 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 			return taxProposalsData(payload)
 		},
 	},
+	// The other platform notices (treasuryPlatformNotices), delivered by sendPlatformNotice as well.
+	taxSourcesFailingEvent: {
+		TemplateID:   "finance/tax_sources_failing",
+		EmailSubject: "Some tax pages cannot be read",
+		DataBuilder: func(payload map[string]any, _ string) map[string]any {
+			return taxSourcesFailingData(payload)
+		},
+	},
+	payoutUnresolvedEvent:       payoutUnresolvedMapping,
+	escrowPayoutUnresolvedEvent: payoutUnresolvedMapping,
 	// Customer refund paid from a branch account: delivered by sendRefundNotice to the recipients
 	// in the payload (handled before the customer email logic below).
 	refundNoticeEvent: {
@@ -327,9 +345,9 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			return
 		}
 
-		if eventType == taxProposalsPendingEvent {
-			if err := sendTaxProposalsNotice(ctx, nc, cfg, mapping, payload, tenantID, aggregateID, logg); err != nil {
-				logg.Error("tax proposals notice failed", zap.Error(err))
+		if treasuryPlatformNotices[eventType] {
+			if err := sendPlatformNotice(ctx, nc, cfg, eventType, mapping, payload, tenantID, evt.ID, logg); err != nil {
+				logg.Error("platform notice failed", zap.String("type", eventType), zap.Error(err))
 				_ = m.Nak()
 				return
 			}

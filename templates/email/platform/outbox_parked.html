@@ -1,0 +1,15 @@
+{{ define "content" }}
+  <h2>{{ .service }} could not deliver an event</h2>
+  <p>The service tried to send <strong>{{ .event_type }}</strong> and has now stopped trying. Anything that waits for this event in another service has not happened.</p>
+
+  <table role="presentation" style="width:100%;border-collapse:collapse;margin:16px 0">
+    <tbody>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Reason</strong></td><td style="padding:6px 0">{{ .reason }}</td></tr>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Event</strong></td><td style="padding:6px 0"><code>{{ .event_id }}</code></td></tr>
+      <tr><td style="padding:6px 12px 6px 0"><strong>Created</strong></td><td style="padding:6px 0">{{ .created_at }}</td></tr>
+    </tbody>
+  </table>
+
+  <p>The event is kept in the service's outbox with the status FAILED. Fix the reason first, then replay it.</p>
+  <p class="muted">You get at most one of these an hour for each service, so check the outbox for other FAILED events too.</p>
+{{ end }}

@@ -1,0 +1,15 @@
+{{ define "content" }}
+  <p>Hello,</p>
+  {{ if .paid_after_failed }}
+  <p>The payment provider now says payout <strong>{{ .reference }}</strong> was paid, but Books had already recorded it as failed.</p>
+  <p>The money left the account. If it was also returned to its source or paid again, one of the two has to be put right.</p>
+  {{ else }}
+  <p>Payout <strong>{{ .reference }}</strong> was sent more than a day ago and the payment provider has not said whether it was paid.</p>
+  <p>It stays open in Books and is not sent again by itself, because the money may already have gone out.</p>
+  {{ end }}
+  {{ if .pot_code }}<p>Escrow pot: <strong>{{ .pot_code }}</strong></p>{{ end }}
+  <p>Look the reference up on the provider's dashboard first, then record the result in Books.</p>
+  <p>
+    <a class="button" href="{{ .review_link }}">Open payouts</a>
+  </p>
+{{ end }}

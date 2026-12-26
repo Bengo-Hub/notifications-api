@@ -160,6 +160,10 @@ func (s *Subscriber) Start(ctx context.Context) error {
 		// Slack and WhatsApp. Its recovery: ops on email and Slack. One alert per incident.
 		{"treasury", "treasury.escrow.reconciliation_shortfall", "notif-escrow-reconciliation-shortfall", s.handleEscrowShortfall},
 		{"treasury", "treasury.escrow.reconciliation_recovered", "notif-escrow-reconciliation-recovered", s.handleEscrowRecovered},
+		// A service gave up on an outbox event (shared-events ParkedAlert): ops email, once an hour for
+		// each service.
+		{"treasury", "treasury.outbox.parked", "notif-treasury-outbox-parked", s.handleOutboxParked},
+		{"marketflow", "marketflow.outbox.parked", "notif-marketflow-outbox-parked", s.handleOutboxParked},
 		// Hadia's platform health reports (responders platform_ops): ops email and Slack, and ops
 		// WhatsApp only for a daily report that needs a person. Stream hadia belongs to hadia-api, so it
 		// is not in the streams map above; the subscribe waits for it.

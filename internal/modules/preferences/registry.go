@@ -115,6 +115,11 @@ var Registry = []Type{
 	// Platform-ops alerts: treasury's escrow reconciliation found a wallet short of its pots, and its recovery.
 	{Key: "platform/escrow_shortfall", Label: "Escrow wallet shortfall (platform ops)", Group: "Account & Security", Class: ClassLocked},
 	{Key: "platform/escrow_recovered", Label: "Escrow wallet recovered (platform ops)", Group: "Account & Security", Class: ClassLocked},
+	// Platform-ops alerts: a payout with no final answer, tax pages the source watch cannot read, and an
+	// event a service gave up on.
+	{Key: "finance/payout_unresolved", Label: "Payout needs checking (platform ops)", Group: "Account & Security", Class: ClassLocked},
+	{Key: "finance/tax_sources_failing", Label: "Tax pages that cannot be read (platform ops)", Group: "Account & Security", Class: ClassLocked},
+	{Key: "platform/outbox_parked", Label: "Event a service could not deliver (platform ops)", Group: "Account & Security", Class: ClassLocked},
 	// Platform-ops alerts from projects-api QA acceptance on a Codevertex service session.
 	{Key: "platform/qa_result_failed", Label: "QA blocking failure on a platform session (platform ops)", Group: "Account & Security", Class: ClassLocked},
 	{Key: "platform/qa_session_update", Label: "QA platform session closed or decided (platform ops)", Group: "Account & Security", Class: ClassLocked},
