@@ -109,8 +109,15 @@ func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.M
 		if msg.RequestID != "" {
 			b.SetMessageID(msg.RequestID)
 		}
+		meta := map[string]any{}
 		if preview != "" {
-			b.SetMetadata(map[string]any{"preview": preview})
+			meta["preview"] = preview
+		}
+		if outlet, _ := msg.Metadata[messaging.MetaOutletID].(string); outlet != "" {
+			meta[messaging.MetaOutletID] = outlet
+		}
+		if len(meta) > 0 {
+			b.SetMetadata(meta)
 		}
 		// Why a message was skipped or failed, so the activity modal says more than "Not sent"
 		// (owner, 7 December 2026). Addresses and numbers in a provider's error are hidden.

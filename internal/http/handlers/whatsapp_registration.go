@@ -265,7 +265,8 @@ func (h *WhatsAppEmbeddedSignupHandler) connectionSharedUse(ctx context.Context,
 		}
 		return h.client.ProviderSetting.Query().
 			Where(
-				providersetting.TenantIDNEQ(tenantID),
+				// Any other business, or another outlet of this one.
+				providersetting.Or(providersetting.TenantIDNEQ(tenantID), providersetting.OutletIDNEQ(providers.OutletFrom(ctx).ID)),
 				providersetting.ProviderType("whatsapp"),
 				providersetting.ProviderName("meta_cloud"),
 				providersetting.Key(key),
@@ -291,6 +292,20 @@ func (h *WhatsAppEmbeddedSignupHandler) connectionSharedUse(ctx context.Context,
 // An empty wabaID checks the number only.
 func (h *WhatsAppEmbeddedSignupHandler) numberLinkedElsewhere(ctx context.Context, tenantID, phoneNumberID, wabaID string) (bool, error) {
 	others := []string{tenantID, platformTierTenant}
+	// A number holds one outlet of its business only.
+	sibling, err := h.client.ProviderSetting.Query().
+		Where(
+			providersetting.TenantID(tenantID),
+			providersetting.OutletIDNEQ(providers.OutletFrom(ctx).ID),
+			providersetting.ProviderType("whatsapp"),
+			providersetting.ProviderName("meta_cloud"),
+			providersetting.Key("phone_number_id"),
+			providersetting.Value(phoneNumberID),
+		).
+		Exist(ctx)
+	if err != nil || sibling {
+		return sibling, err
+	}
 	taken, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantIDNotIn(others...),

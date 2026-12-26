@@ -29,6 +29,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/identity"
 	"github.com/bengobox/notifications-api/internal/providers"
 	"github.com/bengobox/notifications-api/internal/providers/whatsapp"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
 // ReplyWindow is Meta's own rule, not ours: a business can only send free-form text within 24h of
@@ -422,6 +423,9 @@ func (s *Service) Reply(ctx context.Context, tenantID, conversationID, senderUse
 		return nil, ErrWindowClosed
 	}
 
+	// A conversation on an outlet's number is answered from that number.
+	outlet := outletview.OfNumber(ctx, s.client, conv.PhoneNumberID)
+	ctx = providers.WithOutlet(ctx, providers.OutletScope{ID: outlet})
 	prov, err := s.providerMgr.GetWhatsAppProvider(ctx, tenantID.String(), "meta_cloud")
 	if err != nil {
 		return nil, fmt.Errorf("resolve whatsapp provider: %w", err)
@@ -484,7 +488,12 @@ func (s *Service) Reply(ctx context.Context, tenantID, conversationID, senderUse
 	// Monitoring page's stats/channel-distribution would never reflect real WhatsApp traffic no
 	// matter how much inbox activity occurs. Best-effort: a logging failure must never fail the
 	// reply itself, the message already sent successfully.
+	logMeta := map[string]any{}
+	if outlet != "" {
+		logMeta[outletview.Key] = outlet
+	}
 	if _, dlErr := s.client.DeliveryLog.Create().
+		SetMetadata(logMeta).
 		SetTenantID(tenantID.String()).
 		SetTemplateID("whatsapp/inbox_reply").
 		SetChannel("whatsapp").

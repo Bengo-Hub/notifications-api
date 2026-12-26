@@ -593,6 +593,9 @@ func (e *Engine) buildMessage(b *ent.Broadcast, content Content, r claimedRow) (
 		IdempotencyKey: "broadcast-recipient-" + r.ID.String(),
 		QueuedAt:       time.Now(),
 	}
+	if outlet, _ := b.Metadata[messaging.MetaOutletID].(string); outlet != "" {
+		msg.Metadata[messaging.MetaOutletID] = outlet
+	}
 	if v, _ := r.Vars[varAddressVerified].(bool); v && r.Channel == "email" {
 		msg.Metadata[MetaAddressVerified] = true
 	}

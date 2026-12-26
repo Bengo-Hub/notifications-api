@@ -244,6 +244,10 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 	if seg, _ := audience["segment_id"].(string); seg != "" {
 		q.Set("segment_id", seg)
 	}
+	// A broadcast of one outlet reaches that outlet's contacts only.
+	if outlet, _ := audience["outlet_id"].(string); outlet != "" {
+		q.Set("outlet_id", outlet)
+	}
 	// Customers, prospects and leads (owner, 13 December 2026): contact types, only contacts from
 	// a lead, and lead statuses, all optional.
 	for _, k := range []string{"contact_types", "lead_statuses"} {

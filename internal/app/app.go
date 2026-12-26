@@ -71,6 +71,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatecat"
 	"github.com/bengobox/notifications-api/internal/whatsapp/tenanttemplates"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
 type App struct {
@@ -161,6 +162,7 @@ func New(ctx context.Context) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ent client init: %w", err)
 	}
+	outletview.Register(entClient)
 	// Provider lookups are cached per pod for a few seconds; any saved credential clears this
 	// pod's cache so a "test connection" right after saving uses the new values.
 	entClient.ProviderSetting.Use(func(next ent.Mutator) ent.Mutator {
@@ -527,7 +529,7 @@ func New(ctx context.Context) (*App, error) {
 	whatsappCosts := whatsappCostsHandler(providerManager, creditsClient, entClient, redisClient, fxRates, log)
 
 	httpRouter := router.New(log, healthHandler, notificationHandler, templateHandler, platformProviders, tenantProviders, analyticsHandler, settingsHandler, rbacHandler, authMeHandler, deviceTokenHandler, cfg.Security.APIKey, authMiddleware, authenticator, cfg.HTTP.AllowedOrigins, tenantSyncer, rateLimiter, serviceConfigHandler, encryptionKeyHandler, notificationPrefsHandler, developerKeyAuth, swaggerHandler, webhookHandler, whatsappEmbeddedSignupHandler, whatsappTemplatesHandler, whatsappProfileHandler, whatsappInboxHandler, announcementHandler, broadcastHandler, mailDeliveryHandler, whatsappCosts,
-		tenantExportHandler(exportSQLDB, cfg.Security.APIKey))
+		tenantExportHandler(exportSQLDB, cfg.Security.APIKey), outletview.Middleware(entClient))
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf("%s:%d", cfg.HTTP.Host, cfg.HTTP.Port),

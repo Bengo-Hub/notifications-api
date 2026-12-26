@@ -15,6 +15,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	entbroadcast "github.com/bengobox/notifications-api/internal/ent/broadcast"
 	entrecipient "github.com/bengobox/notifications-api/internal/ent/broadcastrecipient"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
 // Content is what a broadcast says on each channel.
@@ -255,6 +256,16 @@ func (s *Service) Create(ctx context.Context, in Input, sender Sender) (*ent.Bro
 		SetNillableSendAt(in.SendAt).
 		SetRequestedBy(sender.By).
 		SetMetadata(senderMeta(nil, in, sender))
+	// A broadcast made in an outlet is that outlet's: it goes from the outlet's number to the
+	// outlet's customers.
+	if outlet := outletview.Creating(ctx); outlet != "" {
+		meta := senderMeta(nil, in, sender)
+		meta[outletview.Key] = outlet
+		if in.Audience != nil {
+			in.Audience[outletview.Key] = outlet
+		}
+		c.SetMetadata(meta).SetAudience(in.Audience)
+	}
 	if sender.TenantID != nil {
 		c.SetTenantID(*sender.TenantID)
 	}

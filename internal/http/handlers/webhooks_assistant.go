@@ -9,6 +9,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
 // SubjectWhatsAppInbound carries messages sent to the platform WhatsApp number to MarketFlow's
@@ -90,8 +91,11 @@ func (h *WebhookHandler) publishTenantInbound(tenantID uuid.UUID, phoneNumberID 
 	if h.assistantNC == nil || tenantID == uuid.Nil || text == "" || suppression.IsStopReply(text) {
 		return
 	}
-	broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppTenantInbound, "whatsapp.tenant_inbound", &tenantID, uuid.New(),
-		tenantInbound(tenantID, phoneNumberID, m, text, contactName))
+	event := tenantInbound(tenantID, phoneNumberID, m, text, contactName)
+	if outlet := outletview.OfNumber(context.Background(), h.client, phoneNumberID); outlet != "" {
+		event[outletview.Key] = outlet
+	}
+	broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppTenantInbound, "whatsapp.tenant_inbound", &tenantID, uuid.New(), event)
 }
 
 // tenantInbound is the SubjectWhatsAppTenantInbound event body.

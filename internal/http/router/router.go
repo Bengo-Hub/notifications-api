@@ -19,7 +19,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
 )
 
-func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handlers.NotificationHandler, templates *handlers.TemplateHandler, platformProviders *handlers.PlatformProviders, tenantProviders *handlers.TenantProviders, analytics *handlers.AnalyticsHandler, settings *handlers.SettingsHandler, rbacHandler *handlers.RBACHandler, authMeHandler *handlers.AuthMeHandler, deviceTokens *handlers.DeviceTokenHandler, apiKey string, authMiddleware *authclient.AuthMiddleware, authenticator *identityhandler.Authenticator, allowedOrigins []string, tenantSyncer *tenant.Syncer, rateLimiter *ratelimit.Quota, serviceConfig *handlers.ServiceConfigHandler, encryptionKey *handlers.EncryptionKeyHandler, notificationPrefs *handlers.PreferencesHandler, developerKeyAuth *devauth.DeveloperKeyAuth, swaggerHandler *handlers.SwaggerHandler, webhooks *handlers.WebhookHandler, whatsappEmbeddedSignup *handlers.WhatsAppEmbeddedSignupHandler, whatsappTemplates *handlers.WhatsAppTemplates, whatsappProfile *handlers.WhatsAppProfileHandler, whatsappInbox *handlers.WhatsAppInboxHandler, announcementsH *handlers.AnnouncementHandler, broadcastsH *handlers.BroadcastHandler, mailDelivery *handlers.MailDeliveryHandler, whatsappCosts *handlers.WhatsAppCostsHandler, tenantExport http.Handler) http.Handler {
+func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handlers.NotificationHandler, templates *handlers.TemplateHandler, platformProviders *handlers.PlatformProviders, tenantProviders *handlers.TenantProviders, analytics *handlers.AnalyticsHandler, settings *handlers.SettingsHandler, rbacHandler *handlers.RBACHandler, authMeHandler *handlers.AuthMeHandler, deviceTokens *handlers.DeviceTokenHandler, apiKey string, authMiddleware *authclient.AuthMiddleware, authenticator *identityhandler.Authenticator, allowedOrigins []string, tenantSyncer *tenant.Syncer, rateLimiter *ratelimit.Quota, serviceConfig *handlers.ServiceConfigHandler, encryptionKey *handlers.EncryptionKeyHandler, notificationPrefs *handlers.PreferencesHandler, developerKeyAuth *devauth.DeveloperKeyAuth, swaggerHandler *handlers.SwaggerHandler, webhooks *handlers.WebhookHandler, whatsappEmbeddedSignup *handlers.WhatsAppEmbeddedSignupHandler, whatsappTemplates *handlers.WhatsAppTemplates, whatsappProfile *handlers.WhatsAppProfileHandler, whatsappInbox *handlers.WhatsAppInboxHandler, announcementsH *handlers.AnnouncementHandler, broadcastsH *handlers.BroadcastHandler, mailDelivery *handlers.MailDeliveryHandler, whatsappCosts *handlers.WhatsAppCostsHandler, tenantExport http.Handler, outletView func(http.Handler) http.Handler) http.Handler {
 	r := chi.NewRouter()
 
 	// Client IP from the edge's trusted header only (chi's RealIP trusts any forwarded header).
@@ -232,6 +232,9 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 			protected.Group(func(tenantRouter chi.Router) {
 				tenantRouter.Use(tenantContext())
 				tenantRouter.Use(outletKeyLimit)
+				if outletView != nil {
+					tenantRouter.Use(outletView)
+				}
 
 				// JIT tenant sync: ensure tenant exists in local DB when slug is in context.
 				// Every Use on this group must come before its first route (chi panics otherwise).
@@ -374,6 +377,7 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 						if authenticator != nil {
 							wa.Use(authenticator.RequirePermissions(identity.PermBillingManage))
 						}
+						wa.Use(handlers.OutletConnection)
 						wa.Post("/embedded-signup/complete", whatsappEmbeddedSignup.Complete)
 						// Links a number from the Codevertex verified portfolio to the tenant named
 						// in X-Tenant-ID; the handler refuses anyone but a platform owner.

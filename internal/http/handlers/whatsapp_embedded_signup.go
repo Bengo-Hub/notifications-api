@@ -256,7 +256,7 @@ func (h *WhatsAppEmbeddedSignupHandler) removeTenantKeys(ctx context.Context, te
 	_, err := h.client.ProviderSetting.Delete().
 		Where(
 			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(""),
+			providersetting.OutletIDEQ(providers.OutletFrom(ctx).ID),
 			providersetting.ProviderType("whatsapp"),
 			providersetting.ProviderName("meta_cloud"),
 			providersetting.KeyIn(keys...),
@@ -503,7 +503,7 @@ func (h *WhatsAppEmbeddedSignupHandler) saveTenantSettings(ctx context.Context, 
 		existing, err := h.client.ProviderSetting.Query().
 			Where(
 				providersetting.TenantID(tenantID),
-				providersetting.OutletIDEQ(""),
+				providersetting.OutletIDEQ(providers.OutletFrom(ctx).ID),
 				providersetting.Environment("production"),
 				providersetting.ProviderType("whatsapp"),
 				providersetting.ProviderName("meta_cloud"),
@@ -523,6 +523,7 @@ func (h *WhatsAppEmbeddedSignupHandler) saveTenantSettings(ctx context.Context, 
 		}
 		if err := h.client.ProviderSetting.Create().
 			SetTenantID(tenantID).
+			SetOutletID(providers.OutletFrom(ctx).ID).
 			SetChannel("whatsapp").
 			SetProvider("meta_cloud").
 			SetProviderType("whatsapp").
