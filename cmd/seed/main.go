@@ -683,6 +683,7 @@ func seedSettingsOnce(ctx context.Context, client *ent.Client) {
 	rows := []struct{ key, value, typ, desc string }{
 		{"whatsapp.inbox_archive.enabled", "false", "bool", "Delete WhatsApp inbox messages older than the retention once they are stored in the business's own Google Drive (off until the Terms and Privacy clause is published). Businesses without a connected Drive keep everything. A tenant row overrides this default."},
 		{"whatsapp.inbox_archive.retention_months", "1", "int", "Calendar months of WhatsApp inbox messages kept, the current month included (1 = last month is stored in the business's Google Drive from the 1st; maximum 24). A tenant row overrides this default."},
+		{"whatsapp.shared_pool", `{"phone_number_id":"","waba_id":"","use_cases":["fbo"],"daily_cap":100}`, "json", "WhatsApp number shared by the listed business types. Off while phone_number_id is empty. daily_cap is per business; intro and ask_daily_limit set what an unknown sender gets."},
 	}
 	for _, r := range rows {
 		exists, err := client.ServiceConfig.Query().
