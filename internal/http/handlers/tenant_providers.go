@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -213,7 +214,34 @@ func (h *TenantProviders) SelectProvider(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// GetSelected returns the tenant's currently selected providers.
+// selectedProviders is the provider in use per channel: the one the tenant chose, or for WhatsApp
+// the one its linked number is on. Linking a number saves the number and no choice, and the page
+// then said "Not configured" for The Nook, whose number was connected (26 December 2026).
+func selectedProviders(rows []*ent.ProviderSetting) []map[string]string {
+	result := make([]map[string]string, 0, len(rows))
+	seen := map[string]bool{}
+	add := func(s *ent.ProviderSetting) {
+		if seen[s.ProviderType] {
+			return
+		}
+		seen[s.ProviderType] = true
+		result = append(result, map[string]string{"provider_type": s.ProviderType, "provider_name": s.ProviderName})
+	}
+	for _, s := range rows {
+		if s.Key == "_preferred" {
+			add(s)
+		}
+	}
+	for _, s := range rows {
+		if s.Key == "phone_number_id" && s.ProviderType == "whatsapp" && strings.TrimSpace(s.Value) != "" {
+			add(s)
+		}
+	}
+	return result
+}
+
+// GetSelected returns the tenant's currently selected providers. With an outlet picked, a WhatsApp
+// number linked to that outlet counts too.
 func (h *TenantProviders) GetSelected(w http.ResponseWriter, r *http.Request) {
 	tenantID := resolveActingTenantID(r)
 
@@ -222,11 +250,19 @@ func (h *TenantProviders) GetSelected(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	outletID, _ := outletview.Picked(r)
 	settings, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(""),
-			providersetting.KeyEQ("_preferred"),
+			providersetting.Or(
+				providersetting.And(providersetting.OutletIDEQ(""), providersetting.KeyEQ("_preferred")),
+				providersetting.And(
+					providersetting.OutletIDEQ(outletID),
+					providersetting.ProviderType("whatsapp"),
+					providersetting.KeyEQ("phone_number_id"),
+					providersetting.IsActive(true),
+				),
+			),
 		).
 		All(r.Context())
 	if err != nil {
@@ -234,15 +270,7 @@ func (h *TenantProviders) GetSelected(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result := make([]map[string]string, 0, len(settings))
-	for _, s := range settings {
-		result = append(result, map[string]string{
-			"provider_type": s.ProviderType,
-			"provider_name": s.ProviderName,
-		})
-	}
-
-	jsonResponse(w, http.StatusOK, map[string]any{"selected": result})
+	jsonResponse(w, http.StatusOK, map[string]any{"selected": selectedProviders(settings)})
 }
 
 // GetBranding returns a redirect to auth-api for tenant branding.
