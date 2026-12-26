@@ -62,6 +62,13 @@ type Service struct {
 	log         *zap.Logger
 	charger     ReplyCharger
 	tickets     TicketCreator
+	sent        func(ctx context.Context, tenantID, phone, messageID string)
+}
+
+// WithSentHook is told of each staff reply that Meta accepted.
+func (s *Service) WithSentHook(fn func(ctx context.Context, tenantID, phone, messageID string)) *Service {
+	s.sent = fn
+	return s
 }
 
 // WithCharger charges each staff reply one "Replies to customers" credit (owner, 12 November
@@ -450,6 +457,10 @@ func (s *Service) Reply(ctx context.Context, tenantID, conversationID, senderUse
 			cancel()
 		}
 		return nil, fmt.Errorf("send reply: %w", err)
+	}
+
+	if s.sent != nil {
+		s.sent(ctx, tenantID.String(), conv.CustomerWaID, waMessageID)
 	}
 
 	create := s.client.WhatsAppMessage.Create().

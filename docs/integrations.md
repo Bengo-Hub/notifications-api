@@ -683,6 +683,10 @@ and the business's plan has no ticketing, marketflow-ai (`internal/support/route
 
 **Templates**: Approved templates are synced from `internal/whatsapp/templatesync/templates.json`; see [whatsapp-template-policy.md](whatsapp-template-policy.md).
 
+#### Shared number (Forever business owners)
+
+A platform `service_configs` row with key `whatsapp.shared_pool` names a number several businesses send from: `{"phone_number_id": "...", "waba_id": "...", "use_cases": ["fbo"], "daily_cap": 100}`. A business of a listed type with no number of its own sends from it, pays from its own credits and is held to the daily cap. A reply goes to the business whose message was replied to, else the last one that wrote to that person (kept 90 days in Redis). A message that belongs to no business is published on `notifications.whatsapp.pool_inbound`. A STOP holds for every business on the number.
+
 #### Which number a WhatsApp message goes from
 
 A tenant's own WhatsApp never goes from the Codevertex number. Only the tenants in `PROVIDERS_WHATSAPP_SHARED_NUMBER_TENANTS` (the demo tenant) may borrow it (owner, 9 and 20 November 2026). Sender scope and number are separate decisions:

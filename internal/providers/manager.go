@@ -37,6 +37,7 @@ type Manager struct {
 	// Test seams for the WhatsApp credential resolution; nil means the database.
 	tenantOnlyWhatsApp func(ctx context.Context, tenantID string) (pcfg.Settings, error)
 	platformMeta       func(ctx context.Context) (pcfg.Settings, error)
+	sharedPool         func(ctx context.Context, tenantID string) (raw, useCase string, err error)
 }
 
 // TokenSourceKey is the tenant whatsapp/meta_cloud row that marks a managed link: a number a
@@ -339,6 +340,16 @@ func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, pref
 					if phoneNumberID == "" {
 						phoneNumberID = strings.TrimSpace(fb["phone_number_id"])
 					}
+					if apiVersion == "" {
+						apiVersion = fb["api_version"]
+					}
+				}
+			}
+
+			// A business on the shared number (Forever business owners) with none of its own.
+			if pool, ok := m.SharedPool(ctx, tenantID); ok {
+				if fb, fbErr := m.platformMetaCredentials(ctx); fbErr == nil {
+					accessToken, phoneNumberID = strings.TrimSpace(fb["access_token"]), pool.PhoneNumberID
 					if apiVersion == "" {
 						apiVersion = fb["api_version"]
 					}

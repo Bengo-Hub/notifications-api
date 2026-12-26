@@ -16,6 +16,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/modules/engagement"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
@@ -37,6 +38,12 @@ func (h *WebhookHandler) WithWhatsAppFallback(rdb redis.UniversalClient, nc *nat
 	if rdb != nil && nc != nil {
 		h.fallback = &whatsAppFallback{rdb: rdb, nc: nc, events: events}
 	}
+	return h
+}
+
+// WithSharedPool routes replies to the shared WhatsApp number to the business that wrote.
+func (h *WebhookHandler) WithSharedPool(r *wapool.Router) *WebhookHandler {
+	h.pool = r
 	return h
 }
 
@@ -79,6 +86,7 @@ type WebhookHandler struct {
 	publicBaseURL string
 	inbox         *whatsappinbox.Service
 	fallback      *whatsAppFallback
+	pool     *wapool.Router
 	optOut        *suppression.Service
 	signature     *metaSignature
 	assistantNC   *nats.Conn // platform-number messages to MarketFlow (webhooks_assistant.go)
@@ -204,6 +212,10 @@ type waInboundMessage struct {
 	From string `json:"from"`
 	ID   string `json:"id"`
 	Type string `json:"type"`
+	// Context names the message this one replies to.
+	Context struct {
+		ID string `json:"id"`
+	} `json:"context"`
 	Text struct {
 		Body string `json:"body"`
 	} `json:"text"`
@@ -319,6 +331,17 @@ func (h *WebhookHandler) WhatsAppIncoming(w http.ResponseWriter, r *http.Request
 					zap.String("type", msg.Type),
 				)
 				text := inboundText(msg)
+				// On the shared number each message belongs to the business that wrote to this
+				// person; unknown ones go to MarketFlow to ask, never to the platform's assistant.
+				tenantID := tenantID
+				if h.onSharedNumber(ctx, phoneNumberID) {
+					tenantID = h.pool.Resolve(ctx, msg.From, msg.Context.ID)
+					if suppression.IsStopReply(text) {
+						h.optOutShared(ctx, msg.From)
+					} else if tenantID == "" {
+						h.publishPoolInbound(phoneNumberID, msg, text, contactNames[msg.From])
+					}
+				}
 				// "Stop promotions" button or a STOP text: opt this number out of marketing.
 				h.handleStopReply(ctx, "whatsapp", msg.From, text, tenantID, "whatsapp_reply")
 				h.publishAssistantInbound(ctx, tenantID, phoneNumberID, msg, text, contactNames[msg.From])

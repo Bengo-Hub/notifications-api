@@ -51,6 +51,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/preferences"
 	"github.com/bengobox/notifications-api/internal/modules/rbac"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	templatesmod "github.com/bengobox/notifications-api/internal/modules/templates"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/tenantmerge"
@@ -418,6 +419,15 @@ func New(ctx context.Context) (*App, error) {
 	}
 	// Staff replies spend "Replies to customers" WhatsApp credits (owner, 12 November 2026).
 	whatsappInboxService := whatsappinbox.NewService(entClient, providerManager, whatsappInboxHub, natsConn, cfg.Events, log).WithCharger(creditsClient)
+	// A staff reply from the shared number makes its business the one the answer goes back to.
+	if redisClient != nil {
+		poolRouter := wapool.NewRouter(redisClient)
+		whatsappInboxService.WithSentHook(func(ctx context.Context, tenantID, phone, messageID string) {
+			if _, ok := providerManager.SharedPool(ctx, tenantID); ok {
+				poolRouter.Remember(ctx, phone, tenantID, messageID)
+			}
+		})
+	}
 	// Convert to ticket: ticketing-api owns tickets; the action shows only to tenants whose plan
 	// includes ticketing (subscriptions-api entitlement, cached, fail-open like every service).
 	if cfg.Services.TicketingAPI != "" {
@@ -453,6 +463,7 @@ func New(ctx context.Context) (*App, error) {
 	var engagementTracker *engagement.Tracker
 	if redisClient != nil {
 		webhookHandler.WithWhatsAppFallback(redisClient, natsConn, cfg.Events)
+		webhookHandler.WithSharedPool(wapool.NewRouter(redisClient))
 		engagementTracker = engagement.New(redisClient, natsConn, log)
 	}
 	webhookHandler.WithEngagement(engagementTracker)

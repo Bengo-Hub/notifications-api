@@ -38,6 +38,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/contacts"
 	"github.com/bengobox/notifications-api/internal/encryption"
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/platform/database"
 	"github.com/bengobox/notifications-api/internal/platform/events"
 	"github.com/bengobox/notifications-api/internal/platform/templates"
@@ -385,7 +386,7 @@ func main() {
 		if meta != nil {
 			chargeKey = fmt.Sprintf("n%d:a%d", meta.Sequence.Stream, attempt)
 		}
-		deliverErr := deliver(sendCtx, cfg, pm, emailGuardian, creditsClient, tr, dbPool, nilIfTyped(redisClient), &msg, rendered, chargeKey, logg)
+		deliverErr := deliver(sendCtx, cfg, pm, emailGuardian, creditsClient, tr, dbPool, nilIfTyped(redisClient), &msg, rendered, chargeKey, optOuts, logg)
 		if errors.Is(deliverErr, errSkippedNoSend) {
 			// Deliberately not sent (no valid/verified recipient, no SMS credit, no WhatsApp
 			// subscription/quota, etc.) — deliver() already logged the specific reason. Ack so
@@ -771,7 +772,7 @@ func isUnpaidSkip(err error) bool {
 	return errors.As(err, &se) && se.unpaid
 }
 
-func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg *emailGuard, cc *credits.Client, tr *tenantResolver, dbPool *pgxpool.Pool, rdb redis.UniversalClient, msg *messaging.Message, rendered, chargeKey string, logg *zap.Logger) (retErr error) {
+func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg *emailGuard, cc *credits.Client, tr *tenantResolver, dbPool *pgxpool.Pool, rdb redis.UniversalClient, msg *messaging.Message, rendered, chargeKey string, supp *suppression.Service, logg *zap.Logger) (retErr error) {
 	channel := strings.ToLower(msg.Channel)
 	preferred := ""
 	if p, ok := msg.Metadata["provider"].(string); ok {
@@ -1056,6 +1057,32 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// A platform-scope message that still goes from the tenant's own number (a sign-in code to
 		// its customer or staff) is charged to the tenant too: Meta bills that conversation, so the
 		// platform must not carry it (owner, 3 December 2026). See whatsAppTenantBilled.
+		// The shared number: a STOP there holds for every business on it, and each business has a
+		// daily cap so one cannot spend the number's quality rating. Both before any charge.
+		poolRouter := wapool.NewRouter(rdb)
+		pool, onPool := pm.SharedPool(ctx, waTenantID)
+		if onPool {
+			if svc, _ := credits.WhatsAppServiceForMessage(*msg); svc == credits.ServiceWhatsAppMarketing {
+				hashes := make([]string, len(msg.To))
+				for i, addr := range msg.To {
+					hashes[i] = optOutHash(msg.Channel, addr, "")
+				}
+				out, serr := supp.Suppressed(ctx, &wapool.OptOutTenant, msg.Channel, hashes, true)
+				if serr != nil {
+					return serr
+				}
+				if len(out) > 0 {
+					return skipped("this person replied STOP on the shared WhatsApp number")
+				}
+			}
+			ok, cerr := poolRouter.Allow(ctx, waTenantID, int64(max(len(msg.To), 1)), pool.DailyCap)
+			if cerr != nil {
+				return cerr
+			}
+			if !ok {
+				return skipped("the daily limit for the shared WhatsApp number is reached; it opens again tomorrow")
+			}
+		}
 		billing := whatsAppTenantBilled(msg, waTenantID, pm.PlatformID)
 		if billing != whatsAppBillNone && (!tenantResolved || tenantID == uuid.Nil) {
 			if billing != whatsAppBillTenantNeverBlock {
@@ -1126,6 +1153,10 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 				msg.Metadata = map[string]any{}
 			}
 			msg.Metadata[messaging.MetaSentMessageID] = id
+		}
+		if onPool && len(current.To) > 0 {
+			id, _ := current.Metadata[messaging.MetaSentMessageID].(string)
+			poolRouter.Remember(ctx, current.To[0], waTenantID, id)
 		}
 		if id, _ := current.Metadata[messaging.MetaSentMessageID].(string); id != "" && rdb != nil {
 			if next, ok := messaging.NextFallback(current); ok {
