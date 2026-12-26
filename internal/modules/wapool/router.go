@@ -28,6 +28,10 @@ type Config struct {
 	UseCases      []string `json:"use_cases"`
 	// DailyCap is the most messages one business may send from the number in a day; 0 is no cap.
 	DailyCap int64 `json:"daily_cap"`
+	// Intro is the general text an unknown sender gets; "" uses the default.
+	Intro string `json:"intro,omitempty"`
+	// AskDailyLimit is how often one unknown person is asked in a day; 0 uses the default.
+	AskDailyLimit int64 `json:"ask_daily_limit,omitempty"`
 }
 
 // OptOutTenant is the sender a STOP on the shared number is recorded under, so it holds for every

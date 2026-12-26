@@ -1,0 +1,124 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	eventslib "github.com/Bengo-Hub/shared-events"
+	serviceclient "github.com/Bengo-Hub/shared-service-client"
+	"github.com/google/uuid"
+	"github.com/nats-io/nats.go"
+	"go.uber.org/zap"
+
+	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
+	"github.com/bengobox/notifications-api/internal/http/handlers"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
+	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
+	"github.com/bengobox/notifications-api/internal/providers"
+	"github.com/bengobox/notifications-api/internal/providers/whatsapp"
+)
+
+const (
+	poolAskDurable    = "notifications-wa-pool-ask"
+	poolAskMaxDeliver = 4
+	poolAskTimeout    = 30 * time.Second
+)
+
+// startSharedPoolAsker answers unknown senders on the shared WhatsApp number. A message that
+// keeps failing is dropped after a few spaced tries; the person can write again.
+func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client, pm *providers.Manager,
+	inbox *whatsappinbox.Service, router *wapool.Router, marketflowURL, serviceKey string, log *zap.Logger) {
+	js, err := nc.JetStream()
+	if err != nil {
+		log.Warn("shared number asker not started", zap.Error(err))
+		return
+	}
+	crm := serviceclient.New(serviceclient.DefaultConfig(marketflowURL, "marketflow-api", log.Named("marketflow.client")))
+	asker := &wapool.Asker{
+		Router: router,
+		Log:    log.Named("whatsapp.shared_pool"),
+		Config: func(ctx context.Context) (wapool.Config, bool) {
+			row, err := client.ServiceConfig.Query().
+				Where(serviceconfig.ConfigKey(wapool.ConfigKey), serviceconfig.TenantIDIsNil()).
+				First(ctx)
+			if err != nil {
+				return wapool.Config{}, false
+			}
+			return wapool.ParseConfig(row.ConfigValue)
+		},
+		Lookup: func(ctx context.Context, phone, text, replyID string) (wapool.Answer, error) {
+			return lookupPoolBusiness(ctx, crm, serviceKey, phone, text, replyID)
+		},
+		Send: func(ctx context.Context, phoneNumberID, to, body string, metadata map[string]any) error {
+			s, err := pm.LoadPlatformMetaCredentials(ctx)
+			if err != nil {
+				return err
+			}
+			p := whatsapp.NewMetaCloudProvider(whatsapp.MetaCloudConfig{
+				AccessToken: s["access_token"], PhoneNumberID: phoneNumberID, APIVersion: s["api_version"],
+			})
+			if metadata == nil {
+				metadata = map[string]any{}
+			}
+			return p.SendWhatsApp(ctx, "", []string{to}, body, metadata)
+		},
+		Record: func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound) error {
+			return inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
+		},
+		Name: func(ctx context.Context, tenantID uuid.UUID) string {
+			t, err := client.Tenant.Get(ctx, tenantID)
+			if err != nil {
+				return ""
+			}
+			return t.Name
+		},
+	}
+
+	eventslib.SubscribeQueueWithRebind(log, js, "notifications", handlers.SubjectWhatsAppPoolInbound, poolAskDurable,
+		func(msg *nats.Msg) {
+			m, err := wapool.ParseInbound(msg.Data)
+			if err != nil {
+				log.Warn("dropping a malformed shared number message", zap.Error(err))
+				_ = msg.Ack()
+				return
+			}
+			hctx, cancel := context.WithTimeout(ctx, poolAskTimeout)
+			defer cancel()
+			if err := asker.Handle(hctx, m); err != nil {
+				log.Warn("shared number message will be retried", zap.Error(err))
+				delay := 10 * time.Second
+				if md, mdErr := msg.Metadata(); mdErr == nil && md.NumDelivered > 1 {
+					delay *= time.Duration(md.NumDelivered * md.NumDelivered)
+				}
+				_ = msg.NakWithDelay(delay)
+				return
+			}
+			_ = msg.Ack()
+		},
+		nats.Durable(poolAskDurable),
+		nats.AckExplicit(),
+		nats.DeliverNew(),
+		nats.MaxDeliver(poolAskMaxDeliver),
+		nats.AckWait(poolAskTimeout+15*time.Second),
+		nats.ManualAck(),
+	)
+}
+
+// lookupPoolBusiness asks MarketFlow, which owns contacts, which business the sender means.
+func lookupPoolBusiness(ctx context.Context, sc *serviceclient.Client, serviceKey, phone, text, replyID string) (wapool.Answer, error) {
+	var out wapool.Answer
+	resp, err := sc.Post(ctx, "/api/v1/internal/whatsapp/pool-ask",
+		map[string]string{"phone": phone, "text": text, "reply_id": replyID},
+		map[string]string{"X-API-Key": serviceKey})
+	if err != nil {
+		return out, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return out, fmt.Errorf("pool-ask answered %d", resp.StatusCode)
+	}
+	err = resp.DecodeJSON(&out)
+	return out, err
+}
