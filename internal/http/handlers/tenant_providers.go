@@ -17,6 +17,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
 	"github.com/bengobox/notifications-api/internal/ent/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/credits"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 	"github.com/bengobox/notifications-api/internal/providers"
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatecat"
 )
@@ -306,10 +307,16 @@ func (h *TenantProviders) GetProviderSettings(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// An outlet can hold its own WhatsApp number: with one picked, show that outlet's connection.
+	outletID := ""
+	if providerType == "whatsapp" {
+		outletID, _ = outletview.Picked(r)
+	}
+
 	settings, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(""),
+			providersetting.OutletIDEQ(outletID),
 			providersetting.ProviderType(providerType),
 			providersetting.ProviderName(providerName),
 			providersetting.IsActive(true),
