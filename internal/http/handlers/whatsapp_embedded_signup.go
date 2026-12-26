@@ -20,6 +20,7 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/providers"
 	pcfg "github.com/bengobox/notifications-api/internal/providers/config"
 	"github.com/bengobox/notifications-api/internal/providers/whatsapp"
@@ -79,6 +80,8 @@ type WhatsAppEmbeddedSignupHandler struct {
 	linkedElsewhere func(ctx context.Context, tenantID, phoneNumberID, wabaID string) (bool, error)
 	// sharedNumber reports whether the tenant sends from the shared number.
 	sharedNumber func(ctx context.Context, tenantID string) bool
+	// sharedConfig is the platform's shared number setting; false when none is set up.
+	sharedConfig func(ctx context.Context) (wapool.Config, bool)
 	// sharedUse reports whether the phone number ID or WhatsApp account ID is also saved on another
 	// tenant or on the platform tier, so Disconnect leaves it registered and subscribed on Meta.
 	sharedUse func(ctx context.Context, tenantID, phoneNumberID, wabaID string) (phoneShared, wabaShared bool, err error)
@@ -152,6 +155,7 @@ func NewWhatsAppEmbeddedSignupHandler(client *ent.Client, log *zap.Logger, pm *p
 		_, ok := pm.SharedPool(ctx, tenantID)
 		return ok
 	}
+	h.sharedConfig = h.loadSharedConfig
 	return h
 }
 

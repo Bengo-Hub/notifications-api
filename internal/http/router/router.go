@@ -387,6 +387,10 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 						wa.Post("/reregister", whatsappEmbeddedSignup.Reregister)
 						// The number's live Cloud API state, for the settings page.
 						wa.Get("/registration", whatsappEmbeddedSignup.RegistrationStatus)
+						// The number several businesses share belongs to no tenant, so it is checked
+						// and put to work here (platform owners only).
+						wa.Get("/shared-number", whatsappEmbeddedSignup.SharedNumber)
+						wa.Post("/shared-number/activate", whatsappEmbeddedSignup.ActivateSharedNumber)
 						// In-app re-verification (platform owners only): send a code by SMS or
 						// voice, then verify it, which also registers the number again.
 						wa.Post("/verification/request", whatsappEmbeddedSignup.RequestVerificationCode)
