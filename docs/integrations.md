@@ -703,6 +703,8 @@ A tenant's number can be connected two ways. Embedded Signup stays the normal pa
 
 Use Embedded Signup when the tenant has, or can create, its own business portfolio; its own name shows in chats once it verifies that business with Meta, and its sending limits grow with its own verification. Use the managed link when we run the account for the tenant inside our verified portfolio, so it starts with our verification and our payment method.
 
+Linking makes several calls to Meta and can take more than 20 seconds. The server's `HTTP_WRITE_TIMEOUT` (default 90s) must stay longer than the ingress 60s, or a link that succeeded answers 502 in the browser.
+
 Steps in WhatsApp Manager (Business Settings of the Codevertex Africa Limited portfolio):
 
 1. Create a new WhatsApp account inside the verified portfolio, named after the tenant.

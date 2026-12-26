@@ -93,7 +93,7 @@ type HTTPConfig struct {
 	Host           string        `envconfig:"HTTP_HOST" default:"0.0.0.0"`
 	Port           int           `envconfig:"HTTP_PORT" default:"4004"`
 	ReadTimeout    time.Duration `envconfig:"HTTP_READ_TIMEOUT" default:"15s"`
-	WriteTimeout   time.Duration `envconfig:"HTTP_WRITE_TIMEOUT" default:"15s"`
+	WriteTimeout   time.Duration `envconfig:"HTTP_WRITE_TIMEOUT" default:"90s"` // longer than the ingress 60s, or a slow success answers 502
 	IdleTimeout    time.Duration `envconfig:"HTTP_IDLE_TIMEOUT" default:"60s"`
 	TLSCertFile    string        `envconfig:"HTTP_TLS_CERT_FILE"`
 	TLSKeyFile     string        `envconfig:"HTTP_TLS_KEY_FILE"`
