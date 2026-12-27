@@ -1,0 +1,20 @@
+{{ define "content" }}
+  <p>Hello {{ or .name "there" }},</p>
+  <h2>Your order was changed</h2>
+  <p>The outlet changed the items of your order <strong>{{ .order_number }}</strong>.</p>
+
+  <div style="background:#f3f4f6; padding:16px; border-radius:6px; margin:16px 0;">
+    {{ if .removed }}<strong>Taken off:</strong> {{ .removed }}<br/>{{ end }}
+    {{ if .added }}<strong>Added:</strong> {{ .added }}<br/>{{ end }}
+    <strong>New total:</strong> {{ .total_amount }}
+  </div>
+
+  <p>{{ .balance_note }}</p>
+
+  {{ if .order_link }}
+  <p>
+    <a class="button" href="{{ .order_link }}">View Order</a>
+  </p>
+  {{ end }}
+  <p class="muted">Did you not ask for this change? Please contact the outlet.</p>
+{{ end }}

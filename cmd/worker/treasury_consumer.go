@@ -105,7 +105,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 				"reference_type": payload["reference_type"],
 				"reference_id":   payload["reference_id"],
 				"reason":         payload["reason"],
-				"action_link":    fmt.Sprintf("%s/payments", serviceURL("NOTIFICATIONS_TREASURY_APP_URL", tenantWebsite)),
+				// No link: treasury's payments page is for staff, and this goes to the customer.
 			}
 		},
 	},
@@ -338,6 +338,11 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			return
 		}
 
+		if orderingOwnsRefundMessage(eventType, payload) {
+			_ = m.Ack()
+			return
+		}
+
 		mapping, ok := treasuryMappings[eventType]
 		if !ok {
 			logg.Debug("treasury event: unhandled type, skipping", zap.String("type", eventType))
@@ -480,7 +485,7 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 				Metadata: messaging.EventOutlet(map[string]any{
 					"subject": mapping.EmailSubject,
 				}, payload),
-				IdempotencyKey: fmt.Sprintf("treasury-%s-%s", eventType, aggregateID),
+				IdempotencyKey: treasuryMessageKey(eventType, aggregateID, payload),
 			}
 			targets := fanOutTargets(ctx, gate, templateChannels, tenantID, mapping.TemplateID, recipients)
 			sentChannels := publishFanOut(ctx, nc, cfg, base, targets, logg)

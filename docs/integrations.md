@@ -253,12 +253,12 @@ days in Redis (in the process when Redis is down), so only a change of state sen
 - Delivery ETA notifications
 - Loyalty point notifications
 
-**Events Consumed**:
-- `cafe.order.created` - Send order confirmation
-- `cafe.order.status.changed` - Send status update
-- `cafe.order.ready` - Notify customer order ready
-- `cafe.delivery.assigned` - Send delivery ETA
-- `cafe.loyalty.points_awarded` - Send loyalty notification
+**Events Consumed** (`ordering.order.>`, mapping `orderMappings` in `cmd/worker/order_consumer.go`): `created`, `confirmed`, `ready`, `for_pickup`, `out_for_delivery`, `delivered`, `completed`, `cancelled`, `scheduled`, `items_changed` and `refund_paid` reach the customer. `awaiting_acceptance` and `confirmed` alert the business, `delivery_failed` alerts its staff.
+
+**Changed orders and refunds (28 December 2026)**, `cmd/worker/order_money_messages.go`:
+- `ordering.order.items_changed` sends `ordering/order_changed`: what was taken off and added, the new total, and what that means for the money (refund, store credit, still to pay, nothing). Once per change (`revision`); the event that follows when the balance is paid is not a second message.
+- `ordering.order.refund_paid` sends `ordering/order_refunded` when the money has gone out, with the amount of that refund, once per refund (`transaction_id`). `ordering.order.refunded` sends nothing: staff may still have to send the money.
+- `treasury.refund.completed` of an online order (`reference_type` `order`) sends nothing here, because ordering tells that customer. Other refunds are sent once per refund and carry no link; the link used to open treasury's staff page.
 
 **Events Published**: None
 
@@ -266,11 +266,6 @@ days in Redis (in the process when Redis is down), so only a change of state sen
 - `GET /api/v1/orders/{id}` - Fetch order details for template
 
 **Delivery details in the order placed email (2026-10-18)**: `ordering.order.created` carries flat `delivery_*` keys for delivered orders (`delivery_address`, `delivery_fee`, `delivery_free`, `delivery_area`, `delivery_method` zone or per_km, `delivery_distance_km`, `delivery_distance_type`, `delivery_eta_minutes`, `delivery_needs_confirmation`). `cmd/worker/order_delivery_details.go` turns them into template values and `templates/email/ordering/order_placed.html` prints a "Delivery details" block; when `delivery_needs_confirmation` is set (a distance-priced fee outside the named areas, tenant policy in logistics) it asks the customer to check the address and fee and to reply before dispatch. Pickup and dine-in orders show no block. WhatsApp is unchanged: the approved `ordering_order_received_v1_btn` template has fixed parameters, so a WhatsApp delivery block needs a new Meta template first.
-
-**Template Mapping**:
-- `order_created` → `order_confirmation_email` template
-- `order_status_changed` → `order_status_update` template
-- `order_ready` → `order_ready_sms` template
 
 ### POS Service
 

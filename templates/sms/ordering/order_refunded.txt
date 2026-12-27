@@ -1,0 +1,1 @@
+{{ or .brand_name "Your order" }}: your refund of {{ .amount }} for order {{ .order_number }} has been sent.

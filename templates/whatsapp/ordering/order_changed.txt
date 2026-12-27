@@ -1,0 +1,9 @@
+Hi {{ or .name "there" }},
+
+The outlet changed the items of your order *{{ .order_number }}*.
+{{ if .removed }}
+Taken off: {{ .removed }}{{ end }}{{ if .added }}
+Added: {{ .added }}{{ end }}
+New total: {{ .total_amount }}
+
+{{ .balance_note }}

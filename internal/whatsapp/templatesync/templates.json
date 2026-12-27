@@ -102,6 +102,17 @@
     ]
   },
   {
+    "name": "ordering_order_changed_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/ordering/order_changed.txt (link as a URL button)",
+    "body": "Hi {{1}},\n\nThe outlet changed the items of your order *{{2}}*.\n\nNew total: {{3}}\nBalance: {{4}}\n\nThe order page shows the current items and the payment status of this order.",
+    "example": ["Amina", "#ULC-2299", "KES 1,600", "KES 200 to pay"],
+    "buttons": [
+      {"type": "URL", "text": "View Order", "url": "https://ordering.codevertexafrica.com/{{1}}", "example": ["codevertex-demo/orders/guest/f2e6121d-bead-41ad-95ed-b74655a3d45c"]}
+    ]
+  },
+  {
     "name": "ordering_order_refunded_v3",
     "category": "UTILITY",
     "language": "en_US",

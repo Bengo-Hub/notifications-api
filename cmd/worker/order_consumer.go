@@ -75,6 +75,9 @@ type orderNotificationMapping struct {
 	// "completed"); since the state machine also allows delivered→completed, an order
 	// can emit both events — the shared "review" scope ensures only one review email.
 	IdempotencyScope string
+	// IdempotencyField names the event field that sets apart messages of one kind that can repeat
+	// for an order (orderMessageKey).
+	IdempotencyField string
 	// WhatsAppTemplate, when non-empty, is the Meta-approved template name (see
 	// internal/whatsapp/templatesync/templates.json) used for this notification's WhatsApp
 	// send instead of the freeform text render. Meta only allows freeform business-initiated
@@ -467,26 +470,39 @@ var orderMappings = map[string]orderNotificationMapping{
 			}
 		},
 	},
-	"ordering.order.refunded": {
-		TemplateID:   "ordering/order_refunded",
-		EmailSubject: "Your refund has been processed",
-		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
-			return map[string]interface{}{
-				"name":         data["customer_name"],
-				"order_number": data["order_number"],
-				"amount":       formatMoney(data["total_amount"], data["currency"]),
-				"currency":     data["currency"],
-				"reason":       data["reason"],
-				"order_link":   orderLink(data, orderAppURL),
+	// The outlet changed the items of a placed order. The event goes out again when the balance of a
+	// change is paid, with the same revision, so that is not a second message.
+	"ordering.order.items_changed": {
+		TemplateID:             "ordering/order_changed",
+		EmailSubject:           "Your order was changed",
+		DataBuilder:            itemsChangedData,
+		IdempotencyField:       "revision",
+		WhatsAppButtonTemplate: "ordering_order_changed_v1_btn",
+		WhatsAppLinkKey:        "order_link",
+		WhatsAppParams: func(d map[string]interface{}) []string {
+			return []string{
+				waParam(d["name"], "there"),
+				waParam(d["order_number"], "your order"),
+				waParam(d["total_amount"], "-"),
+				waParam(d["balance_short"], "-"),
+				waParam(d["order_link"], ""),
 			}
 		},
+	},
+	// The money of a refund went out. ordering.order.refunded is not mapped on purpose: it says that
+	// staff refunded the order, and the money may still have to be sent from the till.
+	"ordering.order.refund_paid": {
+		TemplateID:       "ordering/order_refunded",
+		EmailSubject:     "Your refund has been sent",
+		DataBuilder:      refundPaidData,
+		IdempotencyField: "transaction_id",
 		WhatsAppTemplate: "ordering_order_refunded_v3",
 		WhatsAppParams: func(d map[string]interface{}) []string {
 			return []string{
 				waParam(d["name"], "there"),
 				waParam(d["amount"], "-"),
 				waParam(d["order_number"], "your order"),
-				waParam(d["reason"], "Not specified"),
+				waParam(d["reason"], "As agreed with the outlet"),
 			}
 		},
 	},
@@ -499,7 +515,6 @@ var orderMappings = map[string]orderNotificationMapping{
 				"order_number":  data["order_number"],
 				"scheduled_for": formatEventTime(data["scheduled_for"]),
 				"total_amount":  formatMoney(data["total_amount"], data["currency"]),
-				"currency":      data["currency"],
 				"order_link":    orderLink(data, orderAppURL),
 			}
 		},
@@ -663,14 +678,7 @@ func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 
 		orderID, _ := evtData["order_id"].(string)
 
-		// Build the idempotency key. By default it is per-event-type so distinct
-		// notifications for the same order don't collide. Mappings that set an
-		// IdempotencyScope (e.g. the review email, emitted on BOTH delivered and
-		// completed) share a single key so the email is sent at most once per order.
-		idempotencyKey := fmt.Sprintf("order-%s-%s", evtType, orderID)
-		if mapping.IdempotencyScope != "" {
-			idempotencyKey = fmt.Sprintf("order-%s-%s", mapping.IdempotencyScope, orderID)
-		}
+		idempotencyKey := orderMessageKey(mapping, evtType, orderID, evtData)
 
 		// Expose the tenant slug to DataBuilders so order/review links can target the
 		// tenant-scoped public guest order page ({app}/{slug}/orders/guest/{id}).
