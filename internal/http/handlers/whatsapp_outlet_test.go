@@ -110,6 +110,7 @@ func TestTenantProviderRoutesAreGuarded(t *testing.T) {
 		{http.MethodGet, "/providers/settings", "read"},
 		{http.MethodPost, "/providers/select", "manage"},
 		{http.MethodPost, "/providers/settings", "manage"},
+		{http.MethodDelete, "/providers/settings", "manage"},
 		{http.MethodPost, "/providers/test", "manage"},
 	} {
 		asked = ""
@@ -260,8 +261,9 @@ func TestOutletNumbersAreSeparate(t *testing.T) {
 	}
 }
 
-// Saving WhatsApp settings with an outlet picked leaves the business's own alone, and email
-// settings stay the business's. The outlet's test send is logged under it.
+// Settings saved with an outlet picked leave the business's alone, on every channel an outlet can
+// have; push stays the business's. Removing the outlet's email account brings the business's back.
+// The outlet's test send is logged under it.
 func TestSaveSettingsAndTestLogForAnOutlet(t *testing.T) {
 	db := testdb.Open(t)
 	ctx := context.Background()
@@ -276,13 +278,63 @@ func TestSaveSettingsAndTestLogForAnOutlet(t *testing.T) {
 	}
 	save(`{"provider_type":"whatsapp","provider_name":"meta_cloud","settings":{"api_version":"v25.0"}}`, "")
 	save(`{"provider_type":"whatsapp","provider_name":"meta_cloud","settings":{"api_version":"v27.0"}}`, nookOutlet)
-	save(`{"provider_type":"email","provider_name":"smtp","settings":{"host":"smtp.loft.test"}}`, nookOutlet)
-	var got []string
-	for _, r := range db.Client.ProviderSetting.Query().Order(providersetting.ByOutletID(), providersetting.ByKey()).AllX(ctx) {
-		got = append(got, r.OutletID+"/"+r.Key+"="+r.Value)
+	save(`{"provider_type":"email","provider_name":"smtp","settings":{"host":"smtp.loft.test","from":"hello@loft.test"}}`, "")
+	save(`{"provider_type":"email","provider_name":"smtp","settings":{"host":"smtp.nook.test"}}`, nookOutlet)
+	save(`{"provider_type":"sms","provider_name":"africastalking","settings":{"from":"NOOK"}}`, nookOutlet)
+	save(`{"provider_type":"push","provider_name":"fcm","settings":{"web_app_id":"app"}}`, nookOutlet)
+	saved := func() string {
+		var got []string
+		for _, r := range db.Client.ProviderSetting.Query().Order(providersetting.ByOutletID(), providersetting.ByProviderType(), providersetting.ByKey()).AllX(ctx) {
+			got = append(got, r.OutletID+"/"+r.ProviderType+"."+r.Key+"="+r.Value)
+		}
+		return strings.Join(got, " ")
 	}
-	if want := "/api_version=v25.0 /host=smtp.loft.test " + nookOutlet + "/api_version=v27.0"; strings.Join(got, " ") != want {
-		t.Fatalf("saved %v, want %s", got, want)
+	business := "/email.from=hello@loft.test /email.host=smtp.loft.test /push.web_app_id=app /whatsapp.api_version=v25.0"
+	if got, want := saved(), business+" "+nookOutlet+"/email.host=smtp.nook.test "+nookOutlet+"/sms.from=NOOK "+nookOutlet+"/whatsapp.api_version=v27.0"; got != want {
+		t.Fatalf("saved %s, want %s", got, want)
+	}
+
+	const smtp = "/providers/settings?provider_type=email&provider_name=smtp"
+	read := func() (inherited, from string) {
+		w := httptest.NewRecorder()
+		h.GetProviderSettings(w, outletRequest(http.MethodGet, smtp, "", nookOutlet))
+		var out struct {
+			From      string            `json:"inherited_from"`
+			Effective map[string]string `json:"effective"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("read: %d %s", w.Code, w.Body.String())
+		}
+		if out.Effective["host"] != "" {
+			t.Fatalf("the business's mail server is shown to the outlet: %v", out.Effective)
+		}
+		return out.From, out.Effective["from"]
+	}
+	if inherited, _ := read(); inherited != "" {
+		t.Fatalf("the outlet's own account is reported as inherited from %q", inherited)
+	}
+	w := httptest.NewRecorder()
+	h.ResetProviderSettings(w, outletRequest(http.MethodDelete, smtp, "", nookOutlet))
+	if want := business + " " + nookOutlet + "/sms.from=NOOK " + nookOutlet + "/whatsapp.api_version=v27.0"; w.Code != http.StatusOK || saved() != want {
+		t.Fatalf("after removing: %d, saved %s, want %s", w.Code, saved(), want)
+	}
+	if inherited, from := read(); inherited != "business" || from != "hello@loft.test" {
+		t.Fatalf("after removing, the outlet uses %q sending as %q", inherited, from)
+	}
+	w = httptest.NewRecorder()
+	h.ResetProviderSettings(w, outletRequest(http.MethodDelete, "/providers/settings?provider_type=whatsapp&provider_name=meta_cloud", "", nookOutlet))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("a WhatsApp number was removed without disconnecting it: %d", w.Code)
+	}
+
+	// An outlet the business does not have is refused, not saved where no send looks.
+	h.WithOutlets(func(context.Context, string, string) (cache.OutletBranding, error) {
+		return cache.OutletBranding{}, errors.New("no such outlet")
+	})
+	w = httptest.NewRecorder()
+	h.SaveProviderSettings(w, outletRequest(http.MethodPost, "/providers/settings", `{"provider_type":"email","provider_name":"smtp","settings":{"host":"x.test"}}`, strayOutlet))
+	if w.Code != http.StatusConflict {
+		t.Fatalf("an unknown outlet's settings were saved: %d", w.Code)
 	}
 
 	h.recordWhatsAppTest(ctx, "t1", nookOutlet, "254700000000", map[string]any{"message_id": "wamid.1", "phone_number_id": "NOOK"})

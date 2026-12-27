@@ -838,12 +838,13 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// A tenant that sends from a no-reply address can name where replies go (its own email
 		// settings, reply_to), e.g. Hadia: no-reply@hadiafrica.com, replies to info@hadiafrica.com.
 		if replyTo == "" && msg.EffectiveSenderScope() != messaging.SenderScopePlatform {
-			replyTo = pm.EmailReplyTo(ctx, providerTenantID)
-		}
-		// An outlet that sends as itself through the platform's server is answered at its own
-		// contact address, not at the server's no-reply one.
-		if replyTo == "" && ownOutlet && strings.Contains(outlet.Email, "@") {
-			replyTo = outlet.Email
+			// An outlet that sends as itself is answered at its own contact address before the
+			// business's, whichever account carries the email.
+			contact := ""
+			if ownOutlet {
+				contact = outlet.Email
+			}
+			replyTo = pm.EmailReplyTo(ctx, providerTenantID, contact)
 		}
 		// Optional attachments (e.g. payslip PDFs the ERP sends on erp.email.requested).
 		var atts []email.Attachment
@@ -897,14 +898,6 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		}
 		eg.WaitForSlot(ctx, 20*time.Second)
 
-		// Circuit breaker: a tenant provider whose credentials recently failed auth is
-		// skipped entirely — every attempt is a doomed AUTH against the SMTP host, and
-		// bursts of failed logins trip the provider's abuse detection (Zoho 550 5.4.6).
-		if providerTenantID != pm.PlatformID && eg.ProviderCoolingDown(providerTenantID) {
-			providerTenantID = pm.PlatformID
-			preferred = ""
-		}
-
 		// Real text/plain alternative, not "" — every email this worker sent
 		// was HTML-only with no multipart/alternative part at all, a real
 		// spam signal found in the 2026-08-19 deliverability audit.
@@ -937,40 +930,37 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// A ticket email answers the customer's thread (In-Reply-To and References), so their
 		// reply comes back to the same ticket; messages without thread fields get neither header.
 		ctx = withEmailThread(ctx, msg.Metadata)
-		emailProv, _ := pm.GetEmailProvider(ctx, providerTenantID, preferred)
-		err := emailProv.SendEmail(ctx, fromOverride, validTo, msg.Cc, outboundBcc, replyTo, subject, rendered, plainTextBody, atts)
-		if err != nil {
-			if providerTenantID != pm.PlatformID && isAuthFailureError(err) {
-				eg.CoolProvider(providerTenantID, 30*time.Minute)
+		// The outlet's own account, the business's, then the platform's: each is tried once, and the
+		// first failure is the one reported.
+		var firstErr error
+		bcc := outboundBcc
+		for _, route := range openRoutes(emailRoutes(ctx, pm, providerTenantID, preferred), eg.ProviderCoolingDown) {
+			emailProv, err := pm.GetEmailProvider(route.ctx, route.tenantID, route.preferred)
+			if err == nil {
+				err = emailProv.SendEmail(route.ctx, fromOverride, validTo, msg.Cc, bcc, replyTo, subject, rendered, plainTextBody, atts)
 			}
-			logg.Warn("tenant email delivery failed, trying platform fallback",
-				zap.String("tenant_id", msg.TenantID),
-				zap.String("provider", emailProv.Name()),
-				zap.Error(err),
-			)
-			// Fallback to platform provider if tenant provider fails
-			if providerTenantID != pm.PlatformID {
-				platformProv, pErr := pm.GetEmailProvider(ctx, pm.PlatformID, "")
-				if pErr == nil {
-					if fbErr := platformProv.SendEmail(ctx, fromOverride, validTo, msg.Cc, msg.Bcc, replyTo, subject, rendered, plainTextBody, atts); fbErr == nil {
-						logg.Info("email sent via platform fallback",
-							zap.String("provider", platformProv.Name()),
-							zap.String("template", msg.TemplateID),
-							zap.Int("recipients", len(validTo)),
-						)
-						return nil
-					}
-				}
+			if err == nil {
+				logg.Info("email sent", zap.String("provider", emailProv.Name()), zap.String("account", route.owner),
+					zap.Bool("fallback", firstErr != nil), zap.String("template", msg.TemplateID), zap.Int("recipients", len(validTo)))
+				return nil
 			}
-			// Hard bounce (550 5.1.x) on a single recipient → suppress it so we stop sending
-			// to a known-bad mailbox (protects sender reputation; not for 5.4.6 rate errors).
-			if isPermanentRecipientError(err) && len(validTo) == 1 {
-				eg.Suppress(validTo[0], 30*24*time.Hour)
+			if route.owner != providers.OwnerPlatform && isAuthFailureError(err) {
+				eg.CoolProvider(route.key, 30*time.Minute)
 			}
-			return err
+			logg.Warn("email delivery failed on this account",
+				zap.String("tenant_id", msg.TenantID), zap.String("account", route.owner), zap.Error(err))
+			if firstErr == nil {
+				firstErr = err
+			}
+			// A retry leaves out the platform's oversight copy, in case that address was refused.
+			bcc = msg.Bcc
 		}
-		logg.Info("email sent", zap.String("provider", emailProv.Name()), zap.String("template", msg.TemplateID), zap.Int("recipients", len(validTo)))
-		return nil
+		// Hard bounce (550 5.1.x) on a single recipient → suppress it so we stop sending
+		// to a known-bad mailbox (protects sender reputation; not for 5.4.6 rate errors).
+		if isPermanentRecipientError(firstErr) && len(validTo) == 1 {
+			eg.Suppress(validTo[0], 30*24*time.Hour)
+		}
+		return firstErr
 
 	case "sms":
 		smsProv, _ := pm.GetSMSProvider(ctx, providerTenantID, preferred)
@@ -1020,7 +1010,13 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		}
 		defer refundOnFailure(ctx, cc, logg, &retErr, dec, tenantID, credits.ServiceSMS, chargeKey)
 
-		if err := smsProv.SendSMS(ctx, cfg.Providers.DefaultSMSSender, msg.To, rendered); err != nil {
+		// The sender ID the outlet or business saved, else the platform's default (GetSMSProvider).
+		// The default used to be passed here, so a saved sender ID was never used.
+		smsFrom := ""
+		if providerTenantID == pm.PlatformID {
+			smsFrom = cfg.Providers.DefaultSMSSender
+		}
+		if err := smsProv.SendSMS(ctx, smsFrom, msg.To, rendered); err != nil {
 			return err
 		}
 		logg.Info("sms sent", zap.String("provider", smsProv.Name()), maskedTo(msg),

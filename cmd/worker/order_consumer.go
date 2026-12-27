@@ -716,7 +716,7 @@ func startOrderConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamCon
 			SenderScope:    messaging.SenderScopeTenant,
 			Target:         messaging.TargetCustomer,
 			Data:           msgData,
-			Metadata:       metadata,
+			Metadata:       messaging.EventOutlet(metadata, evtData),
 			IdempotencyKey: idempotencyKey,
 		}
 		targets := fanOutTargets(ctx, gate, templateChannels, evtTenantID, mapping.TemplateID, recipients)

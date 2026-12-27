@@ -117,7 +117,7 @@ func sendRefundNotice(ctx context.Context, nc *nats.Conn, cfg *config.Config, ga
 				"message": message,
 				"details": payload["details"],
 			},
-			Metadata:       map[string]any{"subject": firstNonEmpty(title, "Customer refund")},
+			Metadata:       messaging.EventOutlet(map[string]any{"subject": firstNonEmpty(title, "Customer refund")}, payload),
 			IdempotencyKey: fmt.Sprintf("treasury-refund-notice-%s-%s", refundID, r.Key),
 		}
 		targets := fanOutTargets(ctx, gate, templateChannels, tenantID, refundNoticeTemplate, r.Targets)

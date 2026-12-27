@@ -76,10 +76,10 @@ func sendBusinessDeliveryFailedAlert(ctx context.Context, nc *nats.Conn, cfg *co
 		Target:      messaging.TargetStaff,
 		To:          []string{ti.ContactEmail},
 		Data:        data,
-		Metadata: map[string]interface{}{
+		Metadata: messaging.EventOutlet(map[string]interface{}{
 			"subject":    fmt.Sprintf("Delivery problem on order %s", label),
 			"service_id": "ordering",
-		},
+		}, evtData),
 		RequestID:      uuid.New().String(),
 		IdempotencyKey: deliveryFailedIdempotencyKey(evtData, orderID),
 		QueuedAt:       time.Now(),

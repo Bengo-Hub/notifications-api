@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	pcfg "github.com/bengobox/notifications-api/internal/providers/config"
@@ -17,12 +18,105 @@ import (
 // at login. Resolution below picks one tier for the account (host + credentials) and only lets a
 // tenant override presentation values (sender address, sender ID) on the platform account.
 
+// SharedAccount describes an account used from the tier above (an outlet's business, then the
+// platform) until a tenant or outlet brings its own. A scope owns the account once it saved a value
+// for AccountKey; until then it may only set the Presentation keys (sender address or ID) on top.
+type SharedAccount struct {
+	AccountKey   string
+	Presentation []string
+}
+
+// SharedAccounts are the providers ("channel/provider") resolved that way. WhatsApp is not one: a
+// tenant without its own number is never sent through the platform tier's.
+var SharedAccounts = map[string]SharedAccount{
+	"email/smtp":         {AccountKey: "host", Presentation: []string{"from", "reply_to"}},
+	"email/brevo":        {AccountKey: "api_key", Presentation: []string{"sender_email", "sender_name", "from", "reply_to"}},
+	"sms/africastalking": {AccountKey: "api_key", Presentation: []string{"from"}},
+}
+
+// Whose account a send uses.
+const (
+	OwnerOutlet   = "outlet"
+	OwnerBusiness = "business"
+	OwnerPlatform = "platform"
+)
+
+// SenderAccount is whose account a send goes out from, and the address or sender ID it shows.
+type SenderAccount struct {
+	Owner string
+	From  string
+}
+
+// SenderAccount works out the account a send for tenantID, and the outlet ctx carries, uses on a
+// shared-account provider. It is empty for any other provider.
+func (m *Manager) SenderAccount(ctx context.Context, tenantID, channel, provider string) SenderAccount {
+	var (
+		own bool
+		out SenderAccount
+	)
+	switch channel + "/" + provider {
+	case "email/smtp":
+		a := m.smtpAccount(ctx, tenantID)
+		own, out.From = a.Own, a.From
+	case "email/brevo":
+		var s pcfg.Settings
+		s, own = m.brevoAccount(ctx, tenantID)
+		out.From = firstNonEmpty(s["sender_email"], s["from"], m.cfg.DefaultEmailSender)
+	case "sms/africastalking":
+		var s pcfg.Settings
+		s, own = m.smsAccount(ctx, tenantID)
+		out.From = firstNonEmpty(s["from"], m.cfg.DefaultSMSSender)
+	default:
+		return SenderAccount{}
+	}
+	switch {
+	case own && m.OutletHasAccount(ctx, tenantID, channel, provider):
+		out.Owner = OwnerOutlet
+	case own && tenantID != m.PlatformID:
+		out.Owner = OwnerBusiness
+	default:
+		out.Owner = OwnerPlatform
+	}
+	return out
+}
+
+// smtpAccount is the SMTP account in force: a tenant's or outlet's own as a whole, else the
+// platform's (DB, then env); never the platform's credentials against a tenant's host. A localhost
+// tenant host outside development counts as unconfigured.
+func (m *Manager) smtpAccount(ctx context.Context, tenantID string) smtpAccount {
+	tenantOwn, platform, merged := m.scopedSettings(ctx, tenantID, "email", "smtp")
+	return resolveSMTP(tenantOwn, platform, merged, smtpAccount{
+		Host:     m.cfg.SMTPHost,
+		Port:     strconv.Itoa(m.cfg.SMTPPort),
+		Username: m.cfg.SMTPUsername,
+		Password: m.cfg.SMTPPassword,
+		From:     m.cfg.SMTPFrom,
+		StartTLS: boolToStr(m.cfg.SMTPStartTLS),
+	}, m.env == "development")
+}
+
+// brevoAccount is the Brevo account in force, and whether it is the tenant's or outlet's own.
+func (m *Manager) brevoAccount(ctx context.Context, tenantID string) (pcfg.Settings, bool) {
+	tenantOwn, platform, merged := m.scopedSettings(ctx, tenantID, "email", "brevo")
+	return resolveKeyedAccount(tenantOwn, platform, merged, "api_key", nil,
+		[]string{"sender_email", "sender_name", "from"}, map[string]string{"api_key": m.cfg.BrevoAPIKey})
+}
+
+// smsAccount is the Africa's Talking account in force, and whether it is the tenant's or outlet's
+// own. The username belongs to the API key's account, so they resolve together; the sender ID may
+// be the tenant's own on the platform account (registered there).
+func (m *Manager) smsAccount(ctx context.Context, tenantID string) (pcfg.Settings, bool) {
+	tenantOwn, platform, merged := m.scopedSettings(ctx, tenantID, "sms", "africastalking")
+	return resolveKeyedAccount(tenantOwn, platform, merged, "api_key", []string{"username"}, []string{"from"},
+		map[string]string{"api_key": m.cfg.AfricasTalkingKey, "username": m.cfg.AfricasTalkingUsername})
+}
+
 // scopedSettings returns the settings a tenant saved itself and the platform's, separately.
 // merged is the loader's key-by-key merge, used to honour platform-managed (forced) values.
 // When ctx carries an outlet (see outlet_scope.go), tenantOwn is that outlet's own account, or
-// the tenant's for an outlet that inherits, and merged is read for the outlet too.
+// the tenant's for an outlet without one, and merged is read for the outlet too.
 func (m *Manager) scopedSettings(ctx context.Context, tenantID, channel, provider string) (tenantOwn, platform, merged pcfg.Settings) {
-	s := scope(ctx, tenantID)
+	s := scope(ctx, tenantID, channel)
 	merged, _ = pcfg.LoadScopedProviderSettings(ctx, m.dbCfg, s, m.env, channel, provider, m.decryptionKey, true)
 	platform, _ = pcfg.LoadTenantOnlyProviderSettings(ctx, m.dbCfg, "platform", m.env, channel, provider, m.decryptionKey)
 	if tenantID != "" && tenantID != "platform" {

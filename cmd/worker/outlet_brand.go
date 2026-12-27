@@ -88,6 +88,22 @@ func withMessageOutlet(ctx context.Context, tr *tenantResolver, msg *messaging.M
 	return providers.WithOutlet(ctx, providers.OutletScope{ID: b.OutletID, OwnSender: b.Own()})
 }
 
+// asOutlet returns ti under the outlet's name when the outlet sends as itself, for wording written
+// before the send (WhatsApp template values), which the outlet's brand cannot reach later. ti is
+// returned unchanged for any other outlet, and is never modified.
+func (r *tenantResolver) asOutlet(ctx context.Context, ti *tenantInfo, outlet string) *tenantInfo {
+	if ti == nil || outlet == "" || r.outlets == nil || ti.Slug == "" {
+		return ti
+	}
+	b, ok, _ := r.outlets.get(ctx, ti.Slug, outlet)
+	if !ok || !b.Own() || b.Name == "" {
+		return ti
+	}
+	out := *ti
+	out.Name = b.Name
+	return &out
+}
+
 // outletBrandFrom is the outlet brand withMessageOutlet put on ctx.
 func outletBrandFrom(ctx context.Context) (cache.OutletBranding, bool) {
 	b, ok := ctx.Value(outletBrandKey{}).(cache.OutletBranding)

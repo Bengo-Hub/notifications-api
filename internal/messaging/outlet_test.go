@@ -41,3 +41,25 @@ func TestPinOutlet(t *testing.T) {
 		t.Fatalf("nil metadata: %v", out)
 	}
 }
+
+// An order at a branch is sent as that branch; a payload without an outlet, or with the nil id some
+// producers write for "none", stays the business's.
+func TestEventOutlet(t *testing.T) {
+	const nook = "510c8e2e-b96a-4349-8c0b-534cfa76c406"
+	for _, c := range []struct {
+		name    string
+		md      map[string]any
+		payload map[string]any
+		want    string
+	}{
+		{"named", map[string]any{"subject": "Order"}, map[string]any{"outlet_id": nook}, nook},
+		{"none", map[string]any{"subject": "Order"}, map[string]any{}, ""},
+		{"nil id", nil, map[string]any{"outlet_id": "00000000-0000-0000-0000-000000000000"}, ""},
+		{"not an id", nil, map[string]any{"outlet_id": "main"}, ""},
+		{"already named", map[string]any{"outlet_code": "HQ"}, map[string]any{"outlet_id": nook}, "HQ"},
+	} {
+		if got := Outlet(EventOutlet(c.md, c.payload)); got != c.want {
+			t.Errorf("%s: outlet %q, want %q", c.name, got, c.want)
+		}
+	}
+}

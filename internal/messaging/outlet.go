@@ -1,6 +1,10 @@
 package messaging
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/google/uuid"
+)
 
 // Metadata keys naming the outlet a message is for. A business merged into another sends as an
 // outlet of the business it joined, and the worker shows that outlet's brand
@@ -18,6 +22,18 @@ func Outlet(md map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// EventOutlet returns md naming the outlet the event payload is for, so an order or payment at a
+// branch is sent as that branch and shows in its message log. Metadata that already names an outlet
+// is kept, and a payload without one (or with the nil id) changes nothing.
+func EventOutlet(md, payload map[string]any) map[string]any {
+	id, _ := payload[MetaOutletID].(string)
+	parsed, err := uuid.Parse(strings.TrimSpace(id))
+	if err != nil || parsed == uuid.Nil || Outlet(md) != "" {
+		return md
+	}
+	return PinOutlet(md, parsed.String())
 }
 
 // PinOutlet returns a copy of the metadata that names this outlet only: outlet_id becomes it and

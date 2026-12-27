@@ -142,7 +142,7 @@ number of their own (`provider_settings.outlet_id`, empty for the business's).
   business profile and the templates (`/settings/whatsapp`), and `/providers/settings` for WhatsApp
   read and write that outlet's number only (`handlers.OutletConnection`). An outlet without a number
   gets "no WhatsApp number is linked to this outlet yet"; the business's is never shown or edited in
-  its place. Email and SMS accounts are the whole business's.
+  its place.
 - Sending follows the outlet's sender mode. Its own number always wins. Without one, a branch
   (`inherit`) sends from the business's number and an outlet that sends as itself (`own`) sends
   nothing. `POST /providers/test` uses the same rule, names the number it went out from and is logged
@@ -157,6 +157,27 @@ number of their own (`provider_settings.outlet_id`, empty for the business's).
 - The tenant `/providers` routes need `notifications.providers.view` to read and
   `notifications.providers.manage` to select, save or test. Before, any signed-in user of the business
   could change them. `GET /branding` stays open to every signed-in user.
+
+**Email and SMS accounts per outlet (2026-12-26)**: an outlet can save its own SMTP, Brevo or
+Africa's Talking account; without one it uses the business's, then the platform's.
+- With an outlet picked, `/providers`, `/providers/select` and `/providers/settings` read and write that
+  outlet's rows for email and SMS too. Push stays the business's. Someone limited to one outlet cannot
+  change the whole business's settings (403), and an outlet that is not the business's answers 409.
+- `GET /providers/settings` for an outlet without an account answers `inherited_from` `business` or
+  `platform` (see "Inherited settings" below).
+- `DELETE /providers/settings?provider_type=&provider_name=` removes the email or SMS account saved for
+  the business or the picked outlet, which then uses the one above it. It needs
+  `notifications.providers.manage`. The platform's account cannot be removed there, and a WhatsApp number
+  is disconnected with its own route.
+- Which email provider is used follows the choice in Settings > Providers: the outlet's, then the
+  business's, then SMTP before Brevo (`providers.providerOrder`). A message naming a provider in its
+  metadata still wins. Until 27 December 2026 the choice was ignored and SMTP always went first.
+- An email is tried on the outlet's own account, then the business's, then the platform's
+  (`cmd/worker/email_routes.go`). Each account has its own failed login pause, so an outlet's wrong
+  password never stops the business's mail.
+- `POST /providers/test` sends as the picked outlet and its answer names whose account was used. An SMS
+  test with a recipient spends SMS credits like any other SMS, takes one number, and is refunded when the
+  send fails (`handlers.billProviderTest`); before, it went out free on the platform's paid account.
 
 **Outlet brand (2026-12-24)**:
 - A message naming an outlet (`metadata.outlet_id` or `metadata.outlet_code`) reads that outlet's
@@ -1025,12 +1046,15 @@ tenant's own values in `settings`, and for such a tenant adds:
 }
 ```
 
-`effective` never holds a password or API key. The platform account's host, port and username are
-only returned to a platform owner; any other tenant gets the sender values (from, reply-to, sender
-name), with its own on top of the platform's. Settings > Providers shows these read only, marked
-"Inherited from Platform > Providers", until the user picks "Use custom settings for this tenant".
-Saving the tenant form writes only the tenant's own rows and skips empty values, so the platform's
-values are never changed or blanked by it. WhatsApp never inherits (a tenant without a number of its
+For an outlet of a business that has its own account, `inherited_from` is `business` and the values are
+that account's.
+
+`effective` never holds a password or API key. The inherited account's host, port and username are
+only returned to a platform owner; anyone else gets the sender values (from, reply-to, sender name),
+with the scope's own on top. Settings > Providers shows these read only, marked "Inherited from the
+business" or "Inherited from Platform > Providers", until the user picks "Use custom settings for this
+tenant" ("Give this outlet its own account" for an outlet). Saving the form writes only the rows of the
+business or outlet and skips empty values, so the values above it are never changed or blanked by it. WhatsApp never inherits (a tenant without a number of its
 own is never sent through the platform's).
 
 ---

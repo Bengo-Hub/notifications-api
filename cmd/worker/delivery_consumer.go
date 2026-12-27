@@ -299,9 +299,9 @@ func startDeliveryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			Target:      messaging.TargetCustomer,
 			To:          []string{customer.Email},
 			Data:        deliveryEmailData(mapping, evt.Payload, ti, customer),
-			Metadata: map[string]interface{}{
+			Metadata: messaging.EventOutlet(map[string]interface{}{
 				"subject": mapping.EmailSubject,
-			},
+			}, evt.Payload),
 			RequestID:      uuid.New().String(),
 			IdempotencyKey: fmt.Sprintf("delivery-%s-%s", evt.EventType, taskID),
 			QueuedAt:       time.Now(),

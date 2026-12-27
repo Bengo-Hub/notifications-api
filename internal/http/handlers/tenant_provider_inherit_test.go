@@ -60,6 +60,33 @@ func TestOwnAccountIsNotInherited(t *testing.T) {
 	}
 }
 
+// An outlet without its own account shows the business's sender address, never its login; when the
+// business has no account either, the platform's with the business's sender address.
+func TestInheritedSettingsOfAnOutlet(t *testing.T) {
+	account := []settingRow{
+		{Key: "_preferred", Value: "smtp"}, {Key: "host", Value: "smtp.loft.test"}, {Key: "username", Value: "loft"},
+		{Key: "password", Value: "x", Secret: true}, {Key: "from", Value: "hello@loft.test"}, {Key: "reply_to", Value: "info@loft.test"},
+	}
+	senderOnly := []settingRow{{Key: "from", Value: "hello@loft.test"}}
+	for _, c := range []struct {
+		name             string
+		outlet, business []settingRow
+		want             inheritedSettings
+	}{
+		{"the business's account", nil, account, inheritedSettings{From: "business",
+			Effective: map[string]string{"from": "hello@loft.test", "reply_to": "info@loft.test"}, Keys: []string{"from", "reply_to"}}},
+		{"with the outlet's own address", []settingRow{{Key: "from", Value: "stay@nook.test"}}, account, inheritedSettings{From: "business",
+			Effective: map[string]string{"from": "stay@nook.test", "reply_to": "info@loft.test"}, Keys: []string{"reply_to"}}},
+		{"the platform's account", nil, senderOnly, inheritedSettings{From: "platform",
+			Effective: map[string]string{"from": "hello@loft.test", "reply_to": "info@codevertexafrica.com"}, Keys: []string{"from", "reply_to"}}},
+		{"its own account", []settingRow{{Key: "host", Value: "smtp.nook.test"}}, account, inheritedSettings{}},
+	} {
+		if got := inheritedOutletSettings("email", "smtp", c.outlet, c.business, platformSMTPRows, false); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
 // Nothing saved at platform level, WhatsApp, or an unknown provider: no inheritance.
 func TestNothingToInherit(t *testing.T) {
 	if got := inheritedProviderSettings("email", "smtp", nil, nil, true); got.From != "" {

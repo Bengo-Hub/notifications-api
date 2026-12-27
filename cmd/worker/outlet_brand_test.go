@@ -82,6 +82,15 @@ func TestWithMessageOutlet(t *testing.T) {
 		t.Fatalf("provider scope = %+v, want o-nook sending as itself", s)
 	}
 
+	// Wording written before the send names the outlet too, without changing the shared record.
+	ti := &tenantInfo{Slug: "urban-loft", Name: "Urban Loft"}
+	if got := tr.asOutlet(ctx, ti, "NOOK"); got.Name != "The Nook" || ti.Name != "Urban Loft" {
+		t.Fatalf("asOutlet = %q, record = %q", got.Name, ti.Name)
+	}
+	if got := tr.asOutlet(ctx, ti, "GONE"); got != ti {
+		t.Fatalf("an unknown outlet changed the business: %+v", got)
+	}
+
 	for name, m := range map[string]*messaging.Message{
 		"no outlet":      {TenantID: tenant.ID.String()},
 		"unknown outlet": {TenantID: tenant.ID.String(), Metadata: map[string]any{"outlet_code": "GONE"}},

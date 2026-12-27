@@ -87,7 +87,7 @@ func sendBusinessNewOrderAlert(ctx context.Context, nc *nats.Conn, cfg *config.C
 			Target:         messaging.TargetStaff,
 			To:             []string{to},
 			Data:           data,
-			Metadata:       metadata,
+			Metadata:       messaging.EventOutlet(metadata, evtData),
 			RequestID:      uuid.New().String(),
 			IdempotencyKey: fmt.Sprintf("new-order-tenant-%s-%s", orderID, channel),
 			QueuedAt:       time.Now(),

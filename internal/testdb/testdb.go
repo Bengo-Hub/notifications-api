@@ -78,7 +78,9 @@ func Open(t *testing.T) DB {
 	if err != nil {
 		t.Skipf("postgres: %v", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	// Long enough for a busy local server: at 3 seconds a full run skipped tests at random. One that
+	// is switched off refuses at once.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := admin.PingContext(ctx); err != nil {
 		_ = admin.Close()

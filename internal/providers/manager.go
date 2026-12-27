@@ -57,7 +57,7 @@ func (m *Manager) loadTenantOnlyWhatsApp(ctx context.Context, tenantID string) (
 	if m.tenantOnlyWhatsApp != nil {
 		return m.tenantOnlyWhatsApp(ctx, tenantID)
 	}
-	return m.ownSettings(ctx, scope(ctx, tenantID), "whatsapp", "meta_cloud")
+	return m.ownSettings(ctx, scope(ctx, tenantID, "whatsapp"), "whatsapp", "meta_cloud")
 }
 
 // tenantWhatsAppSettings is the tenant's own whatsapp/meta_cloud settings with the access token
@@ -386,14 +386,30 @@ func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, pref
 
 // EmailReplyTo is the tenant's own Reply-To address for its emails (the `reply_to` setting of its
 // SMTP or Brevo account), "" when none is set. Hadia's is info@hadiafrica.com while it sends from
-// no-reply@ (owner, 10 November 2026). Only the tenant's own settings count, never the platform's;
-// for an outlet on ctx, the outlet's own account as ownSettings resolves it.
-func (m *Manager) EmailReplyTo(ctx context.Context, tenantID string) string {
+// no-reply@ (owner, 10 November 2026). Only the tenant's own settings count, never the platform's.
+// For an outlet on ctx: the outlet's saved address, then outletContact (the contact address of an
+// outlet that sends as itself, "" otherwise), then the business's.
+func (m *Manager) EmailReplyTo(ctx context.Context, tenantID, outletContact string) string {
 	if tenantID == "" || tenantID == m.PlatformID {
 		return ""
 	}
+	s := scope(ctx, tenantID, "email")
+	if s.OutletID != "" {
+		own := s
+		own.OwnSender = true
+		if v := m.savedReplyTo(ctx, own); v != "" {
+			return v
+		}
+		if strings.Contains(outletContact, "@") {
+			return outletContact
+		}
+	}
+	return m.savedReplyTo(ctx, s)
+}
+
+func (m *Manager) savedReplyTo(ctx context.Context, scope pcfg.Scope) string {
 	for _, name := range []string{"smtp", "brevo"} {
-		s, err := m.ownSettings(ctx, scope(ctx, tenantID), "email", name)
+		s, err := m.ownSettings(ctx, scope, "email", name)
 		if err == nil {
 			if v := strings.TrimSpace(s["reply_to"]); strings.Contains(v, "@") {
 				return v
@@ -404,27 +420,11 @@ func (m *Manager) EmailReplyTo(ctx context.Context, tenantID string) string {
 }
 
 func (m *Manager) GetEmailProvider(ctx context.Context, tenantID string, preferred string) (EmailProvider, error) {
-	// Default to SMTP per user preference. SendGrid was removed (platform decision — never used
-	// in production, standardizing on SMTP/Brevo).
-	order := []string{"smtp", "brevo"}
-	if preferred != "" {
-		order = append([]string{strings.ToLower(preferred)}, order...)
-	}
-	for _, name := range dedup(order) {
+	// SendGrid was removed (platform decision, never used in production): SMTP and Brevo only.
+	for _, name := range m.providerOrder(ctx, tenantID, "email", preferred) {
 		switch name {
 		case "smtp":
-			// The tenant's own SMTP account as a whole, else the platform's (DB, then env); never
-			// the platform's credentials against a tenant's host (see provider_scope.go). A
-			// localhost tenant host outside development counts as unconfigured.
-			tenantOwn, platform, merged := m.scopedSettings(ctx, tenantID, "email", "smtp")
-			acct := resolveSMTP(tenantOwn, platform, merged, smtpAccount{
-				Host:     m.cfg.SMTPHost,
-				Port:     strconv.Itoa(m.cfg.SMTPPort),
-				Username: m.cfg.SMTPUsername,
-				Password: m.cfg.SMTPPassword,
-				From:     m.cfg.SMTPFrom,
-				StartTLS: boolToStr(m.cfg.SMTPStartTLS),
-			}, m.env == "development")
+			acct := m.smtpAccount(ctx, tenantID)
 
 			host := acct.Host
 			port := parseInt(acct.Port)
@@ -450,9 +450,7 @@ func (m *Manager) GetEmailProvider(ctx context.Context, tenantID string, preferr
 				SSL:      ssl,
 			}), nil
 		case "brevo":
-			tenantOwn, platform, merged := m.scopedSettings(ctx, tenantID, "email", "brevo")
-			s, _ := resolveKeyedAccount(tenantOwn, platform, merged, "api_key", nil,
-				[]string{"sender_email", "sender_name", "from"}, map[string]string{"api_key": m.cfg.BrevoAPIKey})
+			s, _ := m.brevoAccount(ctx, tenantID)
 			apiKey := s["api_key"]
 			senderEmail := firstNonEmpty(s["sender_email"], s["from"], m.cfg.DefaultEmailSender)
 			senderName := firstNonEmpty(s["sender_name"], "Notifications")
@@ -481,18 +479,10 @@ func (m *Manager) GetSMSProvider(ctx context.Context, tenantID string, preferred
 	// Africa's Talking is the ONLY supported SMS provider (local carrier relationships, better
 	// deliverability/cost for the Kenya/Africa market). Twilio/Vonage/Plivo were removed —
 	// platform decision to standardize on a single SMS provider, never used in production.
-	order := []string{"africastalking"}
-	if preferred != "" {
-		order = append([]string{strings.ToLower(preferred)}, order...)
-	}
-	for _, name := range dedup(order) {
+	for _, name := range m.providerOrder(ctx, tenantID, "sms", preferred) {
 		switch name {
 		case "africastalking":
-			// The username belongs to the API key's account, so they resolve together; the sender
-			// ID may be the tenant's own on the platform account (registered there).
-			tenantOwn, platform, merged := m.scopedSettings(ctx, tenantID, "sms", "africastalking")
-			s, _ := resolveKeyedAccount(tenantOwn, platform, merged, "api_key", []string{"username"}, []string{"from"},
-				map[string]string{"api_key": m.cfg.AfricasTalkingKey, "username": m.cfg.AfricasTalkingUsername})
+			s, _ := m.smsAccount(ctx, tenantID)
 			user := s["username"]
 			key := s["api_key"]
 			from := firstNonEmpty(s["from"], m.cfg.DefaultSMSSender)
@@ -502,7 +492,9 @@ func (m *Manager) GetSMSProvider(ctx context.Context, tenantID string, preferred
 	return &africasTalkingAdapter{username: m.cfg.AfricasTalkingUsername, apiKey: m.cfg.AfricasTalkingKey, from: m.cfg.DefaultSMSSender}, nil
 }
 
-// TestConnection loads platform config for the given channel/provider, builds the provider, and sends a test message to the given recipient.
+// TestSMSText is the message an SMS test sends.
+const TestSMSText = "Test SMS from Notifications API."
+
 // TestConnection confirms tenantID's resolved provider config (tenant override, falling back to
 // the platform-wide config per LoadTenantProviderSettings's hierarchy — the same resolution a real
 // send for that tenant would use) actually works. Platform-admin callers pass m.PlatformID to test
@@ -534,7 +526,7 @@ func (m *Manager) TestConnection(ctx context.Context, tenantID, channel, provide
 			return nil, err
 		}
 		if to != "" {
-			return nil, prov.SendSMS(ctx, "", []string{to}, "Test SMS from Notifications API.")
+			return nil, prov.SendSMS(ctx, "", []string{to}, TestSMSText)
 		}
 		if infoProv, ok := prov.(AccountInfoProvider); ok {
 			return infoProv.AccountInfo(ctx)

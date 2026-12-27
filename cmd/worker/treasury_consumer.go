@@ -477,9 +477,9 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 				SenderScope: senderScope,
 				Target:      target,
 				Data:        mapping.DataBuilder(payload, tenantWebsite),
-				Metadata: map[string]any{
+				Metadata: messaging.EventOutlet(map[string]any{
 					"subject": mapping.EmailSubject,
-				},
+				}, payload),
 				IdempotencyKey: fmt.Sprintf("treasury-%s-%s", eventType, aggregateID),
 			}
 			targets := fanOutTargets(ctx, gate, templateChannels, tenantID, mapping.TemplateID, recipients)
@@ -503,9 +503,9 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			Target:      target,
 			To:          []string{customerEmail},
 			Data:        mapping.DataBuilder(payload, tenantWebsite),
-			Metadata: map[string]any{
+			Metadata: messaging.EventOutlet(map[string]any{
 				"subject": mapping.EmailSubject,
-			},
+			}, payload),
 			RequestID:      uuid.New().String(),
 			IdempotencyKey: fmt.Sprintf("treasury-%s-%s", eventType, aggregateID),
 			QueuedAt:       time.Now(),

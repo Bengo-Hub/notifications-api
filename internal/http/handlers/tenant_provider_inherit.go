@@ -6,25 +6,8 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/encryption"
 	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/providers"
 )
-
-// inheritableAccount describes a shared account a tenant uses from the platform tier until it
-// brings its own, as resolved in internal/providers/provider_scope.go: the tenant owns the account
-// once it has its own accountKey value; until then every send uses the platform's account, and the
-// tenant may only set the presentation keys (sender address or ID) on top of it.
-type inheritableAccount struct {
-	accountKey   string
-	presentation []string
-}
-
-// inheritableAccounts are the providers whose platform settings a tenant inherits. WhatsApp is not
-// one: a tenant without its own number is never sent through the platform tier's
-// (LoadTenantOnlyProviderSettings).
-var inheritableAccounts = map[string]inheritableAccount{
-	"email/smtp":         {accountKey: "host", presentation: []string{"from", "reply_to"}},
-	"email/brevo":        {accountKey: "api_key", presentation: []string{"sender_email", "sender_name", "from", "reply_to"}},
-	"sms/africastalking": {accountKey: "api_key", presentation: []string{"from"}},
-}
 
 // settingRow is one saved provider setting, reduced to what the inheritance view needs.
 type settingRow struct {
@@ -47,16 +30,44 @@ func settingRows(rows []*ent.ProviderSetting) []settingRow {
 	return out
 }
 
-// inheritedSettings is what a tenant without its own account sends with.
+// savedValues are the non-empty settings of a scope by key, bookkeeping rows ("_preferred") left out.
+func savedValues(rows []settingRow) map[string]string {
+	out := map[string]string{}
+	for _, r := range rows {
+		if v := strings.TrimSpace(r.Value); v != "" && !strings.HasPrefix(r.Key, "_") {
+			out[r.Key] = v
+		}
+	}
+	return out
+}
+
+// inheritedSettings is what a tenant or outlet without its own account sends with.
 type inheritedSettings struct {
-	// From is "platform" when the tenant uses the platform's account, "" when it has its own (or
-	// there is nothing to inherit).
+	// From is whose account is used: "platform", or "business" for an outlet of a business that has
+	// its own. "" when the scope has its own account (or there is nothing to inherit).
 	From string
-	// Effective holds the non-secret values in force: the platform's, with the tenant's own
+	// Effective holds the non-secret values in force: the account's, with the scope's own
 	// presentation values on top. Never a password or API key.
 	Effective map[string]string
-	// Keys are the keys of Effective whose value comes from the platform.
+	// Keys are the keys of Effective whose value is inherited.
 	Keys []string
+}
+
+// ownsAccount reports whether the values saved for a scope are an account of its own that is in
+// force: they hold the account key, and no platform-managed value overrides it.
+func ownsAccount(acct providers.SharedAccount, own map[string]string, platformRows []settingRow) bool {
+	v := own[acct.AccountKey]
+	if v == "" {
+		return false
+	}
+	for _, r := range platformRows {
+		if r.Managed && r.Key == acct.AccountKey {
+			if forced := strings.TrimSpace(r.Value); forced != "" && forced != v {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // inheritedProviderSettings works out whether the tenant's provider settings come from the
@@ -64,36 +75,55 @@ type inheritedSettings struct {
 // host, port, username, SMS username); without it, which is every caller but a platform owner, only
 // the presentation values are returned, so a tenant never reads the platform's account details.
 func inheritedProviderSettings(providerType, providerName string, tenantRows, platformRows []settingRow, reveal bool) inheritedSettings {
-	acct, ok := inheritableAccounts[providerType+"/"+providerName]
-	if !ok {
+	acct, ok := providers.SharedAccounts[providerType+"/"+providerName]
+	own := savedValues(tenantRows)
+	if !ok || ownsAccount(acct, own, platformRows) {
 		return inheritedSettings{}
 	}
-	own := map[string]string{}
-	for _, r := range tenantRows {
-		if v := strings.TrimSpace(r.Value); v != "" && !strings.HasPrefix(r.Key, "_") {
-			own[r.Key] = v
-		}
-	}
-	if v := own[acct.accountKey]; v != "" {
-		forced := ""
-		for _, r := range platformRows {
-			if r.Managed && r.Key == acct.accountKey {
-				forced = strings.TrimSpace(r.Value)
-			}
-		}
-		if forced == "" || forced == v {
-			return inheritedSettings{} // the tenant's own account is in force
-		}
-	}
+	return inheritFrom(providers.OwnerPlatform, acct, own, platformRows, reveal)
+}
 
+// inheritedOutletSettings is inheritedProviderSettings for one outlet of a business: without an
+// account of its own it uses the business's, and the platform's when the business has none either,
+// with the business's sender values (as Manager.ownSettings resolves a send). The business's
+// host and username are hidden like the platform's: the reader may manage this outlet only.
+func inheritedOutletSettings(providerType, providerName string, outletRows, businessRows, platformRows []settingRow, reveal bool) inheritedSettings {
+	acct, ok := providers.SharedAccounts[providerType+"/"+providerName]
+	own := savedValues(outletRows)
+	if !ok || ownsAccount(acct, own, platformRows) {
+		return inheritedSettings{}
+	}
+	business := savedValues(businessRows)
+	if ownsAccount(acct, business, platformRows) {
+		return inheritFrom(providers.OwnerBusiness, acct, own, businessRows, reveal)
+	}
+	out := inheritFrom(providers.OwnerPlatform, acct, own, platformRows, reveal)
+	if out.From == "" {
+		return out
+	}
+	for _, k := range acct.Presentation {
+		if business[k] == "" || own[k] != "" {
+			continue
+		}
+		if _, listed := out.Effective[k]; !listed {
+			out.Keys = append(out.Keys, k)
+		}
+		out.Effective[k] = business[k]
+	}
+	sort.Strings(out.Keys)
+	return out
+}
+
+// inheritFrom lists the values of an inherited account, with own's presentation values on top.
+func inheritFrom(from string, acct providers.SharedAccount, own map[string]string, rows []settingRow, reveal bool) inheritedSettings {
 	presentation := map[string]bool{}
-	for _, k := range acct.presentation {
+	for _, k := range acct.Presentation {
 		presentation[k] = true
 	}
 	effective := map[string]string{}
 	keys := []string{}
 	configured := false
-	for _, r := range platformRows {
+	for _, r := range rows {
 		v := strings.TrimSpace(r.Value)
 		if v == "" || strings.HasPrefix(r.Key, "_") {
 			continue
@@ -103,7 +133,7 @@ func inheritedProviderSettings(providerType, providerName string, tenantRows, pl
 			continue
 		}
 		if presentation[r.Key] && own[r.Key] != "" && !r.Managed {
-			continue // the tenant's own sender value, added below
+			continue // the scope's own sender value, added below
 		}
 		if !presentation[r.Key] && !reveal {
 			continue
@@ -112,7 +142,7 @@ func inheritedProviderSettings(providerType, providerName string, tenantRows, pl
 		keys = append(keys, r.Key)
 	}
 	if !configured {
-		return inheritedSettings{} // nothing saved at platform level to inherit
+		return inheritedSettings{} // nothing saved to inherit
 	}
 	for k := range presentation {
 		if _, set := effective[k]; !set && own[k] != "" {
@@ -120,5 +150,5 @@ func inheritedProviderSettings(providerType, providerName string, tenantRows, pl
 		}
 	}
 	sort.Strings(keys)
-	return inheritedSettings{From: "platform", Effective: effective, Keys: keys}
+	return inheritedSettings{From: from, Effective: effective, Keys: keys}
 }

@@ -69,6 +69,7 @@ type partyNotice struct {
 	Scope        string // messaging.SenderScope* (default tenant)
 	Data         map[string]any
 	Country      string // tenant ISO country for phone dial codes
+	OutletID     string // the outlet it is sent for, "" for the business
 	// IdemBase prefixes every idempotency key: <IdemBase>-<channel><party key suffix>.
 	IdemBase string
 	Parties  []noticeParty
@@ -215,7 +216,7 @@ func publishPartyMessages(ctx context.Context, nc *nats.Conn, cfg *config.Config
 			Target:         p.Target,
 			To:             []string{to},
 			Data:           data,
-			Metadata:       meta,
+			Metadata:       messaging.EventOutlet(meta, map[string]any{messaging.MetaOutletID: n.OutletID}),
 			RequestID:      uuid.New().String(),
 			IdempotencyKey: fmt.Sprintf("%s-%s%s", n.IdemBase, ch, partyIdemSuffix(n, p)),
 			QueuedAt:       time.Now(),

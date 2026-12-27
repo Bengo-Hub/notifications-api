@@ -128,13 +128,17 @@ A tenant-scope send may name one of its tenant's outlets in `metadata.outlet_id`
   its `effective_brand`) through the shared cache (`github.com/Bengo-Hub/cache` v0.5.12,
   `GetOutletBranding`), kept for `OUTLET_BRAND_TTL` (default `10m`). It is applied over the tenant's brand:
   what the outlet set wins, the rest is the tenant's.
-- Sender mode `inherit` sends through the tenant's own accounts, exactly as without an outlet. Sender mode
-  `own` never uses the tenant's own email, SMS or WhatsApp account or its sender details: the outlet's own
-  settings when it has any, else the platform's shared email and SMS accounts, and no WhatsApp number until the
-  outlet has its own. Its email shows the outlet's name and, with no Reply-To of its own, replies go to the
+- Email and SMS go out from the outlet's own account when it saved one, else the tenant's, else the
+  platform's, in both sender modes (since 26 December 2026; an `own` outlet used to skip the tenant's).
+  WhatsApp never falls back for an outlet with sender mode `own`: it sends nothing until the outlet has its
+  own number. An `inherit` outlet without a number uses the tenant's.
+- The email of an `own` outlet shows the outlet's name and, with no Reply-To of its own, replies go to the
   outlet's contact email.
 - Provider settings can belong to one outlet (`provider_settings.outlet_id`, empty for the tenant's own). An
-  outlet's settings for a provider are taken as one account and are never mixed key by key with the tenant's.
+  outlet's settings for a provider are taken as one account and are never mixed key by key with the tenant's;
+  without an account it may still set the sender address, sender name, sender ID and Reply-To.
+- Messages the worker builds from order, delivery, stock, POS and payment events name the event's
+  `outlet_id` (`messaging.EventOutlet`), so they follow the same rules.
 - When auth cannot be read, the outlet's last read brand is used; an outlet never read sends as its tenant
   and the worker logs `outlet brand not read`.
 

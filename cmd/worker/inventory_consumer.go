@@ -158,9 +158,9 @@ func startInventoryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStrea
 			Target:      target,
 			To:          []string{recipient},
 			Data:        data,
-			Metadata: map[string]interface{}{
+			Metadata: messaging.EventOutlet(map[string]interface{}{
 				"subject": mapping.EmailSubject,
-			},
+			}, evt.Payload),
 			RequestID:      uuid.New().String(),
 			IdempotencyKey: fmt.Sprintf("inventory-%s-%s-%s", evt.EventType, sku, evt.ID),
 			QueuedAt:       time.Now(),

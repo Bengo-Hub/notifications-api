@@ -260,6 +260,7 @@ func posPartyNotice(evt posEvent, ti *tenantInfo) (partyNotice, bool) {
 		Subject:    n.Subject,
 		Data:       data,
 		Country:    country,
+		OutletID:   payStr(evt.Payload, messaging.MetaOutletID),
 		IdemBase:   "pos-" + base,
 		Parties: []noticeParty{{
 			Target:   messaging.TargetCustomer,
@@ -294,6 +295,7 @@ func startPosConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamConte
 			_ = m.Nak()
 			return
 		}
+		ti = tr.asOutlet(ctx, ti, payStr(evt.Payload, messaging.MetaOutletID))
 		notice, ok, retry := posNoticeFor(ctx, crmContacts, evt, ti)
 		contactID := payStr(evt.Payload, "crm_contact_id")
 		if retry {
