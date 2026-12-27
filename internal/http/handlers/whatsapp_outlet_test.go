@@ -294,6 +294,15 @@ func TestSaveSettingsAndTestLogForAnOutlet(t *testing.T) {
 		t.Fatalf("saved %s, want %s", got, want)
 	}
 
+	// A save that fails halfway (Postgres refuses a NUL character) leaves everything as it was.
+	before := saved()
+	broken := httptest.NewRecorder()
+	h.SaveProviderSettings(broken, outletRequest(http.MethodPost, "/providers/settings",
+		`{"provider_type":"email","provider_name":"smtp","settings":{"host":"smtp.new.test","from":"a\u0000b"}}`, ""))
+	if broken.Code != http.StatusInternalServerError || saved() != before {
+		t.Fatalf("a failed save: %d, left %s, want %s", broken.Code, saved(), before)
+	}
+
 	const smtp = "/providers/settings?provider_type=email&provider_name=smtp"
 	read := func() (inherited, from string) {
 		w := httptest.NewRecorder()

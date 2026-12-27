@@ -547,7 +547,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 	}
 
 	// Fetch existing settings before delete so we can preserve values not supplied in the request
-	existingRows, _ := h.client.ProviderSetting.Query().
+	existingRows, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(tenantID),
 			providersetting.OutletIDEQ(outletID),
@@ -557,6 +557,11 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 			providersetting.KeyNEQ("_preferred"),
 		).
 		All(ctx)
+	if err != nil {
+		h.logger.Error("failed to read the saved provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
+		jsonError(w, http.StatusInternalServerError, "failed to save settings")
+		return
+	}
 
 	type existingVal struct {
 		Value       string
@@ -578,7 +583,16 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	_, _ = h.client.ProviderSetting.Delete().
+	// All or nothing: the old rows, passwords included, are only gone once the new ones are saved.
+	tx, err := h.client.Tx(ctx)
+	if err != nil {
+		h.logger.Error("failed to save provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
+		jsonError(w, http.StatusInternalServerError, "failed to save settings")
+		return
+	}
+	defer func() { _ = tx.Rollback() }() // does nothing after the commit
+
+	if _, err := tx.ProviderSetting.Delete().
 		Where(
 			providersetting.TenantID(tenantID),
 			providersetting.OutletIDEQ(outletID),
@@ -587,7 +601,11 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 			providersetting.KeyNEQ("_config"),
 			providersetting.KeyNEQ("_preferred"),
 		).
-		Exec(ctx)
+		Exec(ctx); err != nil {
+		h.logger.Error("failed to replace provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
+		jsonError(w, http.StatusInternalServerError, "failed to save settings")
+		return
+	}
 
 	// Track which keys we've processed from the request
 	processed := make(map[string]bool, len(req.Settings))
@@ -617,7 +635,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 			}
 		}
 
-		_, err := h.client.ProviderSetting.Create().
+		_, err := tx.ProviderSetting.Create().
 			SetTenantID(tenantID).
 			SetOutletID(outletID).
 			SetChannel(req.ProviderType).
@@ -645,7 +663,7 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 		if processed[k] || old.Value == "" {
 			continue
 		}
-		_, err := h.client.ProviderSetting.Create().
+		_, err := tx.ProviderSetting.Create().
 			SetTenantID(tenantID).
 			SetOutletID(outletID).
 			SetChannel(req.ProviderType).
@@ -662,10 +680,17 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 			SetStatus("active").
 			Save(ctx)
 		if err != nil {
-			h.logger.Error("failed to re-create existing setting", zap.String("key", k), zap.Error(err))
+			h.logger.Error("failed to keep an existing provider setting", zap.String("key", k), zap.Error(err))
+			jsonError(w, http.StatusInternalServerError, "failed to save settings")
+			return
 		}
 	}
 
+	if err := tx.Commit(); err != nil {
+		h.logger.Error("failed to save provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
+		jsonError(w, http.StatusInternalServerError, "failed to save settings")
+		return
+	}
 	pcfg.InvalidateCache() // a test right after the save uses the new values
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "settings saved"})
 }
