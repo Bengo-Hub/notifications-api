@@ -178,13 +178,23 @@
     - [x] Saving provider settings is all or nothing; a test SMS spends a credit
     - [x] Refund notices can go to a person's devices; one device lookup (`internal/modules/devices`)
 
+14. **Sprint 13: Forever businesses speak as themselves** (2026-12-28)
+    - [x] The shared number asks who the person wants and looks the answer up by business name, Accounts name and the
+          names of the owner and admins (marketflow-api `internal/modules/whatsapppool`)
+    - [x] Greetings, broadcasts and staff replies are signed with the owner's name (`internal/modules/tenant/signer.go`);
+          own wording for all occasions and nine WhatsApp templates (`occasion_fbo_*_v1`, `broadcast_fbo_update_v1`)
+    - [x] Greetings already scheduled take the new wording, unless somebody edited them
+    - [x] A business on the shared number no longer reads "WhatsApp is not on yet" or "Not configured"
+    - [x] Businesses missing here, or without a type, are filled in from auth-api every six hours
+
 ## Open items (checked against the code and production, 27 December 2026)
 
 Needs the owner:
 - SMS waits for an approved sender name on the platform's Africa's Talking account: until then it answers
   `InvalidSenderId` to every send. Register one in its dashboard (SMS, Sender IDs) and save it in Platform, Providers.
 - Tick `template_category_update` and `message_template_status_update` in the Meta app (see the category audit above).
-- Test the shared WhatsApp number from a phone it does not know, and a send with an outlet picked.
+- Test the shared WhatsApp number again from a phone it does not know (type a distributor's name), and a send with an
+  outlet picked. A Forever business needs WhatsApp credits of its own before anything it sends goes out.
 
 Not built, and nobody has asked for them since this plan was written: template translations and version history, double
 opt-in, delivery webhooks to outside systems, Go and TypeScript client packages, a Grafana dashboard, failover drills.
