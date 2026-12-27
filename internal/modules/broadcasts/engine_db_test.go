@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -24,7 +26,9 @@ import (
 	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/modules/occasions"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
+	"github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/bengobox/notifications-api/internal/testdb"
+	"github.com/bengobox/notifications-api/internal/whatsapp/templatesync"
 )
 
 // testDB opens an ent client and a pgx pool on a throwaway schema of the local Postgres (skipped
@@ -384,5 +388,80 @@ func TestDraftIsCreatedOncePerOccasionYear(t *testing.T) {
 	}
 	if typ, _ := b1.Audience["type"].(string); typ != AudiencePlatformTenants {
 		t.Errorf("platform occasion goes to tenants: %v", b1.Audience)
+	}
+}
+
+// A greeting planned before its business type had wording of its own is brought up to date before
+// it is sent; a name or words someone typed are kept.
+func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
+	client, _ := testDB(t)
+	ctx := context.Background()
+	occ := occasions.NewService(client, zap.NewNop())
+	if err := occ.Seed(ctx); err != nil {
+		t.Fatal(err)
+	}
+	fbo, typed := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{fbo, typed} {
+		if err := client.Tenant.Create().SetID(id).SetSlug(id.String()).SetName("FBO 254200000001").SetUseCase("fbo").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	general, err := occ.Get(ctx, nil, "new_year", time.Now(), mustLoc("Africa/Nairobi"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := occasions.PickVariant(general.Settings.Variants, 2027)
+	plan := func(tid uuid.UUID, body, sender string) uuid.UUID {
+		c := Content{Email: &EmailContent{Subject: old.Subject, Body: body},
+			WhatsApp: &WhatsAppContent{Template: "occasion_new_year_v3", Params: []string{"first_name", "year", "sender_name"}}}
+		b, err := client.Broadcast.Create().SetTenantID(tid).SetScope(entbroadcast.ScopeTenant).SetKind(entbroadcast.KindGreeting).
+			SetClass(entbroadcast.ClassMarketing).SetStatus(entbroadcast.StatusScheduled).SetTitle("New Year 2027").
+			SetChannels([]string{"email", "whatsapp"}).SetContent(contentMap(c)).SetAudience(map[string]any{"type": AudienceTenantCustomers}).
+			SetSendAt(time.Now().Add(time.Hour)).SetOccasionID(general.ID).SetOccasionYear(2027).
+			SetMetadata(map[string]any{"generated": true, "occasion_key": "new_year", "sender_name": sender}).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.ID
+	}
+	stock := plan(fbo, old.Body, "FBO 254200000001")
+	own := plan(typed, "My own words, {first_name}.", "Coach Jane")
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"people":["Jane Wanjiku"]}],"next":""}`))
+	}))
+	defer srv.Close()
+	e := &Engine{Client: client, Occasions: occ, Log: zap.NewNop(), PlatformID: uuid.NewString(),
+		Signer: tenant.NewSigner(client, tenant.NewReach(srv.URL, "k"))}
+	for range 2 { // running it again changes nothing
+		e.upgradeTemplates(ctx)
+		b := client.Broadcast.GetX(ctx, stock)
+		c := ContentOf(b)
+		if c.WhatsApp.Template != "occasion_fbo_new_year_v1" || !strings.Contains(c.Email.Body, "your Forever Business Owner") || b.Metadata["sender_name"] != "Jane Wanjiku" {
+			t.Fatalf("not refreshed: %+v %+v %v", c.Email, c.WhatsApp, b.Metadata)
+		}
+		b = client.Broadcast.GetX(ctx, own)
+		if c := ContentOf(b); c.Email.Body != "My own words, {first_name}." || b.Metadata["sender_name"] != "Coach Jane" {
+			t.Fatalf("typed words changed: %+v %v", c.Email, b.Metadata)
+		}
+	}
+}
+
+// Every template a broadcast can use is in the manifest with as many values as we fill.
+func TestTemplateParamsMatchTheManifest(t *testing.T) {
+	defs, err := templatesync.LoadManifest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars := map[string]int{}
+	for _, d := range defs {
+		vars[d.Name] = len(d.Example)
+	}
+	for name, params := range OccasionTemplateParams {
+		if n, ok := vars[name]; ok && n != len(params) {
+			t.Errorf("%s: %d values, the template has %d", name, len(params), n)
+		} else if !ok && strings.Contains(name, "_fbo_") {
+			t.Errorf("%s is not in the manifest", name)
+		}
 	}
 }

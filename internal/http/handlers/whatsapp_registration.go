@@ -173,7 +173,11 @@ func (h *WhatsAppEmbeddedSignupHandler) RegistrationStatus(w http.ResponseWriter
 	out := map[string]any{"phone_number_id": phoneID, "known": false, "registered": false}
 	// A business with no number of its own may send from the shared one.
 	if phoneID == "" && h.sharedNumber != nil {
-		out["shared_number"] = h.sharedNumber(ctx, tenantID)
+		signsAs, shared := h.sharedNumber(ctx, tenantID)
+		out["shared_number"] = shared
+		if signsAs != "" {
+			out["signs_as"] = signsAs
+		}
 	}
 	if phoneID == "" {
 		h.outletWithoutNumber(ctx, tenantID, out)

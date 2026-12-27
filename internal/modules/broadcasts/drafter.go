@@ -13,6 +13,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	entbroadcast "github.com/bengobox/notifications-api/internal/ent/broadcast"
 	"github.com/bengobox/notifications-api/internal/modules/occasions"
+	"github.com/bengobox/notifications-api/internal/modules/tenant"
 )
 
 // Drafter turns occasions into broadcast drafts. The worker's planner runs it daily; the API runs
@@ -25,6 +26,8 @@ type Drafter struct {
 	// Resolvers lets the planner check a daily occasion has anyone to greet before drafting it,
 	// so a tenant gets a birthday broadcast only on days a customer has a birthday.
 	Resolvers map[string]Resolver
+	// Signer names the sender of a business's messages; nil uses the business's own name.
+	Signer *tenant.Signer
 }
 
 // ErrNoOccurrence means the occasion has no date this year that is still ahead or under way.
@@ -298,16 +301,31 @@ var OccasionTemplateParams = map[string][]string{
 	"occasion_new_year_v3":              {"first_name", "year", "sender_name"},
 	"occasion_birthday_v1":              {"first_name", "sender_name"},
 	"broadcast_update_v1":               {"first_name", "sender_name", "message"},
-	"broadcast_service_notice_v1":       {"first_name", "sender_name", "message"},
+	// In the voice of one Forever Business Owner (occasions.TemplateFor).
+	"occasion_fbo_new_year_v1":              {"first_name", "year", "sender_name"},
+	"occasion_fbo_christmas_v1":             {"first_name", "sender_name"},
+	"occasion_fbo_easter_v1":                {"first_name", "sender_name"},
+	"occasion_fbo_idd_v1":                   {"first_name", "occasion", "sender_name"},
+	"occasion_fbo_labour_day_v1":            {"first_name", "sender_name"},
+	"occasion_fbo_national_day_v1":          {"first_name", "occasion", "sender_name"},
+	"occasion_fbo_customer_service_week_v1": {"first_name", "sender_name"},
+	"occasion_fbo_birthday_v1":              {"first_name", "sender_name"},
+	"broadcast_fbo_update_v1":               {"first_name", "sender_name", "message"},
+	"broadcast_service_notice_v1":           {"first_name", "sender_name", "message"},
 }
 
-// SenderName is how messages sign off: the sending tenant's name, or the platform's.
+// SenderName is how messages sign off: who the sending tenant signs as, or the platform's name.
 func (dr *Drafter) SenderName(ctx context.Context, tenantID *uuid.UUID) string {
 	id := dr.PlatformID
 	if tenantID != nil {
 		id = tenantID.String()
 	}
 	if tid, err := uuid.Parse(id); err == nil {
+		if tenantID != nil && dr.Signer != nil {
+			if name := dr.Signer.Name(ctx, tid); name != "" {
+				return name
+			}
+		}
 		if t, err := dr.Client.Tenant.Get(ctx, tid); err == nil && t.Name != "" {
 			return t.Name
 		}

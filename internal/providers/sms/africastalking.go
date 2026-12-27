@@ -42,6 +42,17 @@ func (p *africasTalkingProvider) apiHost() string {
 	return "https://api.africastalking.com"
 }
 
+// invalidSenderID is Africa's Talking refusing the sender name. No SMS leaves the account until a
+// name is registered and approved in its dashboard (SMS, Sender IDs).
+const invalidSenderID = "InvalidSenderId"
+
+func senderNotApproved(from string) error {
+	if from == "" {
+		return fmt.Errorf("this Africa's Talking account has no approved sender name (%s)", invalidSenderID)
+	}
+	return fmt.Errorf("the sender name %q is not approved on this Africa's Talking account (%s)", from, invalidSenderID)
+}
+
 func (p *africasTalkingProvider) SendSMS(ctx context.Context, from string, to []string, body string) error {
 	if p.cfg.APIKey == "" || p.cfg.Username == "" {
 		return fmt.Errorf("africastalking not configured")
@@ -94,6 +105,9 @@ func (p *africasTalkingProvider) SendSMS(ctx context.Context, from string, to []
 		return fmt.Errorf("africastalking: unexpected response body: %s", string(respBody))
 	}
 	recipients := parsed.SMSMessageData.Recipients
+	if parsed.SMSMessageData.Message == invalidSenderID {
+		return senderNotApproved(from)
+	}
 	if len(recipients) == 0 {
 		return fmt.Errorf("africastalking: no recipients in response (message: %q, raw: %s)", parsed.SMSMessageData.Message, string(respBody))
 	}
@@ -103,6 +117,9 @@ func (p *africasTalkingProvider) SendSMS(ctx context.Context, from string, to []
 		// 402 invalid sender id, 403/406 insufficient balance, 404 invalid phone number,
 		// 405 unsupported number type, 407 blacklisted, 408 could not route, 409 do-not-
 		// disturb rejection, 500/501/502 gateway errors, etc.) is a real failure.
+		if r.Status == invalidSenderID {
+			return senderNotApproved(from) // the same name goes to every number, so all of them failed
+		}
 		if r.StatusCode < 100 || r.StatusCode > 102 {
 			failures = append(failures, fmt.Sprintf("%s: %s (code %d)", r.Number, r.Status, r.StatusCode))
 		}

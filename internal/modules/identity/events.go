@@ -217,6 +217,17 @@ func (h *EventHandler) HandleAuthUserDeactivated(ctx context.Context, event *Aut
 	return nil
 }
 
+// readTenant reads the whole tenant from auth-api, since its events leave out the business type.
+// The event's own data is already saved, so a failed read only waits for the worker's next sync.
+func (h *EventHandler) readTenant(ctx context.Context, slug string) {
+	if h.service.tenantSyncer == nil {
+		return
+	}
+	if _, err := h.service.tenantSyncer.Refresh(ctx, slug); err != nil {
+		h.logger.Warn("tenant not read from auth-api after its event", zap.String("slug", slug), zap.Error(err))
+	}
+}
+
 // HandleAuthTenantCreated handles auth.tenant.created events.
 func (h *EventHandler) HandleAuthTenantCreated(ctx context.Context, event *AuthTenantCreatedEvent) error {
 	tenantID, err := uuid.Parse(event.TenantID)
@@ -246,6 +257,8 @@ func (h *EventHandler) HandleAuthTenantCreated(ctx context.Context, event *AuthT
 			zap.Error(err))
 		return fmt.Errorf("identity: create tenant from event: %w", err)
 	}
+
+	h.readTenant(ctx, t.Slug)
 
 	h.logger.Info("Tenant created from auth.tenant.created event",
 		zap.String("tenant_id", event.TenantID),
@@ -299,6 +312,8 @@ func (h *EventHandler) HandleAuthTenantUpdated(ctx context.Context, event *AuthT
 			zap.Error(err))
 		return fmt.Errorf("identity: update tenant from event: %w", err)
 	}
+
+	h.readTenant(ctx, t.Slug)
 
 	h.logger.Info("Tenant updated from auth.tenant.updated event",
 		zap.String("tenant_id", event.TenantID),

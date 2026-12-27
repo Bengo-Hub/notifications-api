@@ -236,6 +236,8 @@ func New(ctx context.Context) (*App, error) {
 	// The provider Manager (used by the worker/test paths) consumes a bare key for
 	// decryption at rest; seed it with the resolved primary key.
 	providerManager := providers.NewManager(dbPool, cfg.Postgres, cfg.Providers, keyProvider.Primary(ctx), cfg.App.Env, platformIDStr)
+	signer := tenant.NewSigner(entClient, tenant.NewReach(cfg.Services.AuthAPI, cfg.Security.APIKey))
+	providerManager.SignerName = signer.Name
 	platformProviders := handlers.NewPlatformProviders(entClient, log, keyProvider, providerManager).
 		WithChannelHealth(channelhealth.NATS(natsConn, log))
 	outletBrand := waprofile.AuthAPIOutletBrand(entClient, templateCache, cfg.Services.AuthAPI, cfg.Services.OutletBrandTTL)
@@ -262,7 +264,7 @@ func New(ctx context.Context) (*App, error) {
 		WithNotifier(broadcasts.UnsubscribeNotifier(natsConn, log))
 	broadcastHandler := handlers.NewBroadcastHandler(entClient,
 		broadcasts.NewService(entClient, log),
-		&broadcasts.Drafter{Client: entClient, Occasions: occasionSvc, PlatformID: platformIDStr, Log: log},
+		&broadcasts.Drafter{Client: entClient, Occasions: occasionSvc, PlatformID: platformIDStr, Log: log, Signer: signer},
 		occasionSvc,
 		suppressionSvc,
 		broadcasts.DefaultResolvers(broadcasts.ResolverConfig{AuthAPI: cfg.Services.AuthAPI, MarketflowAPI: cfg.Services.MarketflowAPI, MaskaniAPI: cfg.Services.MaskaniAPI, APIKey: cfg.Security.APIKey, PlatformTenantID: platformIDStr, ExcludedTenants: cfg.Services.BroadcastExcludedTenants,
@@ -474,7 +476,7 @@ func New(ctx context.Context) (*App, error) {
 	// Messages to the platform WhatsApp number go to MarketFlow's assistant (Sprint 17).
 	webhookHandler.WithAssistantInbound(natsConn)
 	if natsConn != nil && redisClient != nil {
-		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService, webhookHandler.PublishFiledInbound,
+		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService, webhookHandler.PublishFiledInbound, signer, tenantSyncer,
 			wapool.NewRouter(redisClient), cfg.Services.MarketflowServiceURL, cfg.Security.APIKey, log)
 	}
 	// Per-tenant template sync: the templates each tenant uses, to its own WABA (see package

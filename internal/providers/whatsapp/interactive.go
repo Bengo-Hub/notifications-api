@@ -254,6 +254,7 @@ func (p *MetaCloudProvider) sendRich(ctx context.Context, to, body string, metad
 	if strings.TrimSpace(fallback) == "" {
 		fallback = body
 	}
+	fallback = p.signed(fallback)
 	var payload map[string]interface{}
 	switch richKind(metadata) {
 	case "buttons":

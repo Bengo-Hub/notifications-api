@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -19,6 +20,7 @@ import (
 type Syncer struct {
 	client  *ent.Client
 	authURL string
+	http    *http.Client
 }
 
 // NewSyncer creates a new TenantSyncer.
@@ -26,6 +28,7 @@ func NewSyncer(client *ent.Client, authURL string) *Syncer {
 	return &Syncer{
 		client:  client,
 		authURL: authURL,
+		http:    &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -40,14 +43,52 @@ type authAPITenantResponse struct {
 }
 
 // SyncTenant fetches the tenant record from auth-api and persists the minimal
-// reference in the local PG DB using Ent.
+// reference in the local PG DB using Ent. A row already read from auth-api is used as it is; one
+// made from an event (name and slug only) is read once, so its business type is known.
 func (s *Syncer) SyncTenant(ctx context.Context, slug string) (uuid.UUID, error) {
-	// Fast path: check if tenant exists locally
 	existing, err := s.client.Tenant.Query().Where(enttenant.SlugEQ(slug)).Only(ctx)
-	if err == nil && existing != nil {
+	if err == nil && existing.LastSyncAt != nil {
 		return existing.ID, nil
 	}
-	return s.Refresh(ctx, slug)
+	id, refreshErr := s.Refresh(ctx, slug)
+	if refreshErr != nil && err == nil {
+		return existing.ID, nil
+	}
+	return id, refreshErr
+}
+
+// Complete reads from auth-api every active business that is missing here or was only ever seen in
+// an event, so none is left out of greetings or the shared WhatsApp number. It returns how many it
+// filled; one that fails is left for the next run.
+func (s *Syncer) Complete(ctx context.Context, reach *Reach) (int, error) {
+	known, err := reach.Slugs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	synced, err := s.client.Tenant.Query().Where(enttenant.LastSyncAtNotNil()).Select(enttenant.FieldSlug).Strings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	have := make(map[string]bool, len(synced))
+	for _, slug := range synced {
+		have[slug] = true
+	}
+	filled := 0
+	var failed error
+	for _, slug := range known {
+		if slug == "" || have[slug] {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return filled, err
+		}
+		if _, err := s.Refresh(ctx, slug); err != nil {
+			failed = err
+			continue
+		}
+		filled++
+	}
+	return filled, failed
 }
 
 // Refresh always re-reads the tenant from auth-api and updates the local copy. SyncTenant only
@@ -58,7 +99,11 @@ func (s *Syncer) Refresh(ctx context.Context, slug string) (uuid.UUID, error) {
 	endpoint := strings.TrimRight(s.authURL, "/") + "/api/v1/tenants/by-slug/" + slug
 
 	log.Printf("  [tenant-sync] dynamically fetching %s from %s", slug, endpoint)
-	resp, err := http.Get(endpoint) //nolint:noctx
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("tenant.Syncer: build request: %w", err)
+	}
+	resp, err := s.http.Do(req)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("tenant.Syncer: GET %s: %w", endpoint, err)
 	}
@@ -71,36 +116,39 @@ func (s *Syncer) Refresh(ctx context.Context, slug string) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("tenant.Syncer: auth-api HTTP %d for %q", resp.StatusCode, slug)
 	}
 
-	var remote authAPITenantResponse
-	if err := json.NewDecoder(resp.Body).Decode(&remote); err != nil {
-		return uuid.Nil, fmt.Errorf("tenant.Syncer: decode response: %w", err)
-	}
-	realID, err := uuid.Parse(remote.ID)
+	t, err := s.store(ctx, resp.Body)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("tenant.Syncer: invalid UUID %q: %w", remote.ID, err)
+		return uuid.Nil, err
 	}
+	return t.ID, nil
+}
 
-	now := time.Now()
-
-	// Use Ent Upsert
+// store decodes auth-api's tenant and saves it.
+func (s *Syncer) store(ctx context.Context, body io.Reader) (*ent.Tenant, error) {
+	var remote authAPITenantResponse
+	if err := json.NewDecoder(body).Decode(&remote); err != nil {
+		return nil, fmt.Errorf("tenant.Syncer: decode response: %w", err)
+	}
+	id, err := uuid.Parse(remote.ID)
+	if err != nil {
+		return nil, fmt.Errorf("tenant.Syncer: invalid UUID %q: %w", remote.ID, err)
+	}
 	err = s.client.Tenant.Create().
-		SetID(realID).
+		SetID(id).
 		SetName(remote.Name).
 		SetSlug(remote.Slug).
 		SetStatus(remote.Status).
 		SetNillableUseCase(nillableStr(remote.UseCase)).
 		SetSyncStatus("synced").
-		SetLastSyncAt(now).
+		SetLastSyncAt(time.Now()).
 		OnConflictColumns("id").
 		UpdateNewValues().
 		Exec(ctx)
-
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("tenant.Syncer: upsert failed: %w", err)
+		return nil, fmt.Errorf("tenant.Syncer: upsert failed: %w", err)
 	}
-
-	log.Printf("  [tenant-sync] dynamically synced %s (UUID %s) into notifications-api DB", slug, realID)
-	return realID, nil
+	log.Printf("  [tenant-sync] dynamically synced %s (UUID %s) into notifications-api DB", remote.Slug, id)
+	return s.client.Tenant.Get(ctx, id)
 }
 
 // SyncTenantByID fetches the tenant record from auth-api by UUID and persists the minimal
@@ -109,12 +157,18 @@ func (s *Syncer) Refresh(ctx context.Context, slug string) (uuid.UUID, error) {
 // subscription/order/inventory event arriving for a tenant created moments earlier, before
 // the auth.tenant.created sync consumer (if any) has run. Mirrors SyncTenant's upsert.
 func (s *Syncer) SyncTenantByID(ctx context.Context, id uuid.UUID) (*ent.Tenant, error) {
-	// Fast path: check if tenant exists locally
-	existing, err := s.client.Tenant.Query().Where(enttenant.IDEQ(id)).Only(ctx)
-	if err == nil && existing != nil {
+	existing, err := s.client.Tenant.Get(ctx, id)
+	if err == nil && existing.LastSyncAt != nil {
 		return existing, nil
 	}
+	fetched, fetchErr := s.fetchByID(ctx, id)
+	if fetchErr != nil && err == nil {
+		return existing, nil
+	}
+	return fetched, fetchErr
+}
 
+func (s *Syncer) fetchByID(ctx context.Context, id uuid.UUID) (*ent.Tenant, error) {
 	endpoint := strings.TrimRight(s.authURL, "/") + "/api/v1/tenants/by-id/" + id.String()
 
 	log.Printf("  [tenant-sync] dynamically fetching %s from %s", id, endpoint)
@@ -122,7 +176,7 @@ func (s *Syncer) SyncTenantByID(ctx context.Context, id uuid.UUID) (*ent.Tenant,
 	if err != nil {
 		return nil, fmt.Errorf("tenant.Syncer: build request: %w", err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := s.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("tenant.Syncer: GET %s: %w", endpoint, err)
 	}
@@ -134,35 +188,7 @@ func (s *Syncer) SyncTenantByID(ctx context.Context, id uuid.UUID) (*ent.Tenant,
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("tenant.Syncer: auth-api HTTP %d for %q", resp.StatusCode, id)
 	}
-
-	var remote authAPITenantResponse
-	if err := json.NewDecoder(resp.Body).Decode(&remote); err != nil {
-		return nil, fmt.Errorf("tenant.Syncer: decode response: %w", err)
-	}
-	realID, err := uuid.Parse(remote.ID)
-	if err != nil {
-		return nil, fmt.Errorf("tenant.Syncer: invalid UUID %q: %w", remote.ID, err)
-	}
-
-	now := time.Now()
-
-	err = s.client.Tenant.Create().
-		SetID(realID).
-		SetName(remote.Name).
-		SetSlug(remote.Slug).
-		SetStatus(remote.Status).
-		SetNillableUseCase(nillableStr(remote.UseCase)).
-		SetSyncStatus("synced").
-		SetLastSyncAt(now).
-		OnConflictColumns("id").
-		UpdateNewValues().
-		Exec(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("tenant.Syncer: upsert failed: %w", err)
-	}
-
-	log.Printf("  [tenant-sync] dynamically synced %s (UUID %s) into notifications-api DB", remote.Slug, realID)
-	return s.client.Tenant.Get(ctx, realID)
+	return s.store(ctx, resp.Body)
 }
 
 // nillableStr returns a *string if non-empty, nil otherwise.

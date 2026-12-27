@@ -13,10 +13,10 @@ import (
 
 // Defaults for the platform settings the asker reads.
 const (
-	defaultIntro = "Hello. This number is shared by independent Forever Business Owners. " +
-		"Forever Living Products makes aloe vera based health, wellness and beauty products."
-	defaultAskDailyLimit = 5
-	firstMessageTTL      = 24 * time.Hour
+	defaultIntro         = "Hello, and thank you for contacting Forever. We are happy to help you with your health, wellness and beauty products."
+	defaultAskDailyLimit = 8
+	heldTTL              = 24 * time.Hour
+	maxHeld              = 10
 	claimTTL             = 24 * time.Hour
 )
 
@@ -31,16 +31,20 @@ type Inbound struct {
 	ContactName   string `json:"contact_name"`
 }
 
-// Business is one business the person can pick.
+// Business is one business the person can pick: who runs it, and the business name as Detail.
 type Business struct {
 	TenantID string `json:"tenant_id"`
 	Name     string `json:"name"`
+	Detail   string `json:"detail"`
 }
 
-// Answer is MarketFlow's reading of the message: the business meant, or the ones to offer.
+// Answer is MarketFlow's reading of the message: the business meant, or the ones to offer. Named
+// is true when those fit a name in the message, false when they only know the person's phone.
 type Answer struct {
 	TenantID string     `json:"tenant_id"`
+	Name     string     `json:"name"`
 	Matches  []Business `json:"matches"`
+	Named    bool       `json:"named"`
 }
 
 // Asker asks an unknown sender which business they mean and hands the chat to it.
@@ -52,7 +56,7 @@ type Asker struct {
 	Send func(ctx context.Context, phoneNumberID, to, body string, metadata map[string]any) error
 	// Record files a message in the business's inbox. It is a no-op for a message already filed.
 	Record func(ctx context.Context, tenantID uuid.UUID, m Inbound) error
-	// Name is the business's display name, "" when unknown.
+	// Name is who the business signs as, "" when unknown.
 	Name func(ctx context.Context, tenantID uuid.UUID) string
 	Log  *zap.Logger
 }
@@ -81,44 +85,56 @@ func (a *Asker) Handle(ctx context.Context, m Inbound) (err error) {
 		return fmt.Errorf("look up business: %w", err)
 	}
 	if ans.TenantID != "" {
-		return a.handOver(ctx, ans.TenantID, m)
+		return a.handOver(ctx, ans, m)
 	}
-	return a.ask(ctx, cfg, ans.Matches, m)
+	return a.ask(ctx, cfg, ans, m)
 }
 
-// handOver files the chat with the business the person named, their first question included.
-func (a *Asker) handOver(ctx context.Context, tenantID string, m Inbound) error {
-	id, err := uuid.Parse(tenantID)
+// handOver files the chat with the business the person named, with everything they wrote before
+// naming it.
+func (a *Asker) handOver(ctx context.Context, ans Answer, m Inbound) error {
+	id, err := uuid.Parse(ans.TenantID)
 	if err != nil {
-		a.Log.Warn("shared number: lookup answered an invalid business id", zap.String("tenant_id", tenantID))
+		a.Log.Warn("shared number: lookup answered an invalid business id", zap.String("tenant_id", ans.TenantID))
 		return nil
 	}
-	if first, ok := a.Router.First(ctx, m.From); ok && first.MessageID != m.MessageID {
-		if err := a.Record(ctx, id, first); err != nil {
-			return fmt.Errorf("record first message: %w", err)
+	for _, held := range a.Router.Held(ctx, m.From) {
+		if held.MessageID == m.MessageID {
+			continue
+		}
+		if err := a.Record(ctx, id, held); err != nil {
+			return fmt.Errorf("record earlier message: %w", err)
 		}
 	}
 	if err := a.Record(ctx, id, m); err != nil {
 		return fmt.Errorf("record message: %w", err)
 	}
-	a.Router.Remember(ctx, m.From, tenantID, "")
+	a.Router.Remember(ctx, m.From, ans.TenantID, "")
 	a.Router.Forget(ctx, m.From)
 
-	name := a.Name(ctx, id)
+	name := ans.Name
 	if name == "" {
-		name = "the business owner"
+		name = a.Name(ctx, id)
+	}
+	body := "Thank you. You are now chatting with your Forever Business Owner. They will reply to you here."
+	if name != "" {
+		body = "Thank you. You are now chatting with *" + name + "*, your Forever Business Owner. They will reply to you here."
 	}
 	// The chat is already filed; a lost confirmation is not worth filing it twice.
-	if err := a.Send(ctx, m.PhoneNumberID, m.From, "Thank you. You are now chatting with "+name+". They will reply to you here.", nil); err != nil {
+	if err := a.Send(ctx, m.PhoneNumberID, m.From, body, nil); err != nil {
 		a.Log.Warn("shared number: confirmation not sent", zap.Error(err))
 	}
 	return nil
 }
 
-// ask sends the general introduction with the likely businesses to choose from. It stops after a
-// daily limit per person, so another automated number cannot keep the two talking.
-func (a *Asker) ask(ctx context.Context, cfg Config, matches []Business, m Inbound) error {
-	a.Router.KeepFirst(ctx, m)
+// ask finds out who the person wants. It stops after a daily limit per person, so another
+// automated number cannot keep the two talking.
+func (a *Asker) ask(ctx context.Context, cfg Config, ans Answer, m Inbound) error {
+	askedBefore := false
+	for _, held := range a.Router.Held(ctx, m.From) {
+		askedBefore = askedBefore || held.MessageID != m.MessageID
+	}
+	a.Router.Hold(ctx, m)
 	limit := cfg.AskDailyLimit
 	if limit <= 0 {
 		limit = defaultAskDailyLimit
@@ -127,21 +143,46 @@ func (a *Asker) ask(ctx context.Context, cfg Config, matches []Business, m Inbou
 	if err != nil || !ok {
 		return err
 	}
+	return a.Send(ctx, m.PhoneNumberID, m.From, question(cfg, ans, askedBefore), choices(ans.Matches))
+}
+
+// question is what to say when the message does not settle who the person wants: the greeting once,
+// then an answer to what they typed.
+func question(cfg Config, ans Answer, askedBefore bool) string {
+	const again = "or type the full name if it is not listed."
+	switch {
+	case ans.Named && len(ans.Matches) == 1:
+		return "Did you mean " + ans.Matches[0].Name + "? Tap below to confirm, " + again
+	case ans.Named:
+		return "We found more than one person with that name. Please choose below, " + again
+	case askedBefore:
+		return "Sorry, we could not match your message to a name. Please type the first and last name of the " +
+			"person you want to talk to, for example Jane Wanjiku. Their FBO ID also works."
+	}
 	intro := strings.TrimSpace(cfg.Intro)
 	if intro == "" {
 		intro = defaultIntro
 	}
+	if len(ans.Matches) > 0 {
+		return intro + "\n\nWho would you like to talk to? Please choose below, " + again
+	}
+	return intro + "\n\nWho would you like to talk to? Please type their full name and we will connect you."
+}
+
+// choices are the list rows for the businesses offered, nil when there are none.
+func choices(matches []Business) map[string]any {
 	if len(matches) == 0 {
-		return a.Send(ctx, m.PhoneNumberID, m.From,
-			intro+"\n\nWho are you contacting? Please type their business name or FBO ID.", nil)
+		return nil
 	}
 	rows := make([]map[string]any, 0, len(matches))
 	for _, b := range matches {
-		rows = append(rows, map[string]any{"id": "pool:" + b.TenantID, "title": b.Name, "description": b.Name})
+		detail := b.Detail
+		if detail == "" {
+			detail = b.Name
+		}
+		rows = append(rows, map[string]any{"id": "pool:" + b.TenantID, "title": b.Name, "description": detail})
 	}
-	return a.Send(ctx, m.PhoneNumberID, m.From,
-		intro+"\n\nWho are you contacting? Choose below, or type their business name or FBO ID if they are not listed.",
-		map[string]any{"interactive_list_rows": rows, "interactive_list_button": "Choose"})
+	return map[string]any{"interactive_list_rows": rows, "interactive_list_button": "Choose"}
 }
 
 // ParseInbound reads the pool_inbound event.
@@ -165,26 +206,43 @@ func (r *Router) Unclaim(ctx context.Context, messageID string) {
 	_ = r.rdb.Del(ctx, "wa:pool:ask:"+messageID).Err()
 }
 
-// KeepFirst holds the person's first unanswered message for the business they pick.
-func (r *Router) KeepFirst(ctx context.Context, m Inbound) {
-	if b, err := json.Marshal(m); err == nil {
-		_ = r.rdb.SetNX(ctx, firstKey(m.From), b, firstMessageTTL).Err()
+// Hold keeps a message from a person who has not said who they want, for the business they pick.
+func (r *Router) Hold(ctx context.Context, m Inbound) {
+	for _, held := range r.Held(ctx, m.From) {
+		if held.MessageID == m.MessageID {
+			return // a retry of the same message
+		}
 	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return
+	}
+	pipe := r.rdb.Pipeline()
+	pipe.RPush(ctx, heldKey(m.From), b)
+	pipe.LTrim(ctx, heldKey(m.From), 0, maxHeld-1) // the first ones say what they came for
+	pipe.Expire(ctx, heldKey(m.From), heldTTL)
+	_, _ = pipe.Exec(ctx)
 }
 
-// First is the message KeepFirst held for phone.
-func (r *Router) First(ctx context.Context, phone string) (Inbound, bool) {
-	var m Inbound
-	b, err := r.rdb.Get(ctx, firstKey(phone)).Bytes()
-	if err != nil || json.Unmarshal(b, &m) != nil {
-		return Inbound{}, false
+// Held lists the messages kept for phone, oldest first.
+func (r *Router) Held(ctx context.Context, phone string) []Inbound {
+	raw, err := r.rdb.LRange(ctx, heldKey(phone), 0, -1).Result()
+	if err != nil {
+		return nil
 	}
-	return m, true
+	out := make([]Inbound, 0, len(raw))
+	for _, b := range raw {
+		var m Inbound
+		if json.Unmarshal([]byte(b), &m) == nil {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
-// Forget drops the held message once it is filed.
+// Forget drops the held messages once they are filed.
 func (r *Router) Forget(ctx context.Context, phone string) {
-	_ = r.rdb.Del(ctx, firstKey(phone)).Err()
+	_ = r.rdb.Del(ctx, heldKey(phone)).Err()
 }
 
-func firstKey(phone string) string { return "wa:pool:first:" + digits(phone) }
+func heldKey(phone string) string { return "wa:pool:held:" + digits(phone) }

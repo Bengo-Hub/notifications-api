@@ -21,10 +21,8 @@ import (
 // caller-supplied title/message inside the shared branded email shell.
 const genericEmailTemplate = "shared/generic_notification"
 
-// erpAttachment mirrors a single attachment in the erp.email.requested payload.
-// The current send pipeline (messaging.Message -> worker -> EmailProvider.SendEmail)
-// has no field for inline attachments, so these are logged and dropped — see
-// handleERPEmailRequested.
+// erpAttachment is one base64 file in the erp.email.requested payload (a payslip PDF, say).
+// handleERPEmailRequested decodes it into messaging.Message.Attachments.
 type erpAttachment struct {
 	Filename string `json:"filename"`
 	Content  string `json:"content"`

@@ -304,7 +304,7 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 	fill := s.gazettedFill(ctx, now)
 	useCase := ""
 	if tenantID != nil {
-		useCase = s.tenantUseCase(ctx, *tenantID)
+		useCase = s.TenantUseCase(ctx, *tenantID)
 	}
 	var out []View
 	for _, c := range catalog {
@@ -325,6 +325,7 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 				delete(byKey, c.Key)
 			}
 			v.Settings.Variants = tailorVariants(catalogVariants, own.Variants, useCase, c.Key)
+			v.Settings.WhatsAppTemplate = TemplateFor(useCase, v.Settings.WhatsAppTemplate)
 		}
 		out = append(out, withExpectedDate(withNextDate(v, now, loc), now, loc))
 	}
@@ -512,10 +513,11 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 			base.Settings = mergeSettings(Settings{Variants: base.Settings.Variants, Channels: base.Settings.Channels, WhatsAppTemplate: base.Settings.WhatsAppTemplate}, v.Settings)
 			uc, seen := useCases[*o.TenantID]
 			if !seen {
-				uc = s.tenantUseCase(ctx, *o.TenantID)
+				uc = s.TenantUseCase(ctx, *o.TenantID)
 				useCases[*o.TenantID] = uc
 			}
 			base.Settings.Variants = tailorVariants(toView(c).Settings.Variants, own, uc, o.Key)
+			base.Settings.WhatsAppTemplate = TemplateFor(uc, base.Settings.WhatsAppTemplate)
 			// Keep the catalogue id: a tenant's customised occasion is the same occasion, and the
 			// one-broadcast-per-occasion-year guard keys on it. Using the tenant row's id here (as
 			// List and DraftNow do not) let the planner and "Prepare this year's" make two drafts.
@@ -566,6 +568,7 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 				uc = *t.UseCase
 			}
 			v.Settings.Variants = tailorVariants(v.Settings.Variants, nil, uc, c.Key)
+			v.Settings.WhatsAppTemplate = TemplateFor(uc, v.Settings.WhatsAppTemplate)
 			tid := t.ID
 			add(v, &tid)
 		}

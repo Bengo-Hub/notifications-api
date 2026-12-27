@@ -29,6 +29,7 @@ type MetaCloudProvider struct {
 	accessToken   string
 	phoneNumberID string
 	apiVersion    string
+	signAs        string
 	httpClient    *http.Client
 }
 
@@ -36,6 +37,9 @@ type MetaCloudConfig struct {
 	AccessToken   string
 	PhoneNumberID string
 	APIVersion    string
+	// SignAs heads every free-form message with this name. Businesses on a shared number need it:
+	// the chat shows the number's name, not theirs. Templates carry the name as a variable.
+	SignAs string
 }
 
 func NewMetaCloudProvider(cfg MetaCloudConfig) *MetaCloudProvider {
@@ -44,8 +48,18 @@ func NewMetaCloudProvider(cfg MetaCloudConfig) *MetaCloudProvider {
 		accessToken:   cfg.AccessToken,
 		phoneNumberID: cfg.PhoneNumberID,
 		apiVersion:    version,
+		signAs:        strings.TrimSpace(cfg.SignAs),
 		httpClient:    &http.Client{Timeout: 15 * time.Second},
 	}
+}
+
+// signed puts the sender's name above body, once.
+func (p *MetaCloudProvider) signed(body string) string {
+	head := "*" + p.signAs + "*\n"
+	if p.signAs == "" || strings.HasPrefix(body, head) {
+		return body
+	}
+	return head + body
 }
 
 func (p *MetaCloudProvider) Name() string {
@@ -85,6 +99,7 @@ func (p *MetaCloudProvider) SendWhatsApp(ctx context.Context, from string, to []
 	}
 	templateName, _ := metadata["template_name"].(string)
 	addSupersededFallback(metadata)
+	body = p.signed(body)
 	dialCode, _ := metadata["default_dial_code"].(string)
 	for _, raw := range to {
 		recipient := internationalWhatsAppNumber(raw, dialCode)
@@ -404,7 +419,7 @@ func (p *MetaCloudProvider) SendTextMessage(ctx context.Context, to, body string
 		"recipient_type":    "individual",
 		"to":                normalizeWhatsAppNumber(to),
 		"type":              "text",
-		"text":              map[string]interface{}{"body": body},
+		"text":              map[string]interface{}{"body": p.signed(body)},
 	}
 	respBody, err := p.post(ctx, payload)
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	entbroadcast "github.com/bengobox/notifications-api/internal/ent/broadcast"
 	entrecipient "github.com/bengobox/notifications-api/internal/ent/broadcastrecipient"
+	"github.com/bengobox/notifications-api/internal/modules/occasions"
 	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
@@ -237,6 +238,7 @@ func (s *Service) Create(ctx context.Context, in Input, sender Sender) (*ent.Bro
 	if err := s.Validate(in, sender); err != nil {
 		return nil, Invalid(err)
 	}
+	s.useOwnTemplate(ctx, sender.TenantID, &in)
 	kind := in.Kind
 	if kind == "" {
 		kind = "announcement"
@@ -272,6 +274,21 @@ func (s *Service) Create(ctx context.Context, in Input, sender Sender) (*ent.Bro
 	return c.Save(ctx)
 }
 
+// useOwnTemplate swaps a general WhatsApp template for the one written for the sender's business
+// type, whoever named it (the composer, or MarketFlow's campaigns).
+func (s *Service) useOwnTemplate(ctx context.Context, tenantID *uuid.UUID, in *Input) {
+	if tenantID == nil || in.Content.WhatsApp == nil {
+		return
+	}
+	t, err := s.client.Tenant.Get(ctx, *tenantID)
+	if err != nil || t.UseCase == nil {
+		return
+	}
+	w := *in.Content.WhatsApp
+	w.Template = occasions.TemplateFor(*t.UseCase, w.Template)
+	in.Content.WhatsApp = &w
+}
+
 // Update edits a draft or a broadcast awaiting approval (which then needs approval again).
 func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, sender Sender) (*ent.Broadcast, error) {
 	b, err := s.Get(ctx, id, sender.TenantID)
@@ -284,6 +301,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, sender Sen
 	if err := s.Validate(in, sender); err != nil {
 		return nil, Invalid(err)
 	}
+	s.useOwnTemplate(ctx, sender.TenantID, &in)
 	kind := in.Kind
 	if kind == "" {
 		kind = string(b.Kind)

@@ -15,6 +15,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	"github.com/bengobox/notifications-api/internal/http/handlers"
+	"github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
 	"github.com/bengobox/notifications-api/internal/providers"
@@ -31,7 +32,8 @@ const (
 // keeps failing is dropped after a few spaced tries; the person can write again.
 func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client, pm *providers.Manager,
 	inbox *whatsappinbox.Service,
-	filed func(tenantID uuid.UUID, phoneNumberID, waMessageID, from, msgType, text, contactName string), router *wapool.Router, marketflowURL, serviceKey string, log *zap.Logger) {
+	filed func(tenantID uuid.UUID, phoneNumberID, waMessageID, from, msgType, text, contactName string),
+	signer *tenant.Signer, syncer *tenant.Syncer, router *wapool.Router, marketflowURL, serviceKey string, log *zap.Logger) {
 	js, err := nc.JetStream()
 	if err != nil {
 		log.Warn("shared number asker not started", zap.Error(err))
@@ -67,6 +69,10 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 			return p.SendWhatsApp(ctx, "", []string{to}, body, metadata)
 		},
 		Record: func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound) error {
+			// MarketFlow may name a business this service has not met; its inbox needs the row.
+			if _, err := syncer.SyncTenantByID(ctx, tenantID); err != nil {
+				return err
+			}
 			if err := inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName); err != nil {
 				return err
 			}
@@ -74,13 +80,7 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 			filed(tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
 			return nil
 		},
-		Name: func(ctx context.Context, tenantID uuid.UUID) string {
-			t, err := client.Tenant.Get(ctx, tenantID)
-			if err != nil {
-				return ""
-			}
-			return t.Name
-		},
+		Name: signer.Name,
 	}
 
 	eventslib.SubscribeQueueWithRebind(log, js, "notifications", handlers.SubjectWhatsAppPoolInbound, poolAskDurable,

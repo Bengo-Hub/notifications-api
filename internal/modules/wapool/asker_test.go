@@ -22,7 +22,7 @@ func newAsker(t *testing.T, ans *Answer, lookupErr *error) (*Asker, *[]sent, *[]
 	return &Asker{
 		Router: r,
 		Config: func(context.Context) (Config, bool) {
-			return Config{PhoneNumberID: "pool-1", UseCases: []string{"fbo"}, AskDailyLimit: 2}, true
+			return Config{PhoneNumberID: "pool-1", UseCases: []string{"fbo"}, AskDailyLimit: 3}, true
 		},
 		Lookup: func(context.Context, string, string, string) (Answer, error) {
 			if lookupErr != nil && *lookupErr != nil {
@@ -47,9 +47,9 @@ func msg(id, text string) Inbound {
 	return Inbound{PhoneNumberID: "pool-1", MessageID: id, From: "254712000111", Text: text}
 }
 
-func TestAskerOffersMatchesThenFilesTheFirstQuestionWithThePickedBusiness(t *testing.T) {
+func TestAskerFollowsTheConversationThenFilesAllOfIt(t *testing.T) {
 	tenant := uuid.New()
-	ans := &Answer{Matches: []Business{{TenantID: tenant.String(), Name: "Jane Aloe"}}}
+	ans := &Answer{}
 	a, out, filed := newAsker(t, ans, nil)
 	ctx := context.Background()
 
@@ -59,16 +59,43 @@ func TestAskerOffersMatchesThenFilesTheFirstQuestionWithThePickedBusiness(t *tes
 	if len(*out) != 1 || len(*filed) != 0 {
 		t.Fatalf("want one question and nothing filed, got %d sent, %d filed", len(*out), len(*filed))
 	}
-	rows := (*out)[0].meta["interactive_list_rows"].([]map[string]any)
-	if rows[0]["id"] != "pool:"+tenant.String() {
-		t.Fatalf("row id = %v", rows[0]["id"])
+	first := (*out)[0].body
+	if !strings.Contains(first, "type their full name") || strings.Contains(strings.ToLower(first), "shared") {
+		t.Fatalf("greeting = %q", first)
 	}
 
-	*ans = Answer{TenantID: tenant.String()}
-	if err := a.Handle(ctx, msg("wamid.2", "Jane Aloe")); err != nil {
+	// A name nobody has: the greeting is not repeated.
+	if err := a.Handle(ctx, msg("wamid.2", "Jayne Alo")); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{tenant.String() + " do you have aloe gel?", tenant.String() + " Jane Aloe"}
+	if second := (*out)[1].body; second == first || !strings.Contains(second, "could not match") {
+		t.Fatalf("second reply = %q", second)
+	}
+
+	// A close name is offered for one tap.
+	*ans = Answer{Named: true, Matches: []Business{{TenantID: tenant.String(), Name: "Jane Aloe", Detail: "Aloe Glow"}}}
+	if err := a.Handle(ctx, msg("wamid.3", "Jane")); err != nil {
+		t.Fatal(err)
+	}
+	if third := (*out)[2].body; !strings.HasPrefix(third, "Did you mean Jane Aloe?") {
+		t.Fatalf("third reply = %q", third)
+	}
+	rows := (*out)[2].meta["interactive_list_rows"].([]map[string]any)
+	if rows[0]["id"] != "pool:"+tenant.String() || rows[0]["description"] != "Aloe Glow" {
+		t.Fatalf("row = %v", rows[0])
+	}
+
+	*ans = Answer{TenantID: tenant.String(), Name: "Jane Aloe"}
+	if err := a.Handle(ctx, msg("wamid.4", "Jane Aloe")); err != nil {
+		t.Fatal(err)
+	}
+	if last := (*out)[3].body; !strings.Contains(last, "chatting with *Jane Aloe*") {
+		t.Fatalf("confirmation = %q", last)
+	}
+	var want []string
+	for _, text := range []string{"do you have aloe gel?", "Jayne Alo", "Jane", "Jane Aloe"} {
+		want = append(want, tenant.String()+" "+text)
+	}
 	if strings.Join(*filed, "|") != strings.Join(want, "|") {
 		t.Fatalf("filed = %v", *filed)
 	}
@@ -97,6 +124,27 @@ func TestAskerHandlesAMessageOnceAndRetriesAFailure(t *testing.T) {
 	}
 }
 
+func TestAskerGreetsAgainWhenTheGreetingWasNotSent(t *testing.T) {
+	a, out, _ := newAsker(t, &Answer{}, nil)
+	send, down := a.Send, true
+	a.Send = func(ctx context.Context, id, to, body string, meta map[string]any) error {
+		if down {
+			return errors.New("meta down")
+		}
+		return send(ctx, id, to, body, meta)
+	}
+	if err := a.Handle(context.Background(), msg("w1", "hi")); err == nil {
+		t.Fatal("a failed send must be tried again")
+	}
+	down = false
+	if err := a.Handle(context.Background(), msg("w1", "hi")); err != nil {
+		t.Fatal(err)
+	}
+	if len(*out) != 1 || !strings.HasPrefix((*out)[0].body, defaultIntro) {
+		t.Fatalf("sent %+v", *out)
+	}
+}
+
 func TestAskerStopsAskingAtTheDailyLimit(t *testing.T) {
 	a, out, _ := newAsker(t, &Answer{}, nil)
 	for _, id := range []string{"a", "b", "c", "d"} {
@@ -104,8 +152,8 @@ func TestAskerStopsAskingAtTheDailyLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(*out) != 2 {
-		t.Fatalf("asked %d times, want 2", len(*out))
+	if len(*out) != 3 {
+		t.Fatalf("asked %d times, want 3", len(*out))
 	}
 }
 

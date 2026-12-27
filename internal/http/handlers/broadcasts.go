@@ -6,6 +6,7 @@ import (
 	"errors"
 	"html"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -668,10 +669,17 @@ func (h *BroadcastHandler) WhatsAppTemplates(w http.ResponseWriter, r *http.Requ
 		Name   string   `json:"name"`
 		Params []string `json:"params"`
 	}
+	useCase := ""
+	if s, ok := h.sender(r); ok && s.TenantID != nil {
+		useCase = h.occasions.TenantUseCase(r.Context(), *s.TenantID)
+	}
 	out := make([]tpl, 0, len(broadcasts.OccasionTemplateParams))
 	for name, params := range broadcasts.OccasionTemplateParams {
-		out = append(out, tpl{Name: name, Params: params})
+		if occasions.TemplateOffered(useCase, name) {
+			out = append(out, tpl{Name: name, Params: params})
+		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	respondJSON(w, http.StatusOK, map[string]any{"templates": out})
 }
 

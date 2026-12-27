@@ -11,9 +11,11 @@ import (
 	"github.com/bengobox/notifications-api/internal/channelhealth"
 	"github.com/bengobox/notifications-api/internal/encryption"
 	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/ent/predicate"
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
 	enttenant "github.com/bengobox/notifications-api/internal/ent/tenant"
 	"github.com/bengobox/notifications-api/internal/providers"
+	pcfg "github.com/bengobox/notifications-api/internal/providers/config"
 )
 
 const platformTenantID = "platform"
@@ -108,13 +110,13 @@ type providerSettingsResponse struct {
 // @Security ApiKeyAuth
 // @Router /platform/providers [get]
 func (h *PlatformProviders) ListProviders(w http.ResponseWriter, r *http.Request) {
-	settings, err := h.client.ProviderSetting.Query().
+	rows, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.TenantID(platformTenantID),
 			providersetting.IsPlatform(true),
-			providersetting.KeyEQ("_config"),
+			providersetting.KeyNEQ("_preferred"),
 		).
-		Order(ent.Asc(providersetting.FieldEnvironment)).
+		Order(ent.Asc(providersetting.FieldEnvironment, providersetting.FieldID)).
 		All(r.Context())
 	if err != nil {
 		h.logger.Error("failed to list platform providers", zap.Error(err))
@@ -122,19 +124,7 @@ func (h *PlatformProviders) ListProviders(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	result := make([]providerResponse, 0, len(settings))
-	for _, s := range settings {
-		result = append(result, providerResponse{
-			ID:           s.ID,
-			ProviderType: s.ProviderType,
-			ProviderName: s.ProviderName,
-			Environment:  s.Environment,
-			IsActive:     s.IsActive,
-			Status:       s.Status,
-		})
-	}
-
-	jsonResponse(w, http.StatusOK, map[string]any{"providers": result})
+	jsonResponse(w, http.StatusOK, map[string]any{"providers": platformAccounts(rows)})
 }
 
 // ConfigureProvider creates or updates a platform notification provider.
@@ -167,158 +157,37 @@ func (h *PlatformProviders) ConfigureProvider(w http.ResponseWriter, r *http.Req
 
 	ctx := r.Context()
 
-	// Fetch existing settings before delete so we can preserve values not supplied or sent empty
-	existingRows, _ := h.client.ProviderSetting.Query().
-		Where(
+	account := providerAccount{
+		tenantID: platformTenantID, environment: req.Environment, platform: true,
+		providerType: req.ProviderType, providerName: req.ProviderName,
+		match: []predicate.ProviderSetting{
 			providersetting.TenantID(platformTenantID),
 			providersetting.IsPlatform(true),
 			providersetting.EnvironmentEQ(req.Environment),
 			providersetting.ProviderType(req.ProviderType),
 			providersetting.ProviderName(req.ProviderName),
 			providersetting.KeyNEQ("_config"),
-		).
-		All(ctx)
-
-	type existingVal struct {
-		Value       string
-		IsEncrypted bool
-		IsSecret    bool
-		IsManaged   bool
+		},
+		secret: map[string]bool{}, managed: map[string]bool{},
 	}
-	existing := make(map[string]existingVal, len(existingRows))
-	for _, row := range existingRows {
-		existing[row.Key] = existingVal{
-			Value:       row.Value,
-			IsEncrypted: row.IsEncrypted,
-			IsSecret:    row.IsSecret,
-			IsManaged:   row.IsPlatformManaged,
-		}
+	for _, k := range req.SecretKeys {
+		account.secret[k] = true
 	}
-
-	// Delete existing settings for this provider + environment
-	_, _ = h.client.ProviderSetting.Delete().
-		Where(
-			providersetting.TenantID(platformTenantID),
-			providersetting.IsPlatform(true),
-			providersetting.EnvironmentEQ(req.Environment),
-			providersetting.ProviderType(req.ProviderType),
-			providersetting.ProviderName(req.ProviderName),
-		).
-		Exec(ctx)
-
-	// Create _config marker row
-	_, err := h.client.ProviderSetting.Create().
-		SetTenantID(platformTenantID).
-		SetChannel(req.ProviderType).
-		SetProvider(req.ProviderName).
-		SetProviderType(req.ProviderType).
-		SetProviderName(req.ProviderName).
-		SetEnvironment(req.Environment).
-		SetKey("_config").
-		SetValue("configured").
-		SetIsPlatform(true).
-		SetIsActive(true).
-		SetStatus("active").
-		Save(ctx)
+	for _, k := range req.PlatformManagedKeys {
+		account.managed[k] = true
+	}
+	saved, err := h.client.ProviderSetting.Query().Where(account.match...).All(ctx)
+	if err == nil {
+		err = account.save(ctx, h.client, h.keyProvider, saved, req.Settings, func(tx *ent.Tx) error {
+			return account.markConfigured(ctx, tx)
+		})
+	}
 	if err != nil {
-		h.logger.Error("failed to create provider config marker", zap.Error(err))
+		h.logger.Error("failed to save platform provider", zap.String("provider", req.ProviderName), zap.Error(err))
 		jsonError(w, http.StatusInternalServerError, "failed to configure provider")
 		return
 	}
-
-	// Helper maps for key flags
-	isManaged := make(map[string]bool)
-	for _, k := range req.PlatformManagedKeys {
-		isManaged[k] = true
-	}
-	isSecretMap := make(map[string]bool)
-	for _, k := range req.SecretKeys {
-		isSecretMap[k] = true
-	}
-
-	// Track which keys we've processed from the request
-	processed := make(map[string]bool, len(req.Settings))
-
-	// Create individual setting rows; encrypt secret keys when encryption key is set
-	for k, v := range req.Settings {
-		processed[k] = true
-		value := v
-		isEncrypted := false
-		secret := isSecretMap[k] || encryption.IsSecret(k)
-
-		// For empty or masked values, preserve existing DB value
-		if v == "" || v == "••••••••" {
-			if old, ok := existing[k]; ok && old.Value != "" {
-				value = old.Value
-				isEncrypted = old.IsEncrypted
-				secret = secret || old.IsSecret
-			} else {
-				continue
-			}
-		} else if secret {
-			if enc, ok, encErr := h.keyProvider.Encrypt(ctx, v); encErr == nil && ok {
-				value = enc
-				isEncrypted = true
-			}
-		}
-
-		managed := isManaged[k]
-		if old, ok := existing[k]; ok {
-			managed = managed || old.IsManaged
-		}
-
-		_, err := h.client.ProviderSetting.Create().
-			SetTenantID(platformTenantID).
-			SetChannel(req.ProviderType).
-			SetProvider(req.ProviderName).
-			SetProviderType(req.ProviderType).
-			SetProviderName(req.ProviderName).
-			SetEnvironment(req.Environment).
-			SetKey(k).
-			SetValue(value).
-			SetIsEncrypted(isEncrypted).
-			SetIsPlatform(true).
-			SetIsPlatformManaged(managed).
-			SetIsSecret(secret).
-			SetIsActive(true).
-			SetStatus("active").
-			Save(ctx)
-		if err != nil {
-			h.logger.Error("failed to save provider setting",
-				zap.String("key", k),
-				zap.Error(err),
-			)
-		}
-	}
-
-	// Re-create existing settings that were not in the request (preserve untouched keys)
-	for k, old := range existing {
-		if processed[k] || old.Value == "" {
-			continue
-		}
-		_, err := h.client.ProviderSetting.Create().
-			SetTenantID(platformTenantID).
-			SetChannel(req.ProviderType).
-			SetProvider(req.ProviderName).
-			SetProviderType(req.ProviderType).
-			SetProviderName(req.ProviderName).
-			SetEnvironment(req.Environment).
-			SetKey(k).
-			SetValue(old.Value).
-			SetIsEncrypted(old.IsEncrypted).
-			SetIsPlatform(true).
-			SetIsPlatformManaged(old.IsManaged).
-			SetIsSecret(old.IsSecret).
-			SetIsActive(true).
-			SetStatus("active").
-			Save(ctx)
-		if err != nil {
-			h.logger.Error("failed to re-create existing setting",
-				zap.String("key", k),
-				zap.Error(err),
-			)
-		}
-	}
+	pcfg.InvalidateCache() // a test right after the save uses the new values
 
 	h.logger.Info("platform provider configured",
 		zap.String("type", req.ProviderType),

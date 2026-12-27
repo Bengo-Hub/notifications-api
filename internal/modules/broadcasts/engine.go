@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/modules/occasions"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
+	"github.com/bengobox/notifications-api/internal/modules/tenant"
 )
 
 // Message metadata keys the worker reads to report a broadcast send's outcome.
@@ -75,11 +77,12 @@ type Engine struct {
 	Resolvers  map[string]Resolver
 	PlatformID string // the platform tenant's UUID (platform sends go out on its providers)
 	PublicURL  string // this API's public base, for unsubscribe links
+	Signer     *tenant.Signer
 	Log        *zap.Logger
 }
 
 func (e *Engine) drafter() *Drafter {
-	return &Drafter{Client: e.Client, Occasions: e.Occasions, PlatformID: e.PlatformID, Log: e.Log, Resolvers: e.Resolvers}
+	return &Drafter{Client: e.Client, Occasions: e.Occasions, PlatformID: e.PlatformID, Log: e.Log, Resolvers: e.Resolvers, Signer: e.Signer}
 }
 
 // upgradeTemplates points broadcasts that have not started sending at the replacement of a
@@ -96,6 +99,12 @@ func (e *Engine) upgradeTemplates(ctx context.Context) {
 	}
 	platformName := e.drafter().SenderName(ctx, nil)
 	for _, b := range open {
+		if generated, _ := b.Metadata["generated"].(bool); generated && b.TenantID != nil {
+			if err := e.refreshGreeting(ctx, b); err != nil {
+				e.Log.Warn("greeting not refreshed", zap.String("broadcast", b.ID.String()), zap.Error(err))
+			}
+			continue // refreshGreeting picks the current template too
+		}
 		// Generated platform drafts sign off with the platform's current name (a rename in
 		// auth-api reaches them); a name a sender typed is theirs to keep.
 		if generated, _ := b.Metadata["generated"].(bool); generated && b.TenantID == nil {
@@ -134,6 +143,59 @@ func (e *Engine) Start(ctx context.Context) {
 	go e.loop(ctx, "materialiser", 20*time.Second, func(ctx context.Context) { e.materialiseDue(ctx) })
 	go e.loop(ctx, "dispatcher", 2*time.Second, func(ctx context.Context) { e.dispatchTick(ctx) })
 	go e.loop(ctx, "reaper", 5*time.Minute, func(ctx context.Context) { e.reapStale(ctx) })
+}
+
+// refreshGreeting brings a business's planned greeting up to date before it is sent: the wording
+// and WhatsApp template for its business type, and the name it signs as. Words or a name someone
+// typed are theirs to keep.
+func (e *Engine) refreshGreeting(ctx context.Context, b *ent.Broadcast) error {
+	key, _ := b.Metadata["occasion_key"].(string)
+	if key == "" || b.OccasionYear == nil {
+		return nil
+	}
+	loc, now := mustLoc("Africa/Nairobi"), time.Now()
+	own, err := e.Occasions.Get(ctx, b.TenantID, key, now, loc)
+	if errors.Is(err, occasions.ErrNotFound) {
+		return nil // an occasion since removed; its broadcast stays as planned
+	}
+	if err != nil {
+		return err
+	}
+	var stock []occasions.Variant
+	if general, err := e.Occasions.Get(ctx, nil, key, now, loc); err == nil {
+		stock = general.Settings.Variants
+	} else if !errors.Is(err, occasions.ErrNotFound) {
+		return err
+	}
+	c, meta := ContentOf(b), cloneMap(b.Metadata)
+	want, idx := occasions.PickVariant(own.Settings.Variants, *b.OccasionYear)
+	if c.Email != nil && want.Body != "" && occasions.IsStockWording(stock, key, c.Email.Body) {
+		c.Email = &EmailContent{Subject: want.Subject, Body: want.Body}
+		if c.SMS != nil && want.SMS != "" {
+			c.SMS = &SMSContent{Body: want.SMS}
+		}
+		meta["variant_index"] = idx
+	}
+	if c.WhatsApp != nil {
+		w := *c.WhatsApp
+		if next, ok := occasions.ReplacementTemplate(w.Template); ok {
+			w.Template = next
+		}
+		w.Template = occasions.TemplateFor(e.Occasions.TenantUseCase(ctx, *b.TenantID), w.Template)
+		c.WhatsApp = &w
+	}
+	t, err := e.Client.Tenant.Get(ctx, *b.TenantID)
+	if err != nil {
+		return err
+	}
+	if cur, _ := meta["sender_name"].(string); cur == t.Name {
+		meta["sender_name"] = e.drafter().SenderName(ctx, b.TenantID)
+	}
+	content := contentMap(c)
+	if reflect.DeepEqual(content, contentMap(ContentOf(b))) && meta["sender_name"] == b.Metadata["sender_name"] {
+		return nil
+	}
+	return e.Client.Broadcast.UpdateOneID(b.ID).SetContent(content).SetMetadata(meta).Exec(ctx)
 }
 
 func (e *Engine) loop(ctx context.Context, name string, every time.Duration, fn func(context.Context)) {

@@ -105,19 +105,21 @@
    - [x] CI/CD pipeline with centralized `devops-k8s` workflows
    - [x] Base project structure and observability (health, metrics)
 2. **Sprint 1 – Tenancy & Provider Core (Weeks 2-3)**
-   - [ ] Organisation/branch data model
-   - [ ] Onboarding APIs
+   - [x] Organisation/branch data model (tenants and outlets are auth-api's; settings and logs carry the outlet)
+   - [x] Onboarding: tenants arrive from auth-api events, so there is no onboarding API here
    - [x] Provider credential storage (envconfig)
    - [x] Basic send API (`POST /v1/{tenantId}/notifications/messages`)
    - [x] SendGrid + Twilio provider adapters (initial integration)
    - [x] Filesystem templates with ready-to-use samples (email/sms/push)
-   - [ ] Template CRUD & localization
+   - [x] Template list, edit and test send, with tenant overrides
+   - [ ] Template translations
 3. **Sprint 2 – Delivery Engine & Idempotency (Weeks 4-5)**
    - [x] NATS JetStream queue workers
    - [x] Idempotency with Redis (24h TTL)
-   - [ ] Rate limiter
-   - [ ] Delivery status tracking
-   - [ ] Webhook dispatcher
+   - [x] Rate limiter (per tenant quota on the API, email guard and broadcast pacing in the worker)
+   - [x] Delivery status tracking (`delivery_logs`, Meta and Africa's Talking webhooks)
+   - [x] The outcome of a message about a document goes back as `notifications.delivery.status`
+   - [ ] Delivery webhooks to outside systems
 4. **Sprint 3 – Preferences & Compliance (Weeks 6-7)**
    - [ ] Subscription APIs
    - [ ] Suppression lists
@@ -128,17 +130,19 @@
    - [ ] Mailgun/SMTP fallback
    - [ ] Batch scheduling, throttling, segmentation filters
 6. **Sprint 5 – Treasury & Invoice Workflows (Weeks 10-11)**
-   - [ ] Event ingestion for invoice lifecycle
-   - [ ] Dunning automation and attachments
-   - [ ] Tenant-specific branding overrides
+   - [x] Event ingestion for invoice lifecycle
+   - [x] Dunning reminders in three tiers (treasury decides when, this service sends)
+   - [x] Email attachments (`messaging.Message.Attachments`, from the REST API and `erp.email.requested`)
+   - [x] Tenant and outlet branding (read from auth-api)
 7. **Sprint 6 – Event Ingestion & Integrations (Weeks 12-13)**
    - [ ] Consumers for broader ecosystem and contract tests
    - [ ] Go/TS SDK updates
 8. **Sprint 7 – Observability & Admin (Weeks 14-15)**
-   - [ ] Metrics dashboards and alerting policies
+   - [x] A failing channel alerts the platform team (`channelhealth`)
+   - [ ] Grafana dashboard
    - [x] Platform admin endpoints: list/configure/update/test/deactivate providers at `/api/v1/platform/providers`; test connection per provider via `POST .../providers/{id}/test`
    - [x] Provider secrets encrypted at rest (AES-256-GCM) when `NOTIFICATIONS_ENCRYPTION_KEY` is set; decrypted in provider config loader when building adapters
-   - [ ] Sandbox mode
+   - [x] Sandbox mode (`internal/sandbox`)
 9. **Sprint 8 – Hardening & Launch (Weeks 16-17)**
    - [ ] Performance tuning, failover drills, security review
    - [ ] Documentation and production readiness review
@@ -164,8 +168,26 @@
     - [x] Local wallet, WhatsApp plan and subscription services, billing endpoints, top-up and add-on consumers removed
     - [x] `notifications-export-wallets` moves old SMS balances and active WhatsApp plans (dry run by default)
     - [x] notifications-ui billing screens read subscriptions-api; platform margin, SMS rate and WhatsApp subscription pages removed
-    - [ ] After the balances are verified in subscriptions-api: drop `tenant_credits`, `credit_transactions`, `platform_billings`,
-          `whats_app_plans`, `tenant_whats_app_subscriptions` and their Ent schemas in a separate migration
+    - [x] `tenant_credits`, `credit_transactions`, `platform_billings`, `whats_app_plans` and
+          `tenant_whats_app_subscriptions` dropped (migration `20261019130000`; checked gone in production 2026-12-27)
+
+13. **Sprint 12 – Outlets, the shared number and push** ✅ 2026-12-27
+    - [x] An outlet can have its own WhatsApp number, email account and SMS account; email and SMS fall back outlet,
+          business, platform (`internal/providers/outlet_scope.go`)
+    - [x] Shared WhatsApp number for Forever businesses (`internal/modules/wapool`)
+    - [x] Saving provider settings is all or nothing; a test SMS spends a credit
+    - [x] Refund notices can go to a person's devices; one device lookup (`internal/modules/devices`)
+
+## Open items (checked against the code and production, 27 December 2026)
+
+Needs the owner:
+- SMS waits for an approved sender name on the platform's Africa's Talking account: until then it answers
+  `InvalidSenderId` to every send. Register one in its dashboard (SMS, Sender IDs) and save it in Platform, Providers.
+- Tick `template_category_update` and `message_template_status_update` in the Meta app (see the category audit above).
+- Test the shared WhatsApp number from a phone it does not know, and a send with an outlet picked.
+
+Not built, and nobody has asked for them since this plan was written: template translations and version history, double
+opt-in, delivery webhooks to outside systems, Go and TypeScript client packages, a Grafana dashboard, failover drills.
 
 ## Backlog Ideas
 - AI-assisted template writing & subject line scoring, in-app messaging channel, voice/IVR support, sentiment analysis on responses, predictive send-time optimization.

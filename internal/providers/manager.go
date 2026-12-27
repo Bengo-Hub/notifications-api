@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/bengobox/notifications-api/internal/config"
@@ -28,6 +29,8 @@ type Manager struct {
 	decryptionKey []byte
 	env           string
 	PlatformID    string
+	// SignerName is who a business signs as (tenant.Signer); nil signs nothing.
+	SignerName func(ctx context.Context, tenantID uuid.UUID) string
 
 	// Platform Web Push identity cache (see webpush_keys.go).
 	vapidMu    sync.Mutex
@@ -361,9 +364,11 @@ func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, pref
 			}
 
 			// A business on the shared number (Forever business owners) with none of its own.
+			signAs := ""
 			if pool, ok := m.SharedPool(ctx, tenantID); ok {
 				if fb, fbErr := m.platformMetaCredentials(ctx); fbErr == nil {
 					accessToken, phoneNumberID = strings.TrimSpace(fb["access_token"]), pool.PhoneNumberID
+					signAs = m.SignsAs(ctx, tenantID)
 					if apiVersion == "" {
 						apiVersion = fb["api_version"]
 					}
@@ -378,6 +383,7 @@ func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, pref
 				AccessToken:   accessToken,
 				PhoneNumberID: phoneNumberID,
 				APIVersion:    apiVersion,
+				SignAs:        signAs,
 			}), nil
 		}
 	}

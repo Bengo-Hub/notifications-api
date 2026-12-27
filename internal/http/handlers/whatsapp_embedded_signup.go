@@ -80,8 +80,8 @@ type WhatsAppEmbeddedSignupHandler struct {
 	linkedElsewhere func(ctx context.Context, tenantID, phoneNumberID, wabaID string) (bool, error)
 	// outlets reads one outlet of a tenant (WithOutlets).
 	outlets OutletLookup
-	// sharedNumber reports whether the tenant sends from the shared number.
-	sharedNumber func(ctx context.Context, tenantID string) bool
+	// sharedNumber reports whether the tenant sends from the shared number, and the name it signs as.
+	sharedNumber func(ctx context.Context, tenantID string) (signsAs string, ok bool)
 	// sharedConfig is the platform's shared number setting; false when none is set up.
 	sharedConfig func(ctx context.Context) (wapool.Config, bool)
 	// sharedUse reports whether the phone number ID or WhatsApp account ID is also saved on another
@@ -153,9 +153,11 @@ func NewWhatsAppEmbeddedSignupHandler(client *ent.Client, log *zap.Logger, pm *p
 	h.sharedUse = h.connectionSharedUse
 	h.storedPIN = pm.LoadTenantWhatsAppRegistrationPIN
 	h.platformID = pm.PlatformID
-	h.sharedNumber = func(ctx context.Context, tenantID string) bool {
-		_, ok := pm.SharedPool(ctx, tenantID)
-		return ok
+	h.sharedNumber = func(ctx context.Context, tenantID string) (string, bool) {
+		if _, ok := pm.SharedPool(ctx, tenantID); !ok {
+			return "", false
+		}
+		return pm.SignsAs(ctx, tenantID), true
 	}
 	h.sharedConfig = h.loadSharedConfig
 	return h

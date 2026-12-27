@@ -2,6 +2,7 @@ package occasions
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -71,5 +72,59 @@ func TestTailorVariants(t *testing.T) {
 	}
 	if got := tailorVariants(catalog, nil, "", "christmas"); got[0].Body != catalog[0].Body {
 		t.Fatal("an unknown business type keeps the catalogue")
+	}
+}
+
+// A Forever Business Owner is one person: every greeting names them and none speaks for a team.
+func TestFBOWordingIsOnePersonsVoice(t *testing.T) {
+	var catalog []struct {
+		Key string `json:"key"`
+	}
+	if err := json.Unmarshal(catalogJSON, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	team := regexp.MustCompile(`(?i)\b(we|us|our|team)\b`)
+	for _, c := range catalog {
+		vs := ProfileVariants("fbo", c.Key)
+		if len(vs) == 0 {
+			t.Errorf("%s: no fbo wording", c.Key)
+		}
+		for i, v := range vs {
+			for _, s := range []string{v.Body, v.SMS} {
+				if !strings.Contains(s, "{sender_name}, your Forever Business Owner") {
+					t.Errorf("%s[%d] does not say who is writing: %q", c.Key, i, s)
+				}
+				if w := team.FindString(strings.ReplaceAll(s, "carries all of us", "")); w != "" {
+					t.Errorf("%s[%d] speaks for a team (%q): %q", c.Key, i, w, s)
+				}
+			}
+		}
+	}
+}
+
+func TestTemplateForAndOffered(t *testing.T) {
+	if got := TemplateFor("FBO", "occasion_new_year_v3"); got != "occasion_fbo_new_year_v1" {
+		t.Fatalf("fbo new year = %s", got)
+	}
+	if got := TemplateFor("retail", "occasion_new_year_v3"); got != "occasion_new_year_v3" {
+		t.Fatalf("retail new year = %s", got)
+	}
+	if got := TemplateFor("fbo", ""); got != "" {
+		t.Fatalf("no template stays none, got %s", got)
+	}
+	for _, c := range []struct {
+		useCase, name string
+		want          bool
+	}{
+		{"fbo", "broadcast_fbo_update_v1", true},
+		{"fbo", "broadcast_update_v1", false},
+		{"fbo", "broadcast_service_notice_v1", true},
+		{"retail", "broadcast_fbo_update_v1", false},
+		{"retail", "broadcast_update_v1", true},
+		{"", "broadcast_fbo_update_v1", false},
+	} {
+		if got := TemplateOffered(c.useCase, c.name); got != c.want {
+			t.Errorf("%s offered %s = %v", c.useCase, c.name, got)
+		}
 	}
 }

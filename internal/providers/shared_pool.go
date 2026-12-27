@@ -32,6 +32,15 @@ func (m *Manager) SharedPool(ctx context.Context, tenantID string) (wapool.Confi
 	return c, true
 }
 
+// SignsAs is the name heading what tenantID writes from the shared number, "" when unknown.
+func (m *Manager) SignsAs(ctx context.Context, tenantID string) string {
+	id, err := uuid.Parse(tenantID)
+	if err != nil || m.SignerName == nil {
+		return ""
+	}
+	return m.SignerName(ctx, id)
+}
+
 // poolLookup reads the platform's shared-number setting and the tenant's business type.
 func (m *Manager) poolLookup(ctx context.Context, tenantID string) (raw, useCase string, err error) {
 	if m.sharedPool != nil {

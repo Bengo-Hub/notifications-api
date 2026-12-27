@@ -259,6 +259,9 @@ func main() {
 	// ServiceConfig encryption_key, tenant_id IS NULL) with env fallback.
 	keyProvider := encryption.NewKeyProvider(client, cfg.Security.EncryptionKey)
 	pm := providers.NewManager(dbPool, cfg.Postgres, cfg.Providers, keyProvider.Primary(ctx), cfg.App.Env, platformIDStr)
+	reach := tenant.NewReach(cfg.Services.AuthAPI, cfg.Security.APIKey)
+	signer := tenant.NewSigner(client, reach)
+	pm.SignerName = signer.Name
 
 	durable := "notifications-worker"
 	// Redis for cached auth-api tenant data (branding, contact info)
@@ -479,10 +482,12 @@ func main() {
 		Occasions:  occasionSvc,
 		PlatformID: platformIDStr,
 		PublicURL:  cfg.HTTP.PublicBaseURL,
+		Signer:     signer,
 		Log:        logg,
 		Resolvers: broadcasts.DefaultResolvers(broadcasts.ResolverConfig{AuthAPI: cfg.Services.AuthAPI, MarketflowAPI: cfg.Services.MarketflowAPI, MaskaniAPI: cfg.Services.MaskaniAPI, APIKey: cfg.Security.APIKey, PlatformTenantID: platformIDStr, ExcludedTenants: cfg.Services.BroadcastExcludedTenants,
 			MoreExcluded: broadcasts.ExcludedTenantsSetting(client), Logger: logg.Named("broadcasts.audience")}),
 	}
+	startTenantSync(ctx, tenantSyncer, reach, logg.Named("tenant.sync"))
 	broadcastEngine.Start(ctx)
 
 	// Monthly WhatsApp inbox backup to the Google Drive a business connected

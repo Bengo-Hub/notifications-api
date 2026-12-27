@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -110,14 +111,14 @@ type brandingRedirectResponse struct {
 
 // ListAvailable lists platform providers available for tenant selection.
 func (h *TenantProviders) ListAvailable(w http.ResponseWriter, r *http.Request) {
-	settings, err := h.client.ProviderSetting.Query().
+	rows, err := h.client.ProviderSetting.Query().
 		Where(
 			providersetting.Or(
 				providersetting.TenantID(h.PlatformID),
 				providersetting.TenantID("platform"),
 			),
 			providersetting.IsPlatform(true),
-			providersetting.KeyEQ("_config"),
+			providersetting.KeyNEQ("_preferred"),
 		).
 		All(r.Context())
 	if err != nil {
@@ -126,8 +127,9 @@ func (h *TenantProviders) ListAvailable(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	result := make([]availableProviderResponse, 0, len(settings))
-	for _, s := range settings {
+	accounts := platformAccounts(rows)
+	result := make([]availableProviderResponse, 0, len(accounts))
+	for _, s := range accounts {
 		result = append(result, availableProviderResponse{
 			ProviderType: s.ProviderType,
 			ProviderName: s.ProviderName,
@@ -290,7 +292,14 @@ func (h *TenantProviders) GetSelected(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	jsonResponse(w, http.StatusOK, map[string]any{"selected": selectedProviders(settings)})
+	selected := selectedProviders(settings)
+	if !slices.ContainsFunc(selected, func(p map[string]string) bool { return p["provider_type"] == "whatsapp" }) && h.manager != nil {
+		// A business on the shared number (Forever Business Owners) is connected without linking one.
+		if _, ok := h.manager.SharedPool(r.Context(), tenantID); ok {
+			selected = append(selected, map[string]string{"provider_type": "whatsapp", "provider_name": "meta_cloud", "shared": "true"})
+		}
+	}
+	jsonResponse(w, http.StatusOK, map[string]any{"selected": selected})
 }
 
 // GetBranding returns a redirect to auth-api for tenant branding.
@@ -546,32 +555,23 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Fetch existing settings before delete so we can preserve values not supplied in the request
-	existingRows, err := h.client.ProviderSetting.Query().
-		Where(
-			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(outletID),
-			providersetting.ProviderType(req.ProviderType),
-			providersetting.ProviderName(req.ProviderName),
-			providersetting.KeyNEQ("_config"),
-			providersetting.KeyNEQ("_preferred"),
-		).
-		All(ctx)
+	match := []predicate.ProviderSetting{
+		providersetting.TenantID(tenantID),
+		providersetting.OutletIDEQ(outletID),
+		providersetting.ProviderType(req.ProviderType),
+		providersetting.ProviderName(req.ProviderName),
+		providersetting.KeyNEQ("_config"),
+		providersetting.KeyNEQ("_preferred"),
+	}
+	existingRows, err := h.client.ProviderSetting.Query().Where(match...).All(ctx)
 	if err != nil {
 		h.logger.Error("failed to read the saved provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
 		jsonError(w, http.StatusInternalServerError, "failed to save settings")
 		return
 	}
 
-	type existingVal struct {
-		Value       string
-		IsSecret    bool
-		IsEncrypted bool
-	}
-	existing := make(map[string]existingVal, len(existingRows))
 	existingPlain := make(map[string]string, len(existingRows))
 	for _, row := range existingRows {
-		existing[row.Key] = existingVal{Value: row.Value, IsSecret: row.IsSecret, IsEncrypted: row.IsEncrypted}
 		existingPlain[row.Key] = row.Value
 	}
 	if msg := managedWhatsAppEditRefusal(req.ProviderType, req.ProviderName, httpware.IsPlatformOwner(ctx), existingPlain, req.Settings); msg != "" {
@@ -583,110 +583,11 @@ func (h *TenantProviders) SaveProviderSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// All or nothing: the old rows, passwords included, are only gone once the new ones are saved.
-	tx, err := h.client.Tx(ctx)
-	if err != nil {
-		h.logger.Error("failed to save provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
-		jsonError(w, http.StatusInternalServerError, "failed to save settings")
-		return
+	account := providerAccount{
+		tenantID: tenantID, outletID: outletID, environment: "production",
+		providerType: req.ProviderType, providerName: req.ProviderName, match: match,
 	}
-	defer func() { _ = tx.Rollback() }() // does nothing after the commit
-
-	if _, err := tx.ProviderSetting.Delete().
-		Where(
-			providersetting.TenantID(tenantID),
-			providersetting.OutletIDEQ(outletID),
-			providersetting.ProviderType(req.ProviderType),
-			providersetting.ProviderName(req.ProviderName),
-			providersetting.KeyNEQ("_config"),
-			providersetting.KeyNEQ("_preferred"),
-		).
-		Exec(ctx); err != nil {
-		h.logger.Error("failed to replace provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
-		jsonError(w, http.StatusInternalServerError, "failed to save settings")
-		return
-	}
-
-	// Track which keys we've processed from the request
-	processed := make(map[string]bool, len(req.Settings))
-
-	for k, v := range req.Settings {
-		processed[k] = true
-		value := v
-		isEncrypted := false
-		isSecret := encryption.IsSecret(k)
-		if old, ok := existing[k]; ok {
-			isSecret = isSecret || old.IsSecret
-		}
-
-		// For empty or masked values, preserve existing DB value (including its encrypted state)
-		if v == "" || v == "••••••••" {
-			if old, ok := existing[k]; ok && old.Value != "" {
-				value = old.Value
-				isEncrypted = old.IsEncrypted
-			} else {
-				continue
-			}
-		} else if isSecret {
-			// Encrypt new secret values at rest using the resolved primary key (if any).
-			if enc, ok, encErr := h.keyProvider.Encrypt(ctx, v); encErr == nil && ok {
-				value = enc
-				isEncrypted = true
-			}
-		}
-
-		_, err := tx.ProviderSetting.Create().
-			SetTenantID(tenantID).
-			SetOutletID(outletID).
-			SetChannel(req.ProviderType).
-			SetProvider(req.ProviderName).
-			SetProviderType(req.ProviderType).
-			SetProviderName(req.ProviderName).
-			SetEnvironment("production").
-			SetKey(k).
-			SetValue(value).
-			SetIsSecret(isSecret).
-			SetIsEncrypted(isEncrypted).
-			SetIsPlatform(false).
-			SetIsActive(true).
-			SetStatus("active").
-			Save(ctx)
-		if err != nil {
-			h.logger.Error("failed to save provider setting", zap.String("key", k), zap.Error(err))
-			jsonError(w, http.StatusInternalServerError, "failed to save settings")
-			return
-		}
-	}
-
-	// Re-create existing settings that were not in the request (preserve untouched keys with their encrypted state)
-	for k, old := range existing {
-		if processed[k] || old.Value == "" {
-			continue
-		}
-		_, err := tx.ProviderSetting.Create().
-			SetTenantID(tenantID).
-			SetOutletID(outletID).
-			SetChannel(req.ProviderType).
-			SetProvider(req.ProviderName).
-			SetProviderType(req.ProviderType).
-			SetProviderName(req.ProviderName).
-			SetEnvironment("production").
-			SetKey(k).
-			SetValue(old.Value).
-			SetIsSecret(old.IsSecret).
-			SetIsEncrypted(old.IsEncrypted).
-			SetIsPlatform(false).
-			SetIsActive(true).
-			SetStatus("active").
-			Save(ctx)
-		if err != nil {
-			h.logger.Error("failed to keep an existing provider setting", zap.String("key", k), zap.Error(err))
-			jsonError(w, http.StatusInternalServerError, "failed to save settings")
-			return
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
+	if err := account.save(ctx, h.client, h.keyProvider, existingRows, req.Settings, nil); err != nil {
 		h.logger.Error("failed to save provider settings", zap.String("tenant_id", tenantID), zap.Error(err))
 		jsonError(w, http.StatusInternalServerError, "failed to save settings")
 		return

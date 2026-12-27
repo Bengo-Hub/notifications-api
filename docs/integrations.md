@@ -736,7 +736,20 @@ and the business's plan has no ticketing, marketflow-ai (`internal/support/route
 
 #### Shared number (Forever business owners)
 
-A platform `service_configs` row with key `whatsapp.shared_pool` names a number several businesses send from: `{"phone_number_id": "...", "waba_id": "...", "use_cases": ["fbo"], "daily_cap": 100}`. A business of a listed type with no number of its own sends from it, pays from its own credits and is held to the daily cap. A reply goes to the business whose message was replied to, else the last one that wrote to that person (kept 90 days in Redis). A message that belongs to no business is published on `notifications.whatsapp.pool_inbound`. The API consumes it: MarketFlow (`POST /api/v1/internal/whatsapp/pool-ask`) answers with the business the person named, or the businesses that already hold their number. A named business gets the chat in its inbox, first question included. Otherwise the person gets the general introduction (`intro` in the same row, or the built-in text) with a list to choose from, at most `ask_daily_limit` times a day (default 5). A STOP holds for every business on the number.
+A platform `service_configs` row with key `whatsapp.shared_pool` names a number several businesses send from: `{"phone_number_id": "...", "waba_id": "...", "use_cases": ["fbo"], "daily_cap": 100}`. A business of a listed type with no number of its own sends from it, pays from its own credits and is held to the daily cap. A reply goes to the business whose message was replied to, else the last one that wrote to that person (kept 90 days in Redis). A STOP holds for every business on the number.
+
+A message that belongs to no business is published on `notifications.whatsapp.pool_inbound` and answered as a conversation (`internal/modules/wapool/asker.go`):
+
+1. MarketFlow (`POST /api/v1/internal/whatsapp/pool-ask`) looks for the name the person typed among the businesses of the listed types: the business name in MarketFlow and in Accounts, and the full names of its owner and admins (Accounts `GET /api/v1/s2s/tenants/reach`, field `people`, kept 10 minutes). Capitals, spaces and accents do not matter.
+2. One full match, or a tap on a choice: the chat goes to that business's inbox with everything the person wrote before (up to 10 messages, held 24 hours), and the person is told who they are now chatting with.
+3. A near match (one wrong letter, a name inside a longer sentence, or several people with that name) is offered as a choice to tap. It is never assumed.
+4. No name yet: the greeting asks who they would like to talk to. A name nobody has: a short apology that asks for the full name again. The person is never told that the number is shared.
+
+`intro` in the same row replaces the first greeting. The person is asked at most `ask_daily_limit` times a day (default 8), so two automatic numbers cannot answer each other for ever.
+
+Messages from such a business carry the person's name, because customers know the owner and not the account name: free text is headed `*Name*`, and templates take the name from `tenant.Signer` (the owner's name for type `fbo`, the business name for every other type). Occasion greetings and updates use the business type's own wording: `fbo` in `internal/modules/occasions/profiles.json` and the `occasion_fbo_*` and `broadcast_fbo_update_v1` templates. Until Meta approves one, the approved general template goes out in its place (`superseded.go`).
+
+The worker compares its tenants with Accounts at start and every 6 hours (`cmd/worker/tenant_sync.go`) and fills in any that are missing or have no business type, so a new Forever business is recognised without anyone linking it.
 
 Naming the number in that row does not put it on WhatsApp: it belongs to no tenant, so no link registers it. A platform owner calls `POST /api/v1/billing/whatsapp/shared-number/activate`, which subscribes our webhook to the account and registers the number on Cloud API (safe to call again). `GET /api/v1/billing/whatsapp/shared-number` shows the number as Meta sees it; people can find it only while `registered` is true.
 
