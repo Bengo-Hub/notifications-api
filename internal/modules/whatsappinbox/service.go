@@ -18,7 +18,6 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/config"
 	"github.com/bengobox/notifications-api/internal/ent"
-	"github.com/bengobox/notifications-api/internal/ent/devicetoken"
 	"github.com/bengobox/notifications-api/internal/ent/predicate"
 	entrole "github.com/bengobox/notifications-api/internal/ent/role"
 	entuser "github.com/bengobox/notifications-api/internal/ent/user"
@@ -26,6 +25,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent/whatsappmessage"
 	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/modules/credits"
+	"github.com/bengobox/notifications-api/internal/modules/devices"
 	"github.com/bengobox/notifications-api/internal/modules/identity"
 	"github.com/bengobox/notifications-api/internal/providers"
 	"github.com/bengobox/notifications-api/internal/providers/whatsapp"
@@ -108,29 +108,13 @@ func (s *Service) notifyStaff(ctx context.Context, tenantID uuid.UUID, customerN
 	}
 	// Only staff who answer customers. Every app user registers devices here (riders, customers),
 	// and a customer's name and message must never reach their phones.
-	staff, err := s.client.User.Query().
-		Where(entuser.TenantID(tenantID), entuser.HasRolesWith(entrole.IDIn(inboxReplyRoles()...))).
-		IDs(ctx)
-	if err != nil {
-		s.log.Warn("whatsapp inbox: staff lookup failed", zap.Error(err))
-		return
-	}
-	if len(staff) == 0 {
-		return
-	}
-	tokens, err := s.client.DeviceToken.Query().
-		Where(devicetoken.TenantID(tenantID), devicetoken.UserIDIn(staff...), devicetoken.IsActive(true)).
-		All(ctx)
+	toks, err := devices.TokensWhere(ctx, s.client, tenantID, entuser.HasRolesWith(entrole.IDIn(inboxReplyRoles()...)))
 	if err != nil {
 		s.log.Warn("whatsapp inbox: device token lookup failed", zap.Error(err))
 		return
 	}
-	if len(tokens) == 0 {
+	if len(toks) == 0 {
 		return
-	}
-	toks := make([]string, 0, len(tokens))
-	for _, t := range tokens {
-		toks = append(toks, t.Token)
 	}
 	msg := messaging.Message{
 		TenantID:    tenantID.String(),
@@ -138,7 +122,7 @@ func (s *Service) notifyStaff(ctx context.Context, tenantID uuid.UUID, customerN
 		TemplateID:  "whatsapp/new_message",
 		SenderScope: messaging.SenderScopeTenant,
 		Target:      messaging.TargetStaff,
-		To:          messaging.NormalizeRecipients(toks, "push"),
+		To:          toks,
 		Data: map[string]any{
 			"customer_name":  customerName,
 			"customer_wa_id": customerWaID,

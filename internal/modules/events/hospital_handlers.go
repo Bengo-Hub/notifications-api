@@ -9,9 +9,9 @@ import (
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 
-	"github.com/bengobox/notifications-api/internal/ent/devicetoken"
 	"github.com/bengobox/notifications-api/internal/ent/user"
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/devices"
 )
 
 // labOrderCriticalResultPayload is hospital-api's hospital.lab_order.critical_result
@@ -111,24 +111,18 @@ func (s *Subscriber) handleHospitalLabOrderCriticalResult(msg *nats.Msg) {
 
 	// Push — best-effort in addition to SMS: reaches the clinician's app even if the
 	// tenant is out of SMS credit (push has no per-tenant credit gate in the worker).
-	tokens, terr := s.entClient.DeviceToken.Query().
-		Where(devicetoken.TenantID(tenantID), devicetoken.UserID(orderedBy), devicetoken.IsActive(true)).
-		All(ctx)
+	toks, terr := devices.Tokens(ctx, s.entClient, tenantID, orderedBy)
 	if terr != nil {
 		s.log.Warn("lab_order_critical_result: device token lookup failed",
 			zap.String("tenant_id", envelope.TenantID), zap.String("ordered_by", p.OrderedBy), zap.Error(terr))
-	} else if len(tokens) > 0 {
-		toks := make([]string, 0, len(tokens))
-		for _, t := range tokens {
-			toks = append(toks, t.Token)
-		}
+	} else if len(toks) > 0 {
 		pushMsg := messaging.Message{
 			TenantID:    envelope.TenantID,
 			Channel:     "push",
 			TemplateID:  "hospital/lab_order_critical_result",
 			SenderScope: messaging.SenderScopeTenant,
 			Target:      messaging.TargetStaff,
-			To:          messaging.NormalizeRecipients(toks, "push"),
+			To:          toks,
 			Data:        data,
 			Metadata:    map[string]any{"push_title": "Critical Lab Result"},
 		}

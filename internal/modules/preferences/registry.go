@@ -81,6 +81,7 @@ var Registry = []Type{
 	{Key: "finance/payment_failed", Label: "Payment failed", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/payment_receipt", Label: "Payment receipt", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/refund_completed", Label: "Refund completed", Group: "Billing & Payments", Class: ClassEssential},
+	{Key: "finance/refund_notice", Label: "Refund notice to named staff (push)", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/invoice_sent", Label: "Invoice issued", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/invoice_overdue", Label: "Invoice overdue reminder", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/payout_completed", Label: "Payout completed", Group: "Billing & Payments", Class: ClassOptional},

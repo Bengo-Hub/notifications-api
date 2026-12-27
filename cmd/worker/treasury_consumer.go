@@ -364,7 +364,7 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 		// Refund notices go to the people the tenant named in treasury's refund setting, on the
 		// channels it chose; never to the customer or the tenant fallback contact.
 		if eventType == refundNoticeEvent {
-			n := sendRefundNotice(ctx, nc, cfg, gate, templateChannels, tenantID, aggregateID, payload, logg)
+			n := sendRefundNotice(ctx, nc, cfg, tr.client, gate, templateChannels, tenantID, aggregateID, payload, logg)
 			logg.Info("refund notice dispatched", zap.String("tenant_id", tenantID), zap.Int("recipients", n))
 			_ = m.Ack()
 			return

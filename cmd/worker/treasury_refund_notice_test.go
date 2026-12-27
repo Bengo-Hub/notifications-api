@@ -1,6 +1,60 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"go.uber.org/zap"
+
+	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/testdb"
+)
+
+// Push goes to the person's own devices in this business only, and never to a device they
+// switched off.
+func TestRefundNoticePush(t *testing.T) {
+	recipients := refundNoticeRecipients(map[string]any{
+		"channels":   []any{"push"},
+		"recipients": []any{map[string]any{"email": "Faith@example.com"}, map[string]any{"phone": "+254700000002"}},
+	})
+	if len(recipients) != 1 || recipients[0].PushEmail != "Faith@example.com" || len(recipients[0].Targets) != 0 {
+		t.Fatalf("push recipients = %+v, want Faith only", recipients)
+	}
+
+	db := testdb.Open(t)
+	ctx := context.Background()
+	tenant := db.Client.Tenant.Create().SetName("Urban Loft").SetSlug("urban-loft").SaveX(ctx)
+	// The local row has its own id: devices are kept under the auth-service id.
+	faith := uuid.New()
+	db.Client.User.Create().SetTenantID(tenant.ID).SetAuthServiceUserID(faith).
+		SetEmail("faith@example.com").SetFullName("Faith").SaveX(ctx)
+	device := func(tenantID, user uuid.UUID, token string, active bool) {
+		db.Client.DeviceToken.Create().SetTenantID(tenantID).SetUserID(user).SetToken(token).SetIsActive(active).SaveX(ctx)
+	}
+	device(tenant.ID, faith, "phone", true)
+	device(tenant.ID, faith, "old-phone", false)
+	device(tenant.ID, uuid.New(), "someone-else", true)
+	device(uuid.New(), faith, "other-business", true)
+
+	base := messaging.Message{TenantID: tenant.ID.String(), TemplateID: refundNoticeTemplate, IdempotencyKey: "k",
+		Data: map[string]any{"message": "A refund was paid."}, Metadata: map[string]any{"subject": "Refund paid R1"}}
+	got := refundNoticePush(ctx, db.Client, base, recipients[0].PushEmail, zap.NewNop())
+	if got == nil || len(got.To) != 1 || got.To[0] != "phone" {
+		t.Fatalf("push = %+v, want Faith's active phone only", got)
+	}
+	if got.Channel != "push" || got.TemplateID != refundNoticePushTemplate || got.Metadata["push_title"] != "Refund paid R1" || got.IdempotencyKey != "k-push" {
+		t.Errorf("push message = %+v", got)
+	}
+	if base.Metadata["push_title"] != nil {
+		t.Error("the other channels' message was changed")
+	}
+	for _, email := range []string{"", "stranger@example.com"} {
+		if got := refundNoticePush(ctx, db.Client, base, email, zap.NewNop()); got != nil {
+			t.Errorf("%q got a push: %+v", email, got)
+		}
+	}
+}
 
 func TestRefundNoticeRecipientsHonoursChannels(t *testing.T) {
 	payload := map[string]any{

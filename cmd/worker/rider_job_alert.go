@@ -12,8 +12,8 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/config"
 	"github.com/bengobox/notifications-api/internal/ent"
-	"github.com/bengobox/notifications-api/internal/ent/devicetoken"
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/devices"
 )
 
 // riderJobWhatsAppTemplate is the approved rider job alert (templates.json).
@@ -157,19 +157,13 @@ func pushToRider(ctx context.Context, nc *nats.Conn, cfg *config.Config, client 
 		return
 	}
 	taskID, _ := evt.Payload["task_id"].(string)
-	tokens, err := client.DeviceToken.Query().
-		Where(devicetoken.TenantID(tenantID), devicetoken.UserID(userID), devicetoken.IsActive(true)).
-		All(ctx)
+	toks, err := devices.Tokens(ctx, client, tenantID, userID)
 	if err != nil {
 		logg.Warn("rider push: device token lookup failed", zap.String("task_id", taskID), zap.Error(err))
 		return
 	}
-	if len(tokens) == 0 {
+	if len(toks) == 0 {
 		return
-	}
-	toks := make([]string, 0, len(tokens))
-	for _, t := range tokens {
-		toks = append(toks, t.Token)
 	}
 	msg := messaging.Message{
 		TenantID:       evt.TenantID,
@@ -177,7 +171,7 @@ func pushToRider(ctx context.Context, nc *nats.Conn, cfg *config.Config, client 
 		TemplateID:     templateID,
 		SenderScope:    messaging.SenderScopeTenant,
 		Target:         messaging.TargetStaff,
-		To:             messaging.NormalizeRecipients(toks, "push"),
+		To:             toks,
 		Data:           data,
 		Metadata:       map[string]any{"push_title": title},
 		RequestID:      uuid.New().String(),

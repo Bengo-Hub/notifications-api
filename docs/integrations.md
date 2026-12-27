@@ -722,6 +722,8 @@ and the business's plan has no ticketing, marketflow-ai (`internal/support/route
 
 **Use Case**: Browser push for the web apps.
 
+**Who gets a push**: `internal/modules/devices` turns people into device tokens (`Tokens` by auth user id, `TokensByEmail`, `TokensWhere` for a group such as inbox staff). Devices are kept under the auth-service user id, which can differ from the id of the local `users` row, so do not query `device_tokens` directly.
+
 ### WhatsApp
 
 #### Meta Cloud API

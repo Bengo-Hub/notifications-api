@@ -34,7 +34,7 @@ func TestProviderSettingsOutletMigratesInPlace(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 	var defs []string
-	rows, err := raw.QueryContext(ctx, `SELECT indexdef FROM pg_indexes WHERE tablename = 'provider_settings' AND indexdef LIKE 'CREATE UNIQUE%' AND indexname <> 'provider_settings_pkey'`)
+	rows, err := raw.QueryContext(ctx, `SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'provider_settings' AND indexdef LIKE 'CREATE UNIQUE%' AND indexname <> 'provider_settings_pkey'`)
 	if err != nil {
 		t.Fatal(err)
 	}

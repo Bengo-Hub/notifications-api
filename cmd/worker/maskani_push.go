@@ -13,8 +13,8 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/config"
 	"github.com/bengobox/notifications-api/internal/ent"
-	"github.com/bengobox/notifications-api/internal/ent/devicetoken"
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/devices"
 )
 
 // maskaniPush is a push sent to people's own devices (registered from the Maskani app) alongside
@@ -96,20 +96,15 @@ func pushMaskaniHost(ctx context.Context, nc *nats.Conn, cfg *config.Config, cli
 		log.Info("maskani push: no user to reach", zap.String("type", evt.EventType))
 		return
 	}
-	tokens, err := client.DeviceToken.Query().
-		Where(devicetoken.TenantID(evt.TenantID), devicetoken.UserIDIn(users...), devicetoken.IsActive(true)).All(ctx)
+	toks, err := devices.Tokens(ctx, client, evt.TenantID, users...)
 	if err != nil {
 		log.Warn("maskani push: device token lookup failed", zap.String("type", evt.EventType), zap.Error(err))
 		return
 	}
-	if len(tokens) == 0 {
+	if len(toks) == 0 {
 		// The person has not turned alerts on in the app on any device: WhatsApp and email still went.
 		log.Info("maskani push: no registered device", zap.String("type", evt.EventType), zap.Int("users", len(users)))
 		return
-	}
-	toks := make([]string, 0, len(tokens))
-	for _, t := range tokens {
-		toks = append(toks, t.Token)
 	}
 	data := map[string]any{"visitor_name": waParam(evt.Payload["visitor_name"], "A visitor"), "unit_code": mStr(evt.Payload, "unit_code"),
 		"title": mStr(evt.Payload, "title"), "property": mStr(evt.Payload, "property"), "missing_count": mStr(evt.Payload, "missing_count"),
@@ -134,7 +129,7 @@ func pushMaskaniHost(ctx context.Context, nc *nats.Conn, cfg *config.Config, cli
 		TemplateID:     spec.Template,
 		SenderScope:    messaging.SenderScopeTenant,
 		Target:         messaging.TargetCustomer,
-		To:             messaging.NormalizeRecipients(toks, "push"),
+		To:             toks,
 		Data:           data,
 		Metadata:       map[string]any{"push_title": spec.Title, "service_id": "maskani", "urgent": evt.EventType == "walk_in.requested"},
 		RequestID:      uuid.New().String(),

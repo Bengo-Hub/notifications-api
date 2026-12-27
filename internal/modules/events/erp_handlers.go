@@ -13,6 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/devices"
 )
 
 // genericEmailTemplate is the passthrough template used when the ERP sends a raw
@@ -216,7 +217,8 @@ func (s *Subscriber) handleERPEmailRequested(msg *nats.Msg) {
 // provided; otherwise the shared generic_notification template (title + message) is
 // used for email.
 //
-// Recipient resolution: email/push use the payload `email`; in_app is acknowledged
+// Recipient resolution: email uses the payload `email`, push the devices of the user with that
+// email; in_app is acknowledged
 // but skipped (the delivery pipeline has no in_app provider); sms is skipped because
 // the payload carries no phone number and the SMS provider requires one. These gaps
 // are logged, not silently ignored.
@@ -305,10 +307,13 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 			published++
 
 		case "push":
-			recips := messaging.NormalizeRecipients([]string{email}, "email")
-			if len(recips) == 0 {
-				s.log.Warn("erp.notification.requested: push channel requested but no recipient token/email, skipping",
-					zap.String("tenant_id", env.TenantID), zap.String("event_id", env.ID))
+			tenantID, _ := uuid.Parse(env.TenantID)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			recips, err := devices.TokensByEmail(ctx, s.entClient, tenantID, email)
+			cancel()
+			if err != nil || len(recips) == 0 {
+				s.log.Warn("erp.notification.requested: push channel requested but the person has no device, skipping",
+					zap.String("tenant_id", env.TenantID), zap.String("event_id", env.ID), zap.Error(err))
 				continue
 			}
 			tmpl := resolveTemplate(p.Templates.Push, p.NotificationType, "push", "")
