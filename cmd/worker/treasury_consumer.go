@@ -89,7 +89,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 				// treasury-api sends no completion time on payout.completed; the settlement covers
 				// period_start to period_end, so the email shows the period end.
 				"payout_date": formatEventDate(firstNonEmpty(payload["completed_at"], payload["period_end"])),
-				"payout_link": fmt.Sprintf("%s/dashboard/settlements", serviceURL("NOTIFICATIONS_TREASURY_APP_URL", tenantWebsite)),
+				"payout_link": booksLink(payload, tenantWebsite, "/settlements"),
 			}
 		},
 	},
@@ -128,7 +128,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 				"payment_method": payload["method"],
 				"payment_date":   formatEventDate(payload["paid_at"]),
 				"invoice_number": payload["invoice_number"],
-				"receipt_link":   fmt.Sprintf("%s/invoices/%s", serviceURL("NOTIFICATIONS_TREASURY_APP_URL", tenantWebsite), payload["invoice_id"]),
+				"receipt_link":   booksLink(payload, tenantWebsite, fmt.Sprintf("/invoices/%s", payload["invoice_id"])),
 			}
 		},
 	},
@@ -163,7 +163,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 			}
 			invoiceLink, _ := payload["pdf_url"].(string)
 			if invoiceLink == "" {
-				invoiceLink = fmt.Sprintf("%s/invoices/%s", serviceURL("NOTIFICATIONS_TREASURY_APP_URL", tenantWebsite), payload["invoice_id"])
+				invoiceLink = booksLink(payload, tenantWebsite, fmt.Sprintf("/invoices/%s", payload["invoice_id"]))
 			}
 			return map[string]any{
 				"name":           name,
@@ -210,10 +210,12 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 				"due_date":      payload["due_date"],
 				"days_left":     payload["days_left"],
 				"note":          payload["note"],
-				"calendar_link": fmt.Sprintf("%s/tax/calendar", serviceURL("NOTIFICATIONS_TREASURY_APP_URL", tenantWebsite)),
+				"calendar_link": booksLink(payload, tenantWebsite, "/tax/calendar"),
 			}
 		},
 	},
+	budgetThresholdEvent:   budgetThresholdMapping,
+	salesBehindTargetEvent: salesBehindTargetMapping,
 	// Tax advisor: treasury's weekly tax source watch found rate or guidance changes waiting for
 	// the platform owner's approval (2026-11-17). Platform-facing: sent to PLATFORM_ALERT_EMAILS,
 	// never to a tenant contact (handled before the customer email logic below).
@@ -260,7 +262,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 			}
 			paymentLink, _ := payload["pay_url"].(string)
 			if paymentLink == "" {
-				paymentLink = fmt.Sprintf("%s/invoices/%s", serviceURL("NOTIFICATIONS_TREASURY_APP_URL", tenantWebsite), payload["invoice_id"])
+				paymentLink = booksLink(payload, tenantWebsite, fmt.Sprintf("/invoices/%s", payload["invoice_id"]))
 			}
 			return map[string]any{
 				"name":           name,
@@ -406,7 +408,7 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 		// notification.recipient_email instead of top-level customer_email). Customer-facing
 		// events must NEVER fall back to the tenant contact: a walk-in POS payment has no
 		// customer email, and mailing the tenant admin instead is pure spam. Only
-		// admin-facing events (payouts) may fall back to the tenant contact.
+		// treasuryAdminEvents may fall back to the tenant contact.
 		customerEmail, _ := payload["customer_email"].(string)
 		if customerEmail == "" {
 			if notif, _ := payload["notification"].(map[string]any); notif != nil {
@@ -414,7 +416,7 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			}
 		}
 		if customerEmail == "" {
-			if eventType != "payout.completed" && eventType != "tax.deadline_reminder" {
+			if !treasuryAdminEvents[eventType] {
 				logg.Debug("treasury event: no customer_email on customer-facing event, skipping",
 					zap.String("tenant_id", tenantID), zap.String("type", eventType))
 				_ = m.Ack()
@@ -443,18 +445,19 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			return
 		}
 
-		// Resolve tenant website for links
+		// Resolve the tenant's website and slug for links
 		tenantWebsite := ""
 		if ti, err := tr.resolve(ctx, tenantID); err == nil {
 			tenantWebsite = ti.Website
+			payload["tenant_slug"] = ti.Slug
 		}
 
 		// Determine sender scope and target based on event type:
 		// - Payments: tenant sends to customer
-		// - Payouts: tenant sends to tenant admin
+		// - Payouts, tax deadlines, budget alerts: tenant sends to tenant admin
 		senderScope := messaging.SenderScopeTenant
 		target := messaging.TargetCustomer
-		if eventType == "payout.completed" || eventType == "approval_otp_requested" {
+		if treasuryAdminEvents[eventType] || eventType == "approval_otp_requested" {
 			target = messaging.TargetTenantAdmin
 		}
 
@@ -512,7 +515,7 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 				"subject": mapping.EmailSubject,
 			}, payload),
 			RequestID:      uuid.New().String(),
-			IdempotencyKey: fmt.Sprintf("treasury-%s-%s", eventType, aggregateID),
+			IdempotencyKey: treasuryMessageKey(eventType, aggregateID, payload),
 			QueuedAt:       time.Now(),
 		}
 		// Invoice emails (issue and dunning) report their final outcome back to treasury, which

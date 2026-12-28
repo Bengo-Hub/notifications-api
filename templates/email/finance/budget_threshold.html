@@ -1,12 +1,11 @@
 {{ define "content" }}
   <p>Hello {{ .name }},</p>
-  <p>Your budget for {{ .budget_name }} has reached {{ .threshold_percent }}% of the allocated amount.</p>
+  <p>{{ .line_name }} in {{ .budget_name }} has used {{ .threshold_percent }}% of its budget or more.</p>
   <p><strong>Budget:</strong> {{ .budget_amount }}</p>
-  <p><strong>Spent:</strong> {{ .spent_amount }}</p>
-  <p><strong>Remaining:</strong> {{ .remaining_amount }}</p>
+  <p><strong>Spent and ordered:</strong> {{ .spent_amount }}</p>
+  <p><strong>Left:</strong> {{ .remaining_amount }}</p>
   <p>
-    <a class="button" href="{{ .budget_link }}">View Budget</a>
+    <a class="button" href="{{ .budget_link }}">Open the budget</a>
   </p>
-  <p class="muted">Please review your spending to stay within budget.</p>
+  <p class="muted">You get this once for each limit set in the budget.</p>
 {{ end }}
-

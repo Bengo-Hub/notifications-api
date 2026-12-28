@@ -202,6 +202,11 @@ Africa's Talking account; without one it uses the business's, then the platform'
 - `treasury.payment.success` - Send payment receipt
 - `treasury.payment.failed` - Send payment failure notification
 - `treasury.payment_link.generated` - Send payment link
+- `treasury.budget.threshold_crossed` and `treasury.budget.sales_behind_target` - a budget line that is
+  almost used up, or sales behind their target (`cmd/worker/budget_alerts.go`, templates
+  `finance/budget_threshold` and `finance/sales_behind_target`). Email to the tenant's contact, on by
+  default, one message per line and level or month. Until 28 December 2026 the first one was
+  published but reached nobody
 - `treasury.escrow.reconciliation_shortfall` and `treasury.escrow.reconciliation_recovered` - escrow
   wallet shortfall and recovery, platform ops alerts (see below)
 

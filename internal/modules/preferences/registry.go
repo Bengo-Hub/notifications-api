@@ -85,6 +85,9 @@ var Registry = []Type{
 	{Key: "finance/invoice_sent", Label: "Invoice issued", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/invoice_overdue", Label: "Invoice overdue reminder", Group: "Billing & Payments", Class: ClassEssential},
 	{Key: "finance/payout_completed", Label: "Payout completed", Group: "Billing & Payments", Class: ClassOptional},
+	// On by default: they only go out for a budget the tenant has made and approved.
+	{Key: "finance/budget_threshold", Label: "Budget almost used up", Group: "Billing & Payments", Class: ClassEssential},
+	{Key: "finance/sales_behind_target", Label: "Sales behind the target", Group: "Billing & Payments", Class: ClassEssential},
 
 	// ── Subscription lifecycle ───────────────────────────────────────────────
 	{Key: "subscription/grace_reminder", Label: "Grace-period reminder", Group: "Subscription", Class: ClassEssential},

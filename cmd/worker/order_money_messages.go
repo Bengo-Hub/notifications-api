@@ -101,9 +101,12 @@ func orderingOwnsRefundMessage(eventType string, payload map[string]any) bool {
 	return eventType == "refund.completed" && refType == "order"
 }
 
-// treasuryMessageKey is the idempotency key of a payment result message. A payment can be refunded
-// in parts, so each refund has its own key.
+// treasuryMessageKey is the idempotency key of a treasury message. A payment can be refunded in
+// parts, so each refund has its own key, and so has each budget alert.
 func treasuryMessageKey(eventType, aggregateID string, payload map[string]any) string {
+	if eventType == budgetThresholdEvent || eventType == salesBehindTargetEvent {
+		return budgetAlertKey(eventType, payload)
+	}
 	id := aggregateID
 	if eventType == "refund.completed" {
 		if txn, _ := payload["transaction_id"].(string); txn != "" {

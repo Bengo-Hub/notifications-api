@@ -1,0 +1,10 @@
+{{ define "content" }}
+  <p>Hello there,</p>
+  <p>{{ .line_name }} reached {{ .reached_pct }}% of the sales target so far in {{ .month }}.</p>
+  <p><strong>Target up to yesterday:</strong> {{ .target }}</p>
+  <p><strong>Sold so far:</strong> {{ .sold }}</p>
+  <p>
+    <a class="button" href="{{ .budget_link }}">Open {{ .budget_name }}</a>
+  </p>
+  <p class="muted">Both amounts are without VAT. You get this at most once a month for each target. The limit is set in the budget.</p>
+{{ end }}
