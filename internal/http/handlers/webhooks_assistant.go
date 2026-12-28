@@ -87,15 +87,16 @@ const SubjectWhatsAppTenantInbound = "notifications.whatsapp.tenant_inbound"
 
 // publishTenantInbound hands one tenant-number message on. A message with no text (media,
 // location) and a STOP reply are not published.
-func (h *WebhookHandler) publishTenantInbound(tenantID uuid.UUID, phoneNumberID string, m waInboundMessage, text, contactName string) {
+func (h *WebhookHandler) publishTenantInbound(ctx context.Context, tenantID uuid.UUID, phoneNumberID string, m waInboundMessage, text, contactName string) {
 	if h.assistantNC == nil || tenantID == uuid.Nil || text == "" || suppression.IsStopReply(text) {
 		return
 	}
 	event := tenantInbound(tenantID, phoneNumberID, m, text, contactName)
-	if outlet := outletview.OfNumber(context.Background(), h.client, phoneNumberID); outlet != "" {
+	if outlet := outletview.OfNumber(ctx, h.client, phoneNumberID); outlet != "" {
 		event[outletview.Key] = outlet
 	}
-	broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppTenantInbound, "whatsapp.tenant_inbound", &tenantID, uuid.New(), event)
+	h.markOwnNumber(ctx, event, tenantID, phoneNumberID, m.From)
+	h.publishChat(tenantID, event)
 }
 
 // tenantInbound is the SubjectWhatsAppTenantInbound event body.

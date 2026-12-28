@@ -18,7 +18,8 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/wapool"
 )
 
-// Somebody wrote on the shared WhatsApp number to a business that has no WhatsApp credits (owner,
+// Somebody wrote on WhatsApp to a business whose assistant answers everybody (one on the shared
+// number, or a Forever business with its own) while it has no WhatsApp credits (owner,
 // 28 December 2026). Nothing can answer them, so the business is told by WhatsApp from the
 // platform's number and by email, both paid by the platform, with a link to its WhatsApp credits.
 

@@ -24,12 +24,50 @@ func WithChatNumber(ctx context.Context, phoneNumberID string) context.Context {
 // HasOwnNumber reports whether tenantID linked a WhatsApp number that can send. One saved without
 // a token to send with cannot, so it takes nothing over.
 func (m *Manager) HasOwnNumber(ctx context.Context, tenantID string) (bool, error) {
+	id, err := m.ownNumberID(ctx, tenantID)
+	return id != "", err
+}
+
+func (m *Manager) ownNumberID(ctx context.Context, tenantID string) (string, error) {
 	s, err := m.loadTenantOnlyWhatsApp(ctx, tenantID)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	canSend := strings.TrimSpace(s["access_token"]) != "" || strings.TrimSpace(s[TokenSourceKey]) == TokenSourcePlatform
-	return canSend && strings.TrimSpace(s["phone_number_id"]) != "", nil
+	if strings.TrimSpace(s["access_token"]) == "" && strings.TrimSpace(s[TokenSourceKey]) != TokenSourcePlatform {
+		return "", nil
+	}
+	return strings.TrimSpace(s["phone_number_id"]), nil
+}
+
+// AssistantNumber is the number on which MarketFlow's assistant answers everybody who writes to
+// tenantID: its own, else the shared one (owner, 28 December 2026). It is false for a business
+// type that does not share a number; there the assistant answers only leads in a follow-up.
+func (m *Manager) AssistantNumber(ctx context.Context, tenantID string) (string, bool) {
+	c, ok := m.memberPool(ctx, tenantID)
+	if !ok {
+		return "", false
+	}
+	own, err := m.ownNumberID(ctx, tenantID)
+	if err != nil {
+		return "", false
+	}
+	if own != "" {
+		return own, true
+	}
+	return c.PhoneNumberID, true
+}
+
+// memberPool is the shared number's settings when tenantID's business type is one it serves.
+func (m *Manager) memberPool(ctx context.Context, tenantID string) (wapool.Config, bool) {
+	if tenantID == "" || tenantID == m.PlatformID {
+		return wapool.Config{}, false
+	}
+	raw, useCase, err := m.poolLookup(ctx, tenantID)
+	if err != nil {
+		return wapool.Config{}, false
+	}
+	c, ok := wapool.ParseConfig(raw)
+	return c, ok && c.Member(useCase)
 }
 
 // OwnNumber is the number tenantID linked, with its country code and digits only, "" when Meta
@@ -54,20 +92,13 @@ func (m *Manager) OwnNumber(ctx context.Context, tenantID string) string {
 // SharedPool is the shared WhatsApp number tenantID sends from: the platform configured one, the
 // tenant's business type is a member and it linked no number of its own, which always comes first.
 func (m *Manager) SharedPool(ctx context.Context, tenantID string) (wapool.Config, bool) {
-	if tenantID == "" || tenantID == m.PlatformID {
-		return wapool.Config{}, false
-	}
 	chat, _ := ctx.Value(chatNumberKey{}).(string)
 	own, err := m.HasOwnNumber(ctx, tenantID)
 	if err != nil || (own && chat == "") {
 		return wapool.Config{}, false
 	}
-	raw, useCase, err := m.poolLookup(ctx, tenantID)
-	if err != nil {
-		return wapool.Config{}, false
-	}
-	c, ok := wapool.ParseConfig(raw)
-	if !ok || !c.Member(useCase) || (own && chat != c.PhoneNumberID) {
+	c, ok := m.memberPool(ctx, tenantID)
+	if !ok || (own && chat != c.PhoneNumberID) {
 		return wapool.Config{}, false
 	}
 	return c, true

@@ -50,11 +50,11 @@ func TestTenantInboundPayloadAndGuards(t *testing.T) {
 	if _, ok := p["reply_id"]; ok {
 		t.Fatal("a plain text message has no reply id")
 	}
-	h := &WebhookHandler{log: zap.NewNop()}
-	h.publishTenantInbound(tid, "pn2", m, "hello", "")
-	h.publishTenantInbound(uuid.Nil, "pn2", m, "hello", "")
-	h.publishTenantInbound(tid, "pn2", m, "", "")
-	h.publishTenantInbound(tid, "pn2", m, "STOP", "")
+	h, ctx := &WebhookHandler{log: zap.NewNop()}, context.Background()
+	h.publishTenantInbound(ctx, tid, "pn2", m, "hello", "")
+	h.publishTenantInbound(ctx, uuid.Nil, "pn2", m, "hello", "")
+	h.publishTenantInbound(ctx, tid, "pn2", m, "", "")
+	h.publishTenantInbound(ctx, tid, "pn2", m, "STOP", "")
 }
 
 // Without the event bus the webhook keeps the message and files it itself, as it does with a photo
@@ -71,7 +71,29 @@ func TestPoolInboundNotTakenWithoutTheBus(t *testing.T) {
 	if h.publishPoolInbound("pn1", waInboundMessage{ID: "wamid.3", Type: "reaction"}, "", "", "", false) {
 		t.Fatal("nobody is asked a question about a reaction")
 	}
-	h.PublishSharedInbound(context.Background(), uuid.New(), wapool.Inbound{MessageID: "wamid.4", Text: "hello"}, false)
+	h.PublishOpenChat(context.Background(), uuid.New(), wapool.Inbound{MessageID: "wamid.4", Text: "hello"}, false)
+}
+
+// On an own number the assistant answers everybody only when the business is one of those that
+// may share a number; every other tenant's messages carry nothing new.
+func TestOwnNumberIsMarkedOpenForMembersOnly(t *testing.T) {
+	member, shop := uuid.New(), uuid.New()
+	h := (&WebhookHandler{log: zap.NewNop()}).WithOpenChats(func(_ context.Context, id uuid.UUID, number string) (bool, bool) {
+		return id == member && number == "own", false
+	})
+	mark := func(id uuid.UUID, number string) map[string]any {
+		event := map[string]any{}
+		h.markOwnNumber(context.Background(), event, id, number, "254712345678")
+		return event
+	}
+	if e := mark(member, "own"); e["answer_all"] != true || e["can_reply"] != false || e["staff_answering"] != false {
+		t.Fatalf("event = %v", e)
+	}
+	for _, e := range []map[string]any{mark(shop, "own"), mark(member, "outlet")} {
+		if len(e) != 0 {
+			t.Fatalf("event = %v, want it unmarked", e)
+		}
+	}
 }
 
 // Only an ad referral with a click id on a tenant number is handed over; the guards return before

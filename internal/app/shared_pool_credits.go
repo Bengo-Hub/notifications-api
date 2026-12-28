@@ -37,12 +37,12 @@ func repliesBought(data []byte) (uuid.UUID, bool) {
 	return ev.TenantID, ev.Payload.Service == credits.ServiceWhatsAppService
 }
 
-// startWaitingChatAnswers has the assistant answer the customers who wrote on the shared number
-// while a business had no WhatsApp credits, once it has some. Their messages are handed on again
-// under the same ids, so MarketFlow keeps one copy and an answer is sent once. sharedPool is false
-// for a business that answers from a number of its own, whose customers were sent there.
+// startWaitingChatAnswers has the assistant answer the customers who wrote while a business had no
+// WhatsApp credits, once it has some. Their messages are handed on again under the same ids, so
+// MarketFlow keeps one copy and an answer is sent once. number is the one the assistant answers
+// everybody on: chats left on the shared number by a business with its own are not picked up.
 func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsappinbox.Service,
-	sharedPool func(ctx context.Context, tenantID string) (wapool.Config, bool),
+	number func(ctx context.Context, tenantID string) (string, bool),
 	filed func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool), log *zap.Logger) {
 	js, err := nc.JetStream()
 	if err != nil {
@@ -59,12 +59,12 @@ func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsapp
 			}
 			hctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			defer cancel()
-			cfg, ok := sharedPool(hctx, tenantID.String())
+			phoneNumberID, ok := number(hctx, tenantID.String())
 			if !ok {
 				_ = msg.Ack()
 				return
 			}
-			chats, err := inbox.WaitingChats(hctx, tenantID, cfg.PhoneNumberID)
+			chats, err := inbox.WaitingChats(hctx, tenantID, phoneNumberID)
 			if err != nil {
 				log.Warn("waiting chats will be read again", zap.Error(err))
 				delay := 30 * time.Second
@@ -75,7 +75,7 @@ func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsapp
 				return
 			}
 			for _, c := range chats {
-				filed(hctx, tenantID, wapool.Inbound{PhoneNumberID: cfg.PhoneNumberID, MessageID: c.MessageID,
+				filed(hctx, tenantID, wapool.Inbound{PhoneNumberID: phoneNumberID, MessageID: c.MessageID,
 					From: c.From, Type: "text", Text: c.Text, ContactName: c.ContactName}, true)
 			}
 			if len(chats) > 0 {

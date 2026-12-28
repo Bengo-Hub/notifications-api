@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"time"
 
 	"github.com/Bengo-Hub/httpware/pii"
 	"github.com/google/uuid"
@@ -17,8 +18,8 @@ import (
 // which files it with the business it is for.
 const SubjectWhatsAppPoolInbound = "notifications.whatsapp.pool_inbound"
 
-// SubjectWhatsAppNoCredits says a person wrote to a business on the shared number that has no
-// WhatsApp credits to answer them; the worker tells the business.
+// SubjectWhatsAppNoCredits says a person wrote to a business whose assistant answers everybody,
+// but it has no WhatsApp credits to answer with; the worker tells the business.
 const SubjectWhatsAppNoCredits = "notifications.whatsapp.no_credits"
 
 // mediaMessages are the message types a person sends that may carry no text. Reactions and the
@@ -65,17 +66,51 @@ func (h *WebhookHandler) publishPoolInbound(phoneNumberID string, m waInboundMes
 	return broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppPoolInbound, "whatsapp.pool_inbound", nil, uuid.New(), p)
 }
 
-// PublishSharedInbound hands on what a person wrote to a business on the shared number, once it
-// is in that business's inbox. canReply is false when the business has no credits to answer.
-func (h *WebhookHandler) PublishSharedInbound(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool) {
+// openChatTimeout bounds the credits check, so Meta gets its 200 in time.
+const openChatTimeout = 5 * time.Second
+
+// WithOpenChats sets how a message on a tenant's own number is told apart: open is true when the
+// assistant answers everybody there, canReply is false when the business has no credits to answer.
+func (h *WebhookHandler) WithOpenChats(check func(ctx context.Context, tenantID uuid.UUID, phoneNumberID string) (open, canReply bool)) *WebhookHandler {
+	h.openChats = check
+	return h
+}
+
+// PublishOpenChat hands on what a person wrote to a business whose assistant answers everybody,
+// once it is in that business's inbox.
+func (h *WebhookHandler) PublishOpenChat(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool) {
 	if m.Text == "" {
 		return
 	}
 	event := tenantInbound(tenantID, m.PhoneNumberID, waInboundMessage{ID: m.MessageID, From: m.From, Type: m.Type}, m.Text, m.ContactName)
-	event["shared_number"], event["can_reply"], event["connected_as"] = true, canReply, m.ConnectedAs
-	event["staff_answering"] = h.inbox != nil && h.inbox.StaffAnswering(ctx, tenantID, m.From)
+	event["connected_as"] = m.ConnectedAs
+	h.markOpen(ctx, event, tenantID, m.From, canReply)
+	h.publishChat(tenantID, event)
+}
+
+// markOwnNumber marks a message on a tenant's own number as an open chat when it is one.
+func (h *WebhookHandler) markOwnNumber(ctx context.Context, event map[string]any, tenantID uuid.UUID, phoneNumberID, from string) {
+	if h.openChats == nil {
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, openChatTimeout)
+	defer cancel()
+	if open, canReply := h.openChats(cctx, tenantID, phoneNumberID); open {
+		h.markOpen(ctx, event, tenantID, from, canReply)
+	}
+}
+
+// markOpen tells MarketFlow to answer whoever wrote, and what may keep it from answering.
+func (h *WebhookHandler) markOpen(ctx context.Context, event map[string]any, tenantID uuid.UUID, from string, canReply bool) {
+	event["answer_all"], event["can_reply"] = true, canReply
+	event["staff_answering"] = h.inbox != nil && h.inbox.StaffAnswering(ctx, tenantID, from)
+}
+
+// publishChat hands on a filed message, and has the business told when an open chat cannot be
+// answered.
+func (h *WebhookHandler) publishChat(tenantID uuid.UUID, event map[string]any) {
 	broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppTenantInbound, "whatsapp.tenant_inbound", &tenantID, uuid.New(), event)
-	if !canReply {
+	if event["can_reply"] == false {
 		broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppNoCredits, "whatsapp.no_credits", &tenantID, uuid.New(), event)
 	}
 }

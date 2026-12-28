@@ -755,12 +755,13 @@ A message that belongs to no business is published on `notifications.whatsapp.po
 - A name inside an ordinary sentence, the person's own name ("my name is Jane Otieno") and a reply to one of the business's own messages never move the chat.
 - When MarketFlow cannot be reached, a chat already going stays where it is.
 
-**Who answers.** The filed message is published on `notifications.whatsapp.tenant_inbound` with `shared_number: true`, and MarketFlow's assistant answers it for the business within the usual reply cap (MarketFlow `internal/worker/whatsapp_shared_chat.go`). It stays quiet for 12 hours after somebody at the business replies by hand from the inbox. Each answer is paid from the business's WhatsApp credits and shows in its inbox as an automatic reply (`whatsappinbox.RecordSent`).
+**Who answers.** The filed message is published on `notifications.whatsapp.tenant_inbound` with `answer_all: true`, `can_reply` (are there credits) and `staff_answering`, and MarketFlow's assistant answers it for the business within the usual reply cap (MarketFlow `internal/worker/whatsapp_open_chat.go`). It stays quiet for 12 hours after somebody at the business replies by hand from the inbox. Each answer is paid from the business's WhatsApp credits and shows in its inbox as an automatic reply (`whatsappinbox.RecordSent`).
 
 **A business with its own number** (owner, 28 December 2026). A business of a listed type can link its own number under Settings > Providers > WhatsApp, and that number always comes first:
 
 - It takes over as soon as it can send, which means a number ID with a token or the managed link (`Manager.HasOwnNumber`). A number that was typed in but never linked changes nothing, and neither does a link Meta refused.
 - A person who writes to the shared number for that business, or taps or names it there, still has the message filed in its inbox and is sent to the business's own number with a `wa.me` link: each time they ask for it by name, and once a day in a chat already going. The assistant does not answer for it on the shared number, and the business gets nobody "in turn".
+- On its own number the assistant answers everybody, as on the shared one (owner, 28 December 2026): the same reply cap, the same credits, quiet while staff answer, the same notice without credits (`Manager.AssistantNumber`). For every other tenant's own number she answers only leads in an active follow-up.
 - Staff can still answer a chat that is on the shared number from the inbox. That reply goes out from the shared number (`providers.WithChatNumber`), because WhatsApp takes a free reply only from the number the person wrote to.
 - Disconnecting the own number puts the business back on the shared one.
 

@@ -68,6 +68,32 @@ func sharedNumberUsers(ctx context.Context, client *ent.Client, hasOwn func(ctx 
 	}), nil
 }
 
+// canReply reports whether a business has the credits for one WhatsApp reply. When they cannot be
+// read it says yes: the send itself is refused later without credits.
+func canReply(wallet *credits.Client, log *zap.Logger) func(ctx context.Context, tenantID uuid.UUID) bool {
+	return func(ctx context.Context, tenantID uuid.UUID) bool {
+		d, err := wallet.Check(ctx, tenantID, credits.ServiceWhatsAppService, 1, false)
+		if err != nil {
+			log.Warn("whatsapp reply credits not read", zap.String("tenant_id", tenantID.String()), zap.Error(err))
+			return true
+		}
+		return d.Allowed
+	}
+}
+
+// openChats finds the messages on a tenant's own number that the assistant answers whoever wrote
+// them, as it does on the shared number.
+func openChats(pm *providers.Manager, wallet *credits.Client, log *zap.Logger) func(ctx context.Context, tenantID uuid.UUID, phoneNumberID string) (open, paid bool) {
+	paid := canReply(wallet, log)
+	return func(ctx context.Context, tenantID uuid.UUID, phoneNumberID string) (bool, bool) {
+		number, ok := pm.AssistantNumber(ctx, tenantID.String())
+		if !ok || number != phoneNumberID {
+			return false, false
+		}
+		return true, paid(ctx, tenantID)
+	}
+}
+
 // startSharedPoolAsker files what people write to the shared WhatsApp number. A message that
 // keeps failing is dropped after a few spaced tries; the person can write again.
 func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client, pm *providers.Manager,
@@ -107,15 +133,7 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 			}
 			return inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
 		},
-		CanReply: func(ctx context.Context, tenantID uuid.UUID) bool {
-			d, err := wallet.Check(ctx, tenantID, credits.ServiceWhatsAppService, 1, false)
-			if err != nil {
-				// Not known: the send itself is refused later when there are no credits.
-				log.Warn("shared number: credits not read", zap.String("tenant_id", tenantID.String()), zap.Error(err))
-				return true
-			}
-			return d.Allowed
-		},
+		CanReply: canReply(wallet, log),
 		Ready: func(ctx context.Context, cfg wapool.Config) ([]uuid.UUID, error) {
 			holders, err := wallet.Holders(ctx, credits.ServiceWhatsAppService)
 			if err != nil {

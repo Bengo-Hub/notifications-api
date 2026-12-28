@@ -90,7 +90,9 @@ type WebhookHandler struct {
 	optOut        *suppression.Service
 	signature     *metaSignature
 	assistantNC   *nats.Conn // platform-number messages to MarketFlow (webhooks_assistant.go)
-	engagement    *engagement.Tracker
+	// openChats finds the own numbers where the assistant answers everybody (webhooks_shared_pool.go).
+	openChats  func(ctx context.Context, tenantID uuid.UUID, phoneNumberID string) (open, canReply bool)
+	engagement *engagement.Tracker
 	// Meta's template categories and send outcomes (webhooks_whatsapp_templates.go).
 	templateCats  *templatecat.Store
 	templateAlert templatecat.Alerter
@@ -355,7 +357,7 @@ func (h *WebhookHandler) WhatsAppIncoming(w http.ResponseWriter, r *http.Request
 						if err := h.inbox.RecordInbound(ctx, tid, phoneNumberID, msg.ID, msg.From, msg.Type, text, contactNames[msg.From]); err != nil {
 							h.log.Warn("failed to persist inbound whatsapp message", zap.Error(err), zap.String("message_id", msg.ID))
 						} else {
-							h.publishTenantInbound(tid, phoneNumberID, msg, text, contactNames[msg.From])
+							h.publishTenantInbound(ctx, tid, phoneNumberID, msg, text, contactNames[msg.From])
 						}
 					}
 				}

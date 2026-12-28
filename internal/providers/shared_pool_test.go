@@ -26,15 +26,21 @@ func TestSharedPoolOnlyForMembersWithoutTheirOwnNumber(t *testing.T) {
 	ctx := context.Background()
 	onShared := WithChatNumber(ctx, "150")
 
-	for id, want := range map[string]struct{ sends, answers bool }{
-		"fbo-1":       {true, true},
-		"fbo-saved":   {true, true},
-		"fbo-own":     {false, true}, // a chat still on the shared number can only be answered from it
-		"fbo-managed": {false, true},
-		"shop":        {false, false},
-		"platform":    {false, false},
-		"":            {false, false},
+	for id, want := range map[string]struct {
+		sends, answers bool
+		assistant      string
+	}{
+		"fbo-1":       {true, true, "150"},
+		"fbo-saved":   {true, true, "150"},
+		"fbo-own":     {false, true, "999"}, // a chat still on the shared number can only be answered from it
+		"fbo-managed": {false, true, "997"},
+		"shop":        {false, false, ""},
+		"platform":    {false, false, ""},
+		"":            {false, false, ""},
 	} {
+		if number, ok := m.AssistantNumber(ctx, id); number != want.assistant || ok != (want.assistant != "") {
+			t.Errorf("%q: the assistant answers everybody on %q (%v), want %q", id, number, ok, want.assistant)
+		}
 		if _, got := m.SharedPool(ctx, id); got != want.sends {
 			t.Errorf("%q sends from the shared number: %v, want %v", id, got, want.sends)
 		}
