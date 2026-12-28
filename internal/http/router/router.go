@@ -397,6 +397,10 @@ func New(log *zap.Logger, health *handlers.HealthHandler, notifications *handler
 						// and put to work here (platform owners only).
 						wa.Get("/shared-number", whatsappEmbeddedSignup.SharedNumber)
 						wa.Post("/shared-number/activate", whatsappEmbeddedSignup.ActivateSharedNumber)
+						// Which WhatsApp notices the Meta app sends us, one list for every account
+						// (platform owners only).
+						wa.Get("/webhook-fields", whatsappEmbeddedSignup.WebhookFields)
+						wa.Post("/webhook-fields", whatsappEmbeddedSignup.SubscribeWebhookFields)
 						// In-app re-verification (platform owners only): send a code by SMS or
 						// voice, then verify it, which also registers the number again.
 						wa.Post("/verification/request", whatsappEmbeddedSignup.RequestVerificationCode)

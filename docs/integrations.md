@@ -775,6 +775,10 @@ The worker compares its tenants with Accounts at start and every 6 hours (`cmd/w
 
 Naming the number in that row does not put it on WhatsApp: it belongs to no tenant, so no link registers it. A platform owner calls `POST /api/v1/billing/whatsapp/shared-number/activate`, which subscribes our webhook to the account and registers the number on Cloud API (safe to call again). `GET /api/v1/billing/whatsapp/shared-number` shows the number as Meta sees it; people can find it only while `registered` is true.
 
+#### Which notices Meta sends us
+
+The webhook fields (`messages`, `message_template_status_update`, `template_category_update`) are a setting of the Meta app, one list for every WhatsApp account. A field that is off there never arrives. `GET /api/v1/billing/whatsapp/webhook-fields` (platform owners) shows the fields that are on and the ones our webhook reads but Meta does not send; `POST` to the same path switches the missing ones on. It uses the app's own token and keeps the callback address. Meta adds fields to those already on; the call reads the list again afterwards and puts back anything that was dropped, since losing `messages` would stop every incoming message.
+
 #### Which number a WhatsApp message goes from
 
 A tenant's own WhatsApp never goes from the Codevertex number. Only the tenants in `PROVIDERS_WHATSAPP_SHARED_NUMBER_TENANTS` (the demo tenant) may borrow it (owner, 9 and 20 November 2026). Sender scope and number are separate decisions:

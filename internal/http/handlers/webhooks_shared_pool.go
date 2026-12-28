@@ -79,13 +79,16 @@ func (h *WebhookHandler) WithOpenChats(check func(ctx context.Context, tenantID 
 // PublishOpenChat hands on what a person wrote to a business whose assistant answers everybody,
 // once it is in that business's inbox.
 func (h *WebhookHandler) PublishOpenChat(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool) {
-	if m.Text == "" {
-		return
+	if m.Text != "" {
+		h.publishChat(tenantID, h.openChatEvent(ctx, tenantID, m, canReply))
 	}
+}
+
+func (h *WebhookHandler) openChatEvent(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool) map[string]any {
 	event := tenantInbound(tenantID, m.PhoneNumberID, waInboundMessage{ID: m.MessageID, From: m.From, Type: m.Type}, m.Text, m.ContactName)
 	event["connected_as"] = m.ConnectedAs
-	h.markOpen(ctx, event, tenantID, m.From, canReply)
-	h.publishChat(tenantID, event)
+	h.markOpen(ctx, event, tenantID, m.From, canReply, !h.onSharedNumber(ctx, m.PhoneNumberID))
+	return event
 }
 
 // markOwnNumber marks a message on a tenant's own number as an open chat when it is one.
@@ -96,13 +99,15 @@ func (h *WebhookHandler) markOwnNumber(ctx context.Context, event map[string]any
 	cctx, cancel := context.WithTimeout(ctx, openChatTimeout)
 	defer cancel()
 	if open, canReply := h.openChats(cctx, tenantID, phoneNumberID); open {
-		h.markOpen(ctx, event, tenantID, from, canReply)
+		h.markOpen(ctx, event, tenantID, from, canReply, true)
 	}
 }
 
-// markOpen tells MarketFlow to answer whoever wrote, and what may keep it from answering.
-func (h *WebhookHandler) markOpen(ctx context.Context, event map[string]any, tenantID uuid.UUID, from string, canReply bool) {
-	event["answer_all"], event["can_reply"] = true, canReply
+// markOpen tells MarketFlow to answer whoever wrote, and what may keep it from answering. own is
+// true on the business's own number, where friends and family write too, so MarketFlow makes a lead
+// only of somebody who shows interest (owner, 28 December 2026).
+func (h *WebhookHandler) markOpen(ctx context.Context, event map[string]any, tenantID uuid.UUID, from string, canReply, own bool) {
+	event["answer_all"], event["can_reply"], event["own_number"] = true, canReply, own
 	event["staff_answering"] = h.inbox != nil && h.inbox.StaffAnswering(ctx, tenantID, from)
 }
 

@@ -86,7 +86,7 @@ func TestOwnNumberIsMarkedOpenForMembersOnly(t *testing.T) {
 		h.markOwnNumber(context.Background(), event, id, number, "254712345678")
 		return event
 	}
-	if e := mark(member, "own"); e["answer_all"] != true || e["can_reply"] != false || e["staff_answering"] != false {
+	if e := mark(member, "own"); e["answer_all"] != true || e["can_reply"] != false || e["staff_answering"] != false || e["own_number"] != true {
 		t.Fatalf("event = %v", e)
 	}
 	for _, e := range []map[string]any{mark(shop, "own"), mark(member, "outlet")} {
