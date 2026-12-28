@@ -37,5 +37,5 @@ Every delivery is checked against Meta's `X-Hub-Signature-256` with the app secr
 - The secret is `app_secret` in the platform's WhatsApp, Meta Cloud provider settings, else the
   environment variable `WHATSAPP_APP_SECRET`.
 - With no secret at all, deliveries are accepted with a warning at most every 10 minutes.
-  `WHATSAPP_WEBHOOK_REQUIRE_SIGNATURE=true` rejects them instead. Production has the secret saved, so
-  the check is on there; the strict setting is not set yet.
+  `WHATSAPP_WEBHOOK_REQUIRE_SIGNATURE=true` rejects them instead; production sets it (devops-k8s,
+  2026-12-28).
