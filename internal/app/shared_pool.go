@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	eventslib "github.com/Bengo-Hub/shared-events"
@@ -13,7 +14,9 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/bengobox/notifications-api/internal/ent"
+	"github.com/bengobox/notifications-api/internal/ent/predicate"
 	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
+	enttenant "github.com/bengobox/notifications-api/internal/ent/tenant"
 	"github.com/bengobox/notifications-api/internal/http/handlers"
 	"github.com/bengobox/notifications-api/internal/modules/credits"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
@@ -40,6 +43,29 @@ func sharedPoolConfig(client *ent.Client) func(ctx context.Context) (wapool.Conf
 		}
 		return wapool.ParseConfig(row.ConfigValue)
 	}
+}
+
+// sharedNumberUsers keeps the tenants that send from the shared number: active, of a listed
+// business type, and with no WhatsApp number of their own.
+func sharedNumberUsers(ctx context.Context, client *ent.Client, hasOwn func(ctx context.Context, tenantID string) (bool, error),
+	cfg wapool.Config, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	types := make([]predicate.Tenant, 0, len(cfg.UseCases))
+	for _, u := range cfg.UseCases {
+		types = append(types, enttenant.UseCaseEqualFold(u))
+	}
+	users, err := client.Tenant.Query().
+		Where(enttenant.IDIn(ids...), enttenant.StatusEQ("active"), enttenant.Or(types...)).
+		Order(ent.Asc(enttenant.FieldID)).IDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(users, func(id uuid.UUID) bool {
+		own, err := hasOwn(ctx, id.String())
+		return err != nil || own
+	}), nil
 }
 
 // startSharedPoolAsker files what people write to the shared WhatsApp number. A message that
@@ -90,8 +116,20 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 			}
 			return d.Allowed
 		},
-		Filed: filed,
-		Name:  signer.Name,
+		Ready: func(ctx context.Context, cfg wapool.Config) ([]uuid.UUID, error) {
+			holders, err := wallet.Holders(ctx, credits.ServiceWhatsAppService)
+			if err != nil {
+				return nil, err
+			}
+			return sharedNumberUsers(ctx, client, pm.HasOwnNumber, cfg, holders)
+		},
+		HasOwnNumber: func(ctx context.Context, tenantID uuid.UUID) bool {
+			own, err := pm.HasOwnNumber(ctx, tenantID.String())
+			return err == nil && own
+		},
+		OwnNumber: func(ctx context.Context, tenantID uuid.UUID) string { return pm.OwnNumber(ctx, tenantID.String()) },
+		Filed:     filed,
+		Name:      signer.Name,
 	}
 
 	eventslib.SubscribeQueueWithRebind(log, js, "notifications", handlers.SubjectWhatsAppPoolInbound, poolAskDurable,

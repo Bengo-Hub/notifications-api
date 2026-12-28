@@ -190,6 +190,10 @@
     - [x] MarketFlow's assistant answers on the shared number, paid from the business's WhatsApp credits
     - [x] A business without WhatsApp credits is told by email and WhatsApp who wrote and where to buy them
     - [x] A business on the shared number no longer reads "WhatsApp is not on yet" or "Not configured"
+    - [x] Somebody who wants any distributor goes to the ones with WhatsApp credits, in turn
+          (`internal/modules/wapool/turns.go`)
+    - [x] A business that links its own number uses it instead of the shared one, and people who
+          still write to the shared number are sent to it
     - [x] Businesses missing here, or without a type, are filled in from auth-api every six hours
 
 ## Open items (checked against the code and production, 27 December 2026)

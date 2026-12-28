@@ -51,7 +51,9 @@ func newAskerWith(t *testing.T, ans *Answer, lookupErr *error, canReply bool) (*
 			*filed = append(*filed, id.String()+" "+m.Text)
 			return nil
 		},
-		CanReply: func(context.Context, uuid.UUID) bool { return canReply },
+		CanReply:     func(context.Context, uuid.UUID) bool { return canReply },
+		Ready:        func(context.Context, Config) ([]uuid.UUID, error) { return nil, nil },
+		HasOwnNumber: func(context.Context, uuid.UUID) bool { return false },
 		Filed: func(_ context.Context, id uuid.UUID, m Inbound, can bool) {
 			*on = append(*on, handed{id, m.Text, can, m.ConnectedAs})
 		},
@@ -176,6 +178,48 @@ func TestAskerWithoutCredits(t *testing.T) {
 	}
 	if len(*on) != 1 || (*on)[0].canReply {
 		t.Fatalf("handed on %+v", *on)
+	}
+}
+
+// A business that linked its own number answers there: the person is told where, once a day in a
+// chat already going, and nobody answers for it here.
+func TestAskerPointsToTheBusinesssOwnNumber(t *testing.T) {
+	jane := uuid.New()
+	ans := &Answer{TenantID: jane.String(), Name: "Jane Aloe"}
+	a, out, filed, on := newAskerWith(t, ans, nil, true)
+	number, reads := "254712000222", 0
+	a.HasOwnNumber = func(context.Context, uuid.UUID) bool { return true }
+	a.OwnNumber = func(context.Context, uuid.UUID) string { reads++; return number }
+	ctx := context.Background()
+
+	if err := a.Handle(ctx, msg("w1", "Hello Jane")); err != nil {
+		t.Fatal(err)
+	}
+	if body := (*out)[0].body; !strings.Contains(body, "*Jane Aloe*") || !strings.Contains(body, "https://wa.me/254712000222") ||
+		strings.Contains(body, "chatting with") || strings.Contains(strings.ToLower(body), "shared") {
+		t.Fatalf("told %q", body)
+	}
+	*ans = Answer{}
+	for _, id := range []string{"w2", "w3"} {
+		if err := a.Handle(ctx, inChat(jane, id, "is the gel there?")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(*out) != 1 || reads != 1 {
+		t.Fatalf("told %d times in a day and asked Meta %d times, want once", len(*out), reads)
+	}
+	if len(*filed) != 3 || len(*on) != 0 {
+		t.Fatalf("filed %v, handed on %v: want all three in the inbox and no answer here", *filed, *on)
+	}
+
+	// Asking by name again is answered again, and an unreadable number is not made up.
+	number = ""
+	*ans = Answer{TenantID: jane.String(), Name: "Jane Aloe"}
+	if err := a.Handle(ctx, msg("w4", "Hello Jane")); err != nil {
+		t.Fatal(err)
+	}
+	if body := (*out)[1].body; strings.Contains(body, "wa.me") || !strings.Contains(body, "passed your message to *Jane Aloe*") {
+		t.Fatalf("told %q", body)
 	}
 }
 

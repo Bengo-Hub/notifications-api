@@ -407,9 +407,10 @@ func (s *Service) Reply(ctx context.Context, tenantID, conversationID, senderUse
 		return nil, ErrWindowClosed
 	}
 
-	// A conversation on an outlet's number is answered from that number.
+	// A conversation on an outlet's number, or on the shared one, is answered from that number.
 	outlet := outletview.OfNumber(ctx, s.client, conv.PhoneNumberID)
 	ctx = providers.WithOutlet(ctx, providers.OutletScope{ID: outlet})
+	ctx = providers.WithChatNumber(ctx, conv.PhoneNumberID)
 	prov, err := s.providerMgr.GetWhatsAppProvider(ctx, tenantID.String(), "meta_cloud")
 	if err != nil {
 		return nil, fmt.Errorf("resolve whatsapp provider: %w", err)

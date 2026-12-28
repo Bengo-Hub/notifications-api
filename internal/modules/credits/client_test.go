@@ -45,6 +45,25 @@ func TestConsumeSendsKeyAndServiceKeyAndDecodesDecision(t *testing.T) {
 	}
 }
 
+func TestHoldersReadsTheTenants(t *testing.T) {
+	tid, status := uuid.New(), http.StatusOK
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/s2s/credits/whatsapp_service/holders" || r.Header.Get("X-API-Key") != "test-key" {
+			t.Errorf("unexpected request %s", r.URL.Path)
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"tenant_ids":["` + tid.String() + `"]}`))
+	})
+	got, err := c.Holders(context.Background(), ServiceWhatsAppService)
+	if err != nil || len(got) != 1 || got[0] != tid {
+		t.Fatalf("got %v %v", got, err)
+	}
+	status = http.StatusNotFound
+	if _, err := c.Holders(context.Background(), ServiceWhatsAppService); err == nil {
+		t.Fatal("a refused read must be an error, not an empty list")
+	}
+}
+
 func TestExemptDecisionIsNeverCharged(t *testing.T) {
 	d := Decision{Allowed: true, Exempt: true}
 	if d.Charged() {

@@ -744,6 +744,7 @@ A message that belongs to no business is published on `notifications.whatsapp.po
 2. One full match, or a tap on a choice: the chat goes to that business's inbox with everything the person wrote before (up to 10 messages, held 24 hours), and the person is told who they are now chatting with.
 3. A near match (one wrong letter, a name inside a longer sentence, or several people with that name) is offered as a choice to tap. It is never assumed.
 4. No name yet: the greeting asks who they would like to talk to. A name nobody has: a short apology that asks for the full name again. The person is never told that the number is shared.
+5. Nobody in mind (`turns.go`; owner, 28 December 2026): the person goes to the next business in turn that holds WhatsApp credits, because only those can answer. This happens when they ask for anyone ("any distributor", "mtu yeyote"; MarketFlow's `anyone`), tap **Anyone available** under a question, or write a third message without a name (`turn_after`, default 2 questions first). A business that already has the person as a contact or lead comes first, then the one whose last turn is longest ago, so one that has just bought credits is next. Who holds credits comes from subscriptions-api (`GET /api/v1/s2s/credits/whatsapp_service/holders`), and the one picked is checked again. While nobody holds any, the row is not shown and people are asked for a name.
 
 `intro` in the same row replaces the first greeting. The person is asked at most `ask_daily_limit` times a day (default 8), so two automatic numbers cannot answer each other for ever. The greeting names Forever Living Products East Africa and the connection message Forever Living Products EA, never Forever alone (owner, 28 December 2026).
 
@@ -755,6 +756,13 @@ A message that belongs to no business is published on `notifications.whatsapp.po
 - When MarketFlow cannot be reached, a chat already going stays where it is.
 
 **Who answers.** The filed message is published on `notifications.whatsapp.tenant_inbound` with `shared_number: true`, and MarketFlow's assistant answers it for the business within the usual reply cap (MarketFlow `internal/worker/whatsapp_shared_chat.go`). It stays quiet for 12 hours after somebody at the business replies by hand from the inbox. Each answer is paid from the business's WhatsApp credits and shows in its inbox as an automatic reply (`whatsappinbox.RecordSent`).
+
+**A business with its own number** (owner, 28 December 2026). A business of a listed type can link its own number under Settings > Providers > WhatsApp, and that number always comes first:
+
+- It takes over as soon as it can send, which means a number ID with a token or the managed link (`Manager.HasOwnNumber`). A number that was typed in but never linked changes nothing, and neither does a link Meta refused.
+- A person who writes to the shared number for that business, or taps or names it there, still has the message filed in its inbox and is sent to the business's own number with a `wa.me` link: each time they ask for it by name, and once a day in a chat already going. The assistant does not answer for it on the shared number, and the business gets nobody "in turn".
+- Staff can still answer a chat that is on the shared number from the inbox. That reply goes out from the shared number (`providers.WithChatNumber`), because WhatsApp takes a free reply only from the number the person wrote to.
+- Disconnecting the own number puts the business back on the shared one.
 
 **No WhatsApp credits.** The message is still filed, and the person is told it was passed on, not that they are chatting. The business is told by email and by WhatsApp from the platform's number (`billing/customer_waiting`, template `customer_waiting_v1_btn`) who wrote, what they said and where to add WhatsApp credits (`/billing/whatsapp`). The platform pays for this notice. It goes once a day for each person who writes, and for at most `notice_daily_limit` people a day for each business (default 5). When the business buys credits (`billing.credits.added` from subscriptions-api, service `whatsapp_service`), the chats still unanswered from the last 24 hours are handed to the assistant (`internal/app/shared_pool_credits.go`), up to 50 of them; WhatsApp does not allow a free reply after 24 hours.
 

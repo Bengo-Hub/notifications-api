@@ -123,6 +123,25 @@ func (c *Client) Check(ctx context.Context, tenantID uuid.UUID, service string, 
 	return d, nil
 }
 
+// Holders lists the tenants with credits left for a service. Check still decides whether one of
+// them can send now.
+func (c *Client) Holders(ctx context.Context, service string) ([]uuid.UUID, error) {
+	resp, err := c.sc.Get(ctx, fmt.Sprintf("/api/v1/s2s/credits/%s/holders", service), c.headers())
+	if err != nil {
+		return nil, fmt.Errorf("credit holders: %w", err)
+	}
+	if !resp.IsSuccess() {
+		return nil, fmt.Errorf("credit holders: status %d", resp.StatusCode)
+	}
+	var out struct {
+		TenantIDs []uuid.UUID `json:"tenant_ids"`
+	}
+	if err := resp.DecodeJSON(&out); err != nil {
+		return nil, fmt.Errorf("credit holders decode: %w", err)
+	}
+	return out.TenantIDs, nil
+}
+
 // CheckAnyWhatsApp answers whether the tenant can use WhatsApp at all: allowed when any category
 // would allow one message. Used where nothing is charged (the provider Test button, which sends a
 // free plain text). It never consumes. A refusal carries the last category's reason.

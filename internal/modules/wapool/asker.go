@@ -63,6 +63,8 @@ type Answer struct {
 	Name     string     `json:"name"`
 	Matches  []Business `json:"matches"`
 	Named    bool       `json:"named"`
+	// Anyone is true when the person asks for whichever business can help.
+	Anyone bool `json:"anyone"`
 }
 
 // Asker files each message on the shared number with the business it is for: the one the person is
@@ -79,6 +81,13 @@ type Asker struct {
 	Record func(ctx context.Context, tenantID uuid.UUID, m Inbound) error
 	// CanReply reports whether the business has the credits to answer.
 	CanReply func(ctx context.Context, tenantID uuid.UUID) bool
+	// HasOwnNumber reports whether the business linked a WhatsApp number of its own. It answers
+	// there, not here.
+	HasOwnNumber func(ctx context.Context, tenantID uuid.UUID) bool
+	// OwnNumber asks Meta for that number, in digits, "" when it cannot be read.
+	OwnNumber func(ctx context.Context, tenantID uuid.UUID) string
+	// Ready lists the businesses on the shared number that hold credits to answer with.
+	Ready func(ctx context.Context, cfg Config) ([]uuid.UUID, error)
 	// Filed hands on what the person wrote, once it is in the inbox: to be answered, or, without
 	// credits, to tell the business that somebody is waiting.
 	Filed func(ctx context.Context, tenantID uuid.UUID, m Inbound, canReply bool)
@@ -136,15 +145,40 @@ func (a *Asker) Handle(ctx context.Context, m Inbound) (err error) {
 
 // stay files the message with the business the person is already in a chat with.
 func (a *Asker) stay(ctx context.Context, id uuid.UUID, m Inbound) error {
-	if m.tapped() && len(a.Router.Held(ctx, m.From)) == 0 {
+	if m.tapped() && m.ReplyID != pickAnyone && len(a.Router.Held(ctx, m.From)) == 0 {
 		return nil // "stay in this chat", with nothing waiting to be filed
 	}
 	said, err := a.file(ctx, id, m)
 	if err != nil {
 		return err
 	}
+	if a.HasOwnNumber(ctx, id) {
+		a.pointToOwnNumber(ctx, id, "", m, false)
+		return nil
+	}
 	a.Filed(ctx, id, said, a.CanReply(ctx, id))
 	return nil
+}
+
+// pointToOwnNumber sends the person to the number of the business they want. Their message is in
+// its inbox already, so a send that fails is only logged. In a chat already going (asked is
+// false) they are told once a day.
+func (a *Asker) pointToOwnNumber(ctx context.Context, id uuid.UUID, name string, m Inbound, asked bool) {
+	first, err := a.Router.Allow(ctx, "moved:"+id.String()+":"+digits(m.From), 1, 1)
+	if !asked && (err != nil || !first) {
+		return
+	}
+	if name == "" {
+		name = a.Name(ctx, id)
+	}
+	body := connected(name, false)
+	if number := a.OwnNumber(ctx, id); number != "" {
+		body = "Thank you. We have passed your message to " + titled(name) +
+			". To chat with them directly, tap https://wa.me/" + number + changeHint
+	}
+	if err := a.Send(ctx, m.PhoneNumberID, m.From, body, nil); err != nil {
+		a.Log.Warn("shared number: the business's own number not sent", zap.Error(err))
+	}
 }
 
 // file puts the message in the business's inbox, after everything the person wrote before it was
@@ -182,6 +216,10 @@ func (a *Asker) handOver(ctx context.Context, id uuid.UUID, name string, m Inbou
 		return err
 	}
 	a.Router.Remember(ctx, m.From, id.String(), "")
+	if a.HasOwnNumber(ctx, id) {
+		a.pointToOwnNumber(ctx, id, name, m, true)
+		return nil
+	}
 	if name == "" {
 		name = a.Name(ctx, id)
 	}
@@ -199,15 +237,21 @@ func (a *Asker) handOver(ctx context.Context, id uuid.UUID, name string, m Inbou
 // connected tells the person who their chat is with now. A business that cannot answer yet is not
 // said to be chatting.
 func connected(name string, canReply bool) string {
-	who := occasions.FBOTitle
-	if name != "" {
-		who = "*" + name + "*, " + who
-	}
-	const other = "\n\nTo talk to someone else, type Hello and their full name."
 	if !canReply {
-		return "Thank you. We have passed your message to " + who + ". They will reply to you here as soon as they can." + other
+		return "Thank you. We have passed your message to " + titled(name) + ". They will reply to you here as soon as they can." + changeHint
 	}
-	return "Thank you. You are now chatting with " + who + ". Ask anything here and they will reply to you." + other
+	return "Thank you. You are now chatting with " + titled(name) + ". Ask anything here and they will reply to you." + changeHint
+}
+
+// changeHint says how to reach somebody else.
+const changeHint = "\n\nTo talk to someone else, type Hello and their full name."
+
+// titled is a business owner's name with their title, the title alone when the name is unknown.
+func titled(name string) string {
+	if name == "" {
+		return occasions.FBOTitle
+	}
+	return "*" + name + "*, " + occasions.FBOTitle
 }
 
 // offer asks a person who is already in a chat whether they want somebody else. The message waits
@@ -244,24 +288,49 @@ func (a *Asker) mayAsk(ctx context.Context, cfg Config, phone string) (bool, err
 	return a.Router.Allow(ctx, "ask:"+digits(phone), 1, limit)
 }
 
-// ask finds out who a person in no chat yet wants.
+// ask finds out who a person in no chat yet wants. One who wants nobody in particular goes to the
+// next business in turn; while none can answer, they are asked for a name like everybody else.
 func (a *Asker) ask(ctx context.Context, cfg Config, ans Answer, m Inbound) error {
-	askedBefore := false
+	before := 0
 	for _, held := range a.Router.Held(ctx, m.From) {
-		askedBefore = askedBefore || held.MessageID != m.MessageID
+		if held.MessageID != m.MessageID {
+			before++
+		}
+	}
+	ready, err := a.Ready(ctx, cfg)
+	if err != nil {
+		a.Log.Warn("shared number: businesses with credits not read, asking for a name", zap.Error(err))
+	}
+	if len(ready) > 0 && wantsAnyone(cfg, ans, m, before) {
+		id, err := a.takeTurn(ctx, ready, ans.Matches, m)
+		if err != nil {
+			return fmt.Errorf("take turn: %w", err)
+		}
+		if id != uuid.Nil {
+			return a.handOver(ctx, id, "", m)
+		}
+		ready = nil // none of them can answer after all
 	}
 	a.Router.Hold(ctx, m)
 	ok, err := a.mayAsk(ctx, cfg, m.From)
 	if err != nil || !ok {
 		return err
 	}
-	return a.Send(ctx, m.PhoneNumberID, m.From, question(cfg, ans, askedBefore), choices(ans.Matches))
+	rows, anyone := ans.Matches, len(ready) > 0 && !ans.Named
+	if anyone {
+		rows = append(slices.Clone(rows), anyoneRow)
+	}
+	return a.Send(ctx, m.PhoneNumberID, m.From, question(cfg, ans, before > 0, anyone), choices(rows))
 }
 
 // question is what to say when the message does not settle who the person wants: the greeting once,
-// then an answer to what they typed.
-func question(cfg Config, ans Answer, askedBefore bool) string {
+// then an answer to what they typed. anyone is true when anyoneRow is among the choices.
+func question(cfg Config, ans Answer, askedBefore, anyone bool) string {
 	const again = "or type the full name if it is not listed."
+	nobody := ""
+	if anyone {
+		nobody = " If you have nobody in mind, tap below and we will connect you to someone who can help."
+	}
 	switch {
 	case ans.Named && len(ans.Matches) == 1:
 		return "Did you mean " + ans.Matches[0].Name + "? Tap below to confirm, " + again
@@ -269,7 +338,7 @@ func question(cfg Config, ans Answer, askedBefore bool) string {
 		return "We found more than one person with that name. Please choose below, " + again
 	case askedBefore:
 		return "Sorry, we could not match your message to a name. Please type the first and last name of the " +
-			"person you want to talk to, for example Jane Wanjiku. Their FBO ID also works."
+			"person you want to talk to, for example Jane Wanjiku. Their FBO ID also works." + nobody
 	}
 	intro := strings.TrimSpace(cfg.Intro)
 	if intro == "" {
@@ -278,7 +347,7 @@ func question(cfg Config, ans Answer, askedBefore bool) string {
 	if len(ans.Matches) > 0 {
 		return intro + "\n\nWho would you like to talk to? Please choose below, " + again
 	}
-	return intro + "\n\nWho would you like to talk to? Please type their full name and we will connect you."
+	return intro + "\n\nWho would you like to talk to? Please type their full name and we will connect you." + nobody
 }
 
 // choices are the list rows for the businesses offered, nil when there are none.

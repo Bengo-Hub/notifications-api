@@ -39,9 +39,10 @@ func repliesBought(data []byte) (uuid.UUID, bool) {
 
 // startWaitingChatAnswers has the assistant answer the customers who wrote on the shared number
 // while a business had no WhatsApp credits, once it has some. Their messages are handed on again
-// under the same ids, so MarketFlow keeps one copy and an answer is sent once.
+// under the same ids, so MarketFlow keeps one copy and an answer is sent once. sharedPool is false
+// for a business that answers from a number of its own, whose customers were sent there.
 func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsappinbox.Service,
-	config func(ctx context.Context) (wapool.Config, bool),
+	sharedPool func(ctx context.Context, tenantID string) (wapool.Config, bool),
 	filed func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool), log *zap.Logger) {
 	js, err := nc.JetStream()
 	if err != nil {
@@ -58,7 +59,7 @@ func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsapp
 			}
 			hctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			defer cancel()
-			cfg, ok := config(hctx)
+			cfg, ok := sharedPool(hctx, tenantID.String())
 			if !ok {
 				_ = msg.Ack()
 				return

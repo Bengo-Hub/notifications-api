@@ -32,6 +32,9 @@ type Config struct {
 	Intro string `json:"intro,omitempty"`
 	// AskDailyLimit is how often one unknown person is asked in a day; 0 uses the default.
 	AskDailyLimit int64 `json:"ask_daily_limit,omitempty"`
+	// TurnAfter is how many messages without a name are answered with a question before the person
+	// goes to the next business in turn; 0 uses the default.
+	TurnAfter int `json:"turn_after,omitempty"`
 	// NoticeDailyLimit is how many waiting people a business without WhatsApp credits is told
 	// about in a day; 0 uses the default.
 	NoticeDailyLimit int64 `json:"notice_daily_limit,omitempty"`
