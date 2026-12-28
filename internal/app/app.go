@@ -478,7 +478,7 @@ func New(ctx context.Context) (*App, error) {
 	if natsConn != nil && redisClient != nil {
 		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService, creditsClient, webhookHandler.PublishOpenChat, signer, tenantSyncer,
 			wapool.NewRouter(redisClient), cfg.Services.MarketflowServiceURL, cfg.Security.APIKey, log)
-		startWaitingChatAnswers(ctx, natsConn, whatsappInboxService, providerManager.AssistantNumber, webhookHandler.PublishOpenChat, log)
+		startWaitingChatAnswers(ctx, natsConn, whatsappInboxService, providerManager.AssistantNumber, canReply(creditsClient, log), webhookHandler.PublishOpenChat, log)
 	}
 	// Per-tenant template sync: the templates each tenant uses, to its own WABA (see package
 	// tenanttemplates for the service-to-prefix map and WHATSAPP_TENANT_TEMPLATE_MAP_FILE).

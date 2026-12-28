@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	eventslib "github.com/Bengo-Hub/shared-events"
@@ -22,9 +23,9 @@ const (
 	creditsAddedMaxDeliver = 5
 )
 
-// repliesBought returns the business a billing.credits.added event says can answer WhatsApp chats
-// again, and false for credits of another kind.
-func repliesBought(data []byte) (uuid.UUID, bool) {
+// whatsAppCreditsAdded returns the business a billing.credits.added event gives WhatsApp credits of
+// any kind, since each kind can pay for a reply, and false for other credits.
+func whatsAppCreditsAdded(data []byte) (uuid.UUID, bool) {
 	var ev struct {
 		TenantID uuid.UUID `json:"tenant_id"`
 		Payload  struct {
@@ -34,15 +35,19 @@ func repliesBought(data []byte) (uuid.UUID, bool) {
 	if err := json.Unmarshal(data, &ev); err != nil || ev.TenantID == uuid.Nil {
 		return uuid.Nil, false
 	}
-	return ev.TenantID, ev.Payload.Service == credits.ServiceWhatsAppService
+	return ev.TenantID, slices.ContainsFunc(credits.WhatsAppCategories(), func(c credits.WhatsAppCategory) bool {
+		return c.Service == ev.Payload.Service
+	})
 }
 
 // startWaitingChatAnswers has the assistant answer the customers who wrote while a business had no
 // WhatsApp credits, once it has some. Their messages are handed on again under the same ids, so
 // MarketFlow keeps one copy and an answer is sent once. number is the one the assistant answers
-// everybody on: chats left on the shared number by a business with its own are not picked up.
+// everybody on: chats left on the shared number by a business with its own are not picked up. pays
+// says whether the credits cover a reply, which another kind does not when auto-convert is off.
 func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsappinbox.Service,
 	number func(ctx context.Context, tenantID string) (string, bool),
+	pays func(ctx context.Context, tenantID uuid.UUID) bool,
 	filed func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool), log *zap.Logger) {
 	js, err := nc.JetStream()
 	if err != nil {
@@ -52,7 +57,7 @@ func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsapp
 	log = log.Named("whatsapp.waiting_chats")
 	eventslib.SubscribeQueueWithRebind(log, js, "subscription", creditsAddedSubject, creditsAddedDurable,
 		func(msg *nats.Msg) {
-			tenantID, ok := repliesBought(msg.Data)
+			tenantID, ok := whatsAppCreditsAdded(msg.Data)
 			if !ok {
 				_ = msg.Ack()
 				return
@@ -60,7 +65,7 @@ func startWaitingChatAnswers(ctx context.Context, nc *nats.Conn, inbox *whatsapp
 			hctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			defer cancel()
 			phoneNumberID, ok := number(hctx, tenantID.String())
-			if !ok {
+			if !ok || !pays(hctx, tenantID) {
 				_ = msg.Ack()
 				return
 			}
