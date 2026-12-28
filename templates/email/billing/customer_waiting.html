@@ -1,0 +1,15 @@
+{{ define "content" }}
+  <p>Hello {{ .name }},</p>
+  <h2 style="color: #b45309;">{{ .customer }} is waiting for your reply</h2>
+  <p>{{ .customer }} ({{ .customer_phone }}) wrote to you on WhatsApp through the Forever number:</p>
+
+  <div style="background:#f3f4f6; padding:16px; border-radius:6px; margin:16px 0; white-space:pre-line;">{{ .message }}</div>
+
+  <p>Your account has no WhatsApp credits, so Vera, your marketing manager, cannot continue the chat for you. The message is safe in your <a href="{{ .inbox_link }}">WhatsApp inbox</a>.</p>
+
+  <p>
+    <a class="button" href="{{ .action_link }}">Buy WhatsApp credits</a>
+  </p>
+
+  <p>Add credits within 24 hours of this message and Vera answers {{ .customer }} straight away. After that, WhatsApp no longer allows a free reply. You can also reply yourself from the inbox, or call {{ .customer }} from your own phone.</p>
+{{ end }}

@@ -55,6 +55,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/preferences"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
+	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatecat"
 )
 
@@ -511,6 +512,10 @@ func main() {
 	startSubscriptionConsumer(ctx, nc, js, cfg, tr, logg)
 	// Low-balance alerts for every credit and provider (billing.balance.low).
 	startBalanceLowConsumer(ctx, nc, js, cfg, tr, logg)
+	// Somebody wrote to a business that has no WhatsApp credits to answer them.
+	if redisClient != nil {
+		startNoCreditsConsumer(ctx, nc, js, cfg, tr, wapool.NewRouter(redisClient), dbPool, logg)
+	}
 	// Email hosting renewal pay link (subscriptions-api email licence lifecycle)
 	startEmailRenewalDueConsumer(ctx, nc, js, cfg, tr, logg)
 
@@ -1165,6 +1170,14 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		if onPool && len(current.To) > 0 {
 			id, _ := current.Metadata[messaging.MetaSentMessageID].(string)
 			poolRouter.Remember(ctx, current.To[0], waTenantID, id)
+		}
+		// What the assistant answers goes in the business's inbox, beside what the customer wrote.
+		if tpl, _ := current.Metadata["template_name"].(string); tpl == "" && len(current.To) == 1 && tenantID != uuid.Nil &&
+			msg.EffectiveSenderScope() != messaging.SenderScopePlatform {
+			id, _ := current.Metadata[messaging.MetaSentMessageID].(string)
+			if rerr := whatsappinbox.RecordSent(ctx, dbPool, tenantID, current.To[0], rendered, id); rerr != nil {
+				logg.Warn("whatsapp: answer not added to the inbox", zap.Error(rerr))
+			}
 		}
 		if id, _ := current.Metadata[messaging.MetaSentMessageID].(string); id != "" && rdb != nil {
 			if next, ok := messaging.NextFallback(current); ok {

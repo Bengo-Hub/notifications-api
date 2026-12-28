@@ -51,13 +51,14 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/preferences"
 	"github.com/bengobox/notifications-api/internal/modules/rbac"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
-	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	templatesmod "github.com/bengobox/notifications-api/internal/modules/templates"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/tenantmerge"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
 	"github.com/bengobox/notifications-api/internal/platform/database"
 	"github.com/bengobox/notifications-api/internal/platform/events"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 	"github.com/bengobox/notifications-api/internal/platform/templates"
 	"github.com/bengobox/notifications-api/internal/platformkey"
 	"github.com/bengobox/notifications-api/internal/providers"
@@ -71,7 +72,6 @@ import (
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatecat"
 	"github.com/bengobox/notifications-api/internal/whatsapp/tenanttemplates"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
 type App struct {
@@ -476,8 +476,9 @@ func New(ctx context.Context) (*App, error) {
 	// Messages to the platform WhatsApp number go to MarketFlow's assistant (Sprint 17).
 	webhookHandler.WithAssistantInbound(natsConn)
 	if natsConn != nil && redisClient != nil {
-		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService, webhookHandler.PublishFiledInbound, signer, tenantSyncer,
+		startSharedPoolAsker(ctx, natsConn, entClient, providerManager, whatsappInboxService, creditsClient, webhookHandler.PublishSharedInbound, signer, tenantSyncer,
 			wapool.NewRouter(redisClient), cfg.Services.MarketflowServiceURL, cfg.Security.APIKey, log)
+		startWaitingChatAnswers(ctx, natsConn, whatsappInboxService, sharedPoolConfig(entClient), webhookHandler.PublishSharedInbound, log)
 	}
 	// Per-tenant template sync: the templates each tenant uses, to its own WABA (see package
 	// tenanttemplates for the service-to-prefix map and WHATSAPP_TENANT_TEMPLATE_MAP_FILE).

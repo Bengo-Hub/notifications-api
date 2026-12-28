@@ -7,9 +7,9 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
 	"github.com/bengobox/notifications-api/internal/modules/broadcasts"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
+	"github.com/bengobox/notifications-api/internal/platform/outletview"
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
-	"github.com/bengobox/notifications-api/internal/platform/outletview"
 )
 
 // SubjectWhatsAppInbound carries messages sent to the platform WhatsApp number to MarketFlow's
@@ -96,12 +96,6 @@ func (h *WebhookHandler) publishTenantInbound(tenantID uuid.UUID, phoneNumberID 
 		event[outletview.Key] = outlet
 	}
 	broadcasts.PublishEvent(h.assistantNC, h.log, SubjectWhatsAppTenantInbound, "whatsapp.tenant_inbound", &tenantID, uuid.New(), event)
-}
-
-// PublishFiledInbound hands on a message filed in a business's inbox after the fact: one sent to
-// the shared number before the person said which business they meant.
-func (h *WebhookHandler) PublishFiledInbound(tenantID uuid.UUID, phoneNumberID, waMessageID, from, msgType, text, contactName string) {
-	h.publishTenantInbound(tenantID, phoneNumberID, waInboundMessage{ID: waMessageID, From: from, Type: msgType}, text, contactName)
 }
 
 // tenantInbound is the SubjectWhatsAppTenantInbound event body.

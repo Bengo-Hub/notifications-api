@@ -214,6 +214,16 @@ var supersededTemplates = map[string]string{
 	"occasion_national_day_v1":          "occasion_national_day_v2",
 	"occasion_christmas_v1":             "occasion_christmas_v3",
 	"occasion_christmas_v2":             "occasion_christmas_v3",
+	// 28 December 2026: the distributors' new title (FBOTitle).
+	"occasion_fbo_new_year_v1":              "occasion_fbo_new_year_v2",
+	"occasion_fbo_christmas_v1":             "occasion_fbo_christmas_v2",
+	"occasion_fbo_easter_v1":                "occasion_fbo_easter_v2",
+	"occasion_fbo_idd_v1":                   "occasion_fbo_idd_v2",
+	"occasion_fbo_labour_day_v1":            "occasion_fbo_labour_day_v2",
+	"occasion_fbo_national_day_v1":          "occasion_fbo_national_day_v2",
+	"occasion_fbo_customer_service_week_v1": "occasion_fbo_customer_service_week_v2",
+	"occasion_fbo_birthday_v1":              "occasion_fbo_birthday_v2",
+	"broadcast_fbo_update_v1":               "broadcast_fbo_update_v2",
 }
 
 // backfillTenantDefaults writes tenant_default_on onto existing catalogue rows that have never

@@ -19,10 +19,11 @@ const (
 )
 
 // PublishEvent sends a shared-events envelope (full Event JSON with an event-id header, so
-// consumers can dedupe redeliveries). Best-effort: failures are logged.
-func PublishEvent(nc *nats.Conn, log *zap.Logger, subject, eventType string, tenantID *uuid.UUID, aggregateID uuid.UUID, payload map[string]any) {
+// consumers can dedupe redeliveries). Best-effort: failures are logged, and false is returned for
+// a caller that has another way to do the work.
+func PublishEvent(nc *nats.Conn, log *zap.Logger, subject, eventType string, tenantID *uuid.UUID, aggregateID uuid.UUID, payload map[string]any) bool {
 	if nc == nil {
-		return
+		return false
 	}
 	tid := uuid.Nil
 	if tenantID != nil {
@@ -31,12 +32,12 @@ func PublishEvent(nc *nats.Conn, log *zap.Logger, subject, eventType string, ten
 	ev := eventslib.NewEvent(eventType, "notification", aggregateID, tid, payload)
 	data, err := ev.ToJSON()
 	if err != nil {
-		return
+		return false
 	}
 	js, err := nc.JetStream()
 	if err != nil {
 		log.Warn("event publish: jetstream unavailable", zap.String("subject", subject), zap.Error(err))
-		return
+		return false
 	}
 	msg := nats.NewMsg(subject)
 	msg.Data = data
@@ -44,7 +45,9 @@ func PublishEvent(nc *nats.Conn, log *zap.Logger, subject, eventType string, ten
 	msg.Header.Set("event-id", ev.ID.String())
 	if _, err := js.PublishMsg(msg); err != nil {
 		log.Warn("event publish failed", zap.String("subject", subject), zap.Error(err))
+		return false
 	}
+	return true
 }
 
 // UnsubscribeNotifier publishes opt-outs so MarketFlow (which owns customer consent) can clear

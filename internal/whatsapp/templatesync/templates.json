@@ -527,6 +527,17 @@
     ]
   },
   {
+    "name": "customer_waiting_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/billing/customer_waiting.txt (params: business, who wrote with their phone; button: the WhatsApp credits page of the notifications app). A person wrote on the shared Forever number to a business with no WhatsApp credits. The button names the page and does not say Buy: credits_balance_low_v1 was held as MARKETING for that",
+    "body": "Hello {{1}},\n\n{{2}} sent you a message on WhatsApp through the Forever number and is waiting for a reply.\n\nYour account has no WhatsApp credits, so Vera, your marketing manager, cannot continue the chat for you. She can still answer once credits are added, up to 24 hours after their message.",
+    "example": ["Aloe Glow", "Mary Wambui (+254712000111)"],
+    "buttons": [
+      {"type": "URL", "text": "WhatsApp credits", "url": "https://notifications.codevertexafrica.com/{{1}}", "example": ["billing/whatsapp"]}
+    ]
+  },
+  {
     "name": "occasion_customer_service_week_v2",
     "category": "MARKETING",
     "language": "en_US",
@@ -808,6 +819,87 @@
         "text": "Stop promotions"
       }
     ]
+  },
+  {
+    "name": "occasion_fbo_new_year_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year from one Forever distributor (params: first_name, year, sender_name). Falls back to occasion_fbo_new_year_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! Thank you for trusting me with your Forever products this past year. I wish you and your family good health, peace and plenty to celebrate in {{2}}.\n\nI am only a message away whenever you need me. Happy New Year from {{3}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "2027", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_christmas_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion christmas from one Forever distributor (params: first_name, sender_name). Falls back to occasion_fbo_christmas_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nMerry Christmas! Thank you for the trust you placed in me this year. I wish you and your family a season full of rest, laughter and good food.\n\nHappy holidays from {{2}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_easter_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion easter from one Forever distributor (params: first_name, sender_name). Falls back to occasion_fbo_easter_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy Easter! I wish you a peaceful break with the people you love, and I thank you for letting me look after you.\n\nWarm wishes from {{2}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_idd_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion idd_ul_fitr and idd_ul_azha from one Forever distributor (params: first_name, occasion, sender_name). Falls back to occasion_fbo_idd_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nEid Mubarak! May this {{2}} bring peace, joy and blessings to you and your family.\n\nWarm wishes from {{3}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Amina", "Idd-ul-Fitr", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_labour_day_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion labour_day from one Forever distributor (params: first_name, sender_name). Falls back to occasion_fbo_labour_day_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy Labour Day! You work hard all year, so I hope today gives you a well earned rest with the people you love.\n\nWarm wishes from {{2}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_national_day_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion national days from one Forever distributor (params: first_name, occasion, sender_name). Falls back to occasion_fbo_national_day_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy {{2}}! I wish you a proud and restful holiday with your family, and I thank you for your support.\n\nWarm wishes from {{3}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "Mashujaa Day", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_customer_service_week_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion customer_service_week from one Forever distributor (params: first_name, sender_name). Falls back to occasion_fbo_customer_service_week_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nIt is Customer Service Week, and I want to say thank you. Every question you ask and every order you place helps me serve you better.\n\nWith thanks from {{2}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "occasion_fbo_birthday_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion birthday from one Forever distributor (params: first_name, sender_name). Falls back to occasion_fbo_birthday_v1 until Meta approves it",
+    "body": "Happy birthday, {{1}}!\n\nI wanted to be among the first to celebrate you today. Thank you for trusting me with your Forever products. May your day be full of laughter and the people you love.\n\nHeri ya siku ya kuzaliwa from {{2}}, your authorised Forever Living Products distributor and wellness coach.",
+    "example": ["Wanjiku", "Jane Wambui"],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
+  },
+  {
+    "name": "broadcast_fbo_update_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: news and offers from one Forever distributor (params: first_name, sender_name, message). Falls back to broadcast_fbo_update_v1 until Meta approves it",
+    "body": "Hello {{1}}, this is {{2}}, your authorised Forever Living Products distributor and wellness coach.\n\n{{3}}\n\nReply to this message if you have a question and I will be glad to help you.",
+    "example": ["Wanjiku", "Jane Wambui", "The aloe vera gel you asked about is back in stock this week."],
+    "buttons": [{ "type": "QUICK_REPLY", "text": "Stop promotions" }]
   },
   {
     "name": "broadcast_year_recap_v1",

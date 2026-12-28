@@ -16,9 +16,9 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/providersetting"
 	"github.com/bengobox/notifications-api/internal/messaging"
-	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/modules/engagement"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatecat"
 
@@ -86,7 +86,7 @@ type WebhookHandler struct {
 	publicBaseURL string
 	inbox         *whatsappinbox.Service
 	fallback      *whatsAppFallback
-	pool     *wapool.Router
+	pool          *wapool.Router
 	optOut        *suppression.Service
 	signature     *metaSignature
 	assistantNC   *nats.Conn // platform-number messages to MarketFlow (webhooks_assistant.go)
@@ -331,15 +331,18 @@ func (h *WebhookHandler) WhatsAppIncoming(w http.ResponseWriter, r *http.Request
 					zap.String("type", msg.Type),
 				)
 				text := inboundText(msg)
-				// On the shared number each message belongs to the business that wrote to this
-				// person; unknown ones go to MarketFlow to ask, never to the platform's assistant.
+				// On the shared number the asker files each message with the business it is for:
+				// the one the person is in a chat with, or another they ask for by name.
 				tenantID := tenantID
 				if h.onSharedNumber(ctx, phoneNumberID) {
-					tenantID = h.pool.Resolve(ctx, msg.From, msg.Context.ID)
+					var sure bool
+					tenantID, sure = h.pool.Resolve(ctx, msg.From, msg.Context.ID)
 					if suppression.IsStopReply(text) {
 						h.optOutShared(ctx, msg.From)
-					} else if tenantID == "" {
-						h.publishPoolInbound(phoneNumberID, msg, text, contactNames[msg.From])
+					} else if h.publishPoolInbound(phoneNumberID, msg, text, contactNames[msg.From], tenantID, sure) {
+						h.publishAdReferral(ctx, tenantID, phoneNumberID, msg, contactNames[msg.From])
+						h.engagement.Replied(ctx, "whatsapp", msg.From, tenantID, msg.ID)
+						continue
 					}
 				}
 				// "Stop promotions" button or a STOP text: opt this number out of marketing.

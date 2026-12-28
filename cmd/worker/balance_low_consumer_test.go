@@ -105,6 +105,7 @@ func TestBalanceLowTemplatesAreConsistent(t *testing.T) {
 	}{
 		"credits_balance_low_v2_btn":  {4, pricingAppBase},
 		"provider_balance_low_v3_btn": {3, marketflowAppBase},
+		"customer_waiting_v1_btn":     {2, notificationsAppBase},
 	}
 	for _, d := range defs {
 		w, ok := want[d.Name]

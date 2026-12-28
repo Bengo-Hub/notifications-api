@@ -24,10 +24,26 @@ var (
 	profiles     map[string]map[string][]Variant
 )
 
+// How a Forever distributor is introduced, in place of {sender_title} in profiles.json (owner,
+// 28 December 2026). "Authorised" is what their agreement with Forever makes them; "certified"
+// would claim a certificate nobody has shown us. The WhatsApp templates carry FBOTitle as fixed
+// text, so a change here needs new template names too (TestFBOTemplatesCarryTheTitle).
+const (
+	FBOTitle       = "your authorised Forever Living Products distributor and wellness coach"
+	fboTitleSMS    = "your Forever Living distributor and wellness coach" // keeps a greeting to one SMS
+	formerFBOTitle = "your Forever Business Owner"
+)
+
 func loadProfiles() map[string]map[string][]Variant {
 	profilesOnce.Do(func() {
 		profiles = map[string]map[string][]Variant{}
 		_ = json.Unmarshal(profilesJSON, &profiles) // checked by TestProfilesParse
+		for _, vs := range profiles["fbo"] {
+			for i := range vs {
+				vs[i].Body = strings.ReplaceAll(vs[i].Body, "{sender_title}", FBOTitle)
+				vs[i].SMS = strings.ReplaceAll(vs[i].SMS, "{sender_title}", fboTitleSMS)
+			}
+		}
 	})
 	return profiles
 }
@@ -54,19 +70,19 @@ func tailorVariants(catalog, own []Variant, useCase, key string) []Variant {
 }
 
 // businessTemplates are the WhatsApp templates written for one business type, by the general
-// template each stands in for (same values in the same order). A Forever Business Owner is one
+// template each stands in for (same values in the same order). A Forever distributor is one
 // person selling another company's brand, so theirs name the person (owner, 28 December 2026).
 var businessTemplates = map[string]map[string]string{
 	"fbo": {
-		"occasion_new_year_v3":              "occasion_fbo_new_year_v1",
-		"occasion_christmas_v3":             "occasion_fbo_christmas_v1",
-		"occasion_easter_v2":                "occasion_fbo_easter_v1",
-		"occasion_idd_v2":                   "occasion_fbo_idd_v1",
-		"occasion_labour_day_v3":            "occasion_fbo_labour_day_v1",
-		"occasion_national_day_v2":          "occasion_fbo_national_day_v1",
-		"occasion_customer_service_week_v3": "occasion_fbo_customer_service_week_v1",
-		"occasion_birthday_v1":              "occasion_fbo_birthday_v1",
-		"broadcast_update_v1":               "broadcast_fbo_update_v1",
+		"occasion_new_year_v3":              "occasion_fbo_new_year_v2",
+		"occasion_christmas_v3":             "occasion_fbo_christmas_v2",
+		"occasion_easter_v2":                "occasion_fbo_easter_v2",
+		"occasion_idd_v2":                   "occasion_fbo_idd_v2",
+		"occasion_labour_day_v3":            "occasion_fbo_labour_day_v2",
+		"occasion_national_day_v2":          "occasion_fbo_national_day_v2",
+		"occasion_customer_service_week_v3": "occasion_fbo_customer_service_week_v2",
+		"occasion_birthday_v1":              "occasion_fbo_birthday_v2",
+		"broadcast_update_v1":               "broadcast_fbo_update_v2",
 	},
 }
 
@@ -78,10 +94,10 @@ func TemplateFor(useCase, name string) string {
 	return name
 }
 
-// TemplateOffered reports whether a business of this type may choose the template: not one written
-// for another type, nor one its own type has a version of.
+// TemplateOffered reports whether a business of this type may choose the template: not a replaced
+// one, one written for another type, nor one its own type has a version of.
 func TemplateOffered(useCase, name string) bool {
-	if TemplateFor(useCase, name) != name {
+	if _, replaced := ReplacementTemplate(name); replaced || TemplateFor(useCase, name) != name {
 		return false
 	}
 	for uc, own := range businessTemplates {
@@ -98,8 +114,10 @@ func TemplateOffered(useCase, name string) bool {
 }
 
 // IsStockWording reports whether body is an occasion's supplied wording (the platform catalogue's
-// or a business type's), rather than something a person wrote.
+// or a business type's), rather than something a person wrote. Wording supplied before the
+// distributors' title changed counts.
 func IsStockWording(catalog []Variant, key, body string) bool {
+	body = strings.ReplaceAll(body, formerFBOTitle, FBOTitle)
 	lists := [][]Variant{catalog}
 	for _, byKey := range loadProfiles() {
 		lists = append(lists, byKey[key])

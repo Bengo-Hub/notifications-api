@@ -182,8 +182,13 @@
     - [x] The shared number asks who the person wants and looks the answer up by business name, Accounts name and the
           names of the owner and admins (marketflow-api `internal/modules/whatsapppool`)
     - [x] Greetings, broadcasts and staff replies are signed with the owner's name (`internal/modules/tenant/signer.go`);
-          own wording for all occasions and nine WhatsApp templates (`occasion_fbo_*_v1`, `broadcast_fbo_update_v1`)
+          own wording for all occasions and nine WhatsApp templates (`occasion_fbo_*_v2`, `broadcast_fbo_update_v2`)
+    - [x] They are introduced as "your authorised Forever Living Products distributor and wellness coach"
+          (`occasions.FBOTitle`); v1 of the nine templates goes out until Meta approves v2
     - [x] Greetings already scheduled take the new wording, unless somebody edited them
+    - [x] Somebody in a chat on the shared number can ask for another business by name and is moved to it
+    - [x] MarketFlow's assistant answers on the shared number, paid from the business's WhatsApp credits
+    - [x] A business without WhatsApp credits is told by email and WhatsApp who wrote and where to buy them
     - [x] A business on the shared number no longer reads "WhatsApp is not on yet" or "Not configured"
     - [x] Businesses missing here, or without a type, are filled in from auth-api every six hours
 

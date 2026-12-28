@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
+
+	"github.com/bengobox/notifications-api/internal/modules/wapool"
 )
 
 func TestAssistantInboundPayload(t *testing.T) {
@@ -53,6 +55,23 @@ func TestTenantInboundPayloadAndGuards(t *testing.T) {
 	h.publishTenantInbound(uuid.Nil, "pn2", m, "hello", "")
 	h.publishTenantInbound(tid, "pn2", m, "", "")
 	h.publishTenantInbound(tid, "pn2", m, "STOP", "")
+}
+
+// Without the event bus the webhook keeps the message and files it itself, as it does with a photo
+// in an ongoing chat.
+func TestPoolInboundNotTakenWithoutTheBus(t *testing.T) {
+	h := &WebhookHandler{log: zap.NewNop()}
+	text := waInboundMessage{From: "254712345678", ID: "wamid.1", Type: "text"}
+	if h.publishPoolInbound("pn1", text, "hello", "", uuid.NewString(), false) {
+		t.Fatal("nothing took this message")
+	}
+	if h.publishPoolInbound("pn1", waInboundMessage{ID: "wamid.2", Type: "image"}, "", "", uuid.NewString(), false) {
+		t.Fatal("a photo in an ongoing chat is filed straight away")
+	}
+	if h.publishPoolInbound("pn1", waInboundMessage{ID: "wamid.3", Type: "reaction"}, "", "", "", false) {
+		t.Fatal("nobody is asked a question about a reaction")
+	}
+	h.PublishSharedInbound(context.Background(), uuid.New(), wapool.Inbound{MessageID: "wamid.4", Text: "hello"}, false)
 }
 
 // Only an ad referral with a click id on a tenant number is handed over; the guards return before

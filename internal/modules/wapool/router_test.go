@@ -22,17 +22,38 @@ func TestResolveRepliedMessageBeatsLastSender(t *testing.T) {
 	mr.FastForward(time.Second)
 	r.Remember(ctx, "254712000111", "fbo-b", "wamid.B")
 
-	if got := r.Resolve(ctx, "254712000111", "wamid.A"); got != "fbo-a" {
-		t.Fatalf("reply to A's message: got %q", got)
+	if got, sure := r.Resolve(ctx, "254712000111", "wamid.A"); got != "fbo-a" || !sure {
+		t.Fatalf("reply to A's message: got %q (sure %v)", got, sure)
 	}
-	if got := r.Resolve(ctx, "254712000111", ""); got != "fbo-b" {
-		t.Fatalf("no reply context: got %q, want the last sender", got)
+	if got, sure := r.Resolve(ctx, "254712000111", ""); got != "fbo-b" || sure {
+		t.Fatalf("no reply context: got %q (sure %v), want the last sender", got, sure)
+	}
+}
+
+// A business hears about a waiting person once a day, and about a limited number of people.
+func TestNoticeOncePerPersonAndDay(t *testing.T) {
+	r, _ := newRouter(t)
+	ctx := context.Background()
+	allow := func(phone string) bool {
+		ok, err := r.AllowNotice(ctx, "fbo-a", phone, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if !allow("254711111111") || allow("+254 711 111 111") || !allow("254722222222") || allow("254733333333") {
+		t.Fatal("want each person once and two people at most")
+	}
+	r.ForgetNotice(ctx, "fbo-a", "254722222222")
+	r.ForgetNotice(ctx, "fbo-a", "254733333333")
+	if !allow("254722222222") {
+		t.Fatal("a notice that was not sent may be tried again")
 	}
 }
 
 func TestResolveUnknownPhone(t *testing.T) {
 	r, _ := newRouter(t)
-	if got := r.Resolve(context.Background(), "254700000000", "wamid.none"); got != "" {
+	if got, _ := r.Resolve(context.Background(), "254700000000", "wamid.none"); got != "" {
 		t.Fatalf("got %q, want unknown", got)
 	}
 }
@@ -42,7 +63,7 @@ func TestResolveIgnoresAnotherPersonsMessageID(t *testing.T) {
 	r, _ := newRouter(t)
 	ctx := context.Background()
 	r.Remember(ctx, "254711111111", "fbo-a", "wamid.A")
-	if got := r.Resolve(ctx, "254722222222", "wamid.A"); got != "" {
+	if got, _ := r.Resolve(ctx, "254722222222", "wamid.A"); got != "" {
 		t.Fatalf("got %q, want unknown", got)
 	}
 }

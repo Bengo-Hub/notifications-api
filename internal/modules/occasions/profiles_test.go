@@ -24,8 +24,11 @@ func TestProfilesParse(t *testing.T) {
 	for _, c := range catalog {
 		keys[c.Key] = true
 	}
-	allowed := strings.NewReplacer("{first_name}", "", "{sender_name}", "", "{year}", "")
 	for uc, occ := range p {
+		allowed := strings.NewReplacer("{first_name}", "", "{sender_name}", "", "{year}", "")
+		if uc == "fbo" { // the only type with a title of its own
+			allowed = strings.NewReplacer("{first_name}", "", "{sender_name}", "", "{year}", "", "{sender_title}", "")
+		}
 		for key, vs := range occ {
 			if !keys[key] {
 				t.Errorf("%s/%s: not a catalogue occasion", uc, key)
@@ -75,8 +78,10 @@ func TestTailorVariants(t *testing.T) {
 	}
 }
 
-// A Forever Business Owner is one person: every greeting names them and none speaks for a team.
+// A Forever distributor is one person: every greeting names them with their title, none speaks for
+// a team, and an SMS with its opt-out line is one SMS even for long names.
 func TestFBOWordingIsOnePersonsVoice(t *testing.T) {
+	names := strings.NewReplacer("{first_name}", "Alexandria", "{sender_name}", "Christopher Kamau Jr", "{year}", "2027")
 	var catalog []struct {
 		Key string `json:"key"`
 	}
@@ -90,8 +95,14 @@ func TestFBOWordingIsOnePersonsVoice(t *testing.T) {
 			t.Errorf("%s: no fbo wording", c.Key)
 		}
 		for i, v := range vs {
-			for _, s := range []string{v.Body, v.SMS} {
-				if !strings.Contains(s, "{sender_name}, your Forever Business Owner") {
+			if n := len(names.Replace(v.SMS) + "\nReply STOP to opt out"); n > 160 {
+				t.Errorf("%s[%d] is %d characters, over one SMS: %q", c.Key, i, n, v.SMS)
+			}
+			if old := strings.ReplaceAll(v.Body, FBOTitle, formerFBOTitle); !IsStockWording(nil, c.Key, old) {
+				t.Errorf("%s[%d] with the former title must still count as supplied wording", c.Key, i)
+			}
+			for s, title := range map[string]string{v.Body: FBOTitle, v.SMS: fboTitleSMS} {
+				if !strings.Contains(s, "{sender_name}, "+title) {
 					t.Errorf("%s[%d] does not say who is writing: %q", c.Key, i, s)
 				}
 				if w := team.FindString(strings.ReplaceAll(s, "carries all of us", "")); w != "" {
@@ -103,7 +114,7 @@ func TestFBOWordingIsOnePersonsVoice(t *testing.T) {
 }
 
 func TestTemplateForAndOffered(t *testing.T) {
-	if got := TemplateFor("FBO", "occasion_new_year_v3"); got != "occasion_fbo_new_year_v1" {
+	if got := TemplateFor("FBO", "occasion_new_year_v3"); got != "occasion_fbo_new_year_v2" {
 		t.Fatalf("fbo new year = %s", got)
 	}
 	if got := TemplateFor("retail", "occasion_new_year_v3"); got != "occasion_new_year_v3" {
@@ -116,12 +127,15 @@ func TestTemplateForAndOffered(t *testing.T) {
 		useCase, name string
 		want          bool
 	}{
-		{"fbo", "broadcast_fbo_update_v1", true},
+		{"fbo", "broadcast_fbo_update_v2", true},
+		{"fbo", "broadcast_fbo_update_v1", false},
 		{"fbo", "broadcast_update_v1", false},
 		{"fbo", "broadcast_service_notice_v1", true},
 		{"retail", "broadcast_fbo_update_v1", false},
+		{"retail", "broadcast_fbo_update_v2", false},
 		{"retail", "broadcast_update_v1", true},
-		{"", "broadcast_fbo_update_v1", false},
+		{"retail", "occasion_new_year_v2", false},
+		{"", "broadcast_fbo_update_v2", false},
 	} {
 		if got := TemplateOffered(c.useCase, c.name); got != c.want {
 			t.Errorf("%s offered %s = %v", c.useCase, c.name, got)

@@ -35,17 +35,16 @@ var superseded = map[string]supersededTemplate{
 	// 14 December 2026: warmer occasion greetings for every business type; same parameters.
 	"occasion_christmas_v3": {old: "occasion_christmas_v2"},
 	"occasion_new_year_v3":  {old: "occasion_new_year_v2"},
-	// 28 December 2026: the greetings and the update in the voice of one Forever Business Owner;
-	// same parameters as the general ones they stand in for.
-	"occasion_fbo_new_year_v1":              {old: "occasion_new_year_v3"},
-	"occasion_fbo_christmas_v1":             {old: "occasion_christmas_v3"},
-	"occasion_fbo_easter_v1":                {old: "occasion_easter_v2"},
-	"occasion_fbo_idd_v1":                   {old: "occasion_idd_v2"},
-	"occasion_fbo_labour_day_v1":            {old: "occasion_labour_day_v3"},
-	"occasion_fbo_national_day_v1":          {old: "occasion_national_day_v2"},
-	"occasion_fbo_customer_service_week_v1": {old: "occasion_customer_service_week_v3"},
-	"occasion_fbo_birthday_v1":              {old: "occasion_birthday_v1"},
-	"broadcast_fbo_update_v1":               {old: "broadcast_update_v1"},
+	// 28 December 2026: the Forever distributors' new title (occasions.FBOTitle); same parameters.
+	"occasion_fbo_new_year_v2":              {old: "occasion_fbo_new_year_v1"},
+	"occasion_fbo_christmas_v2":             {old: "occasion_fbo_christmas_v1"},
+	"occasion_fbo_easter_v2":                {old: "occasion_fbo_easter_v1"},
+	"occasion_fbo_idd_v2":                   {old: "occasion_fbo_idd_v1"},
+	"occasion_fbo_labour_day_v2":            {old: "occasion_fbo_labour_day_v1"},
+	"occasion_fbo_national_day_v2":          {old: "occasion_fbo_national_day_v1"},
+	"occasion_fbo_customer_service_week_v2": {old: "occasion_fbo_customer_service_week_v1"},
+	"occasion_fbo_birthday_v2":              {old: "occasion_fbo_birthday_v1"},
+	"broadcast_fbo_update_v2":               {old: "broadcast_fbo_update_v1"},
 }
 
 // addSupersededFallback sets the fallback for a rewritten template. A fallback the caller set is

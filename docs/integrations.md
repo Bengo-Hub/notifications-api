@@ -745,9 +745,22 @@ A message that belongs to no business is published on `notifications.whatsapp.po
 3. A near match (one wrong letter, a name inside a longer sentence, or several people with that name) is offered as a choice to tap. It is never assumed.
 4. No name yet: the greeting asks who they would like to talk to. A name nobody has: a short apology that asks for the full name again. The person is never told that the number is shared.
 
-`intro` in the same row replaces the first greeting. The person is asked at most `ask_daily_limit` times a day (default 8), so two automatic numbers cannot answer each other for ever.
+`intro` in the same row replaces the first greeting. The person is asked at most `ask_daily_limit` times a day (default 8), so two automatic numbers cannot answer each other for ever. The greeting names Forever Living Products East Africa and the connection message Forever Living Products EA, never Forever alone (owner, 28 December 2026).
 
-Messages from such a business carry the person's name, because customers know the owner and not the account name: free text is headed `*Name*`, and templates take the name from `tenant.Signer` (the owner's name for type `fbo`, the business name for every other type). Occasion greetings and updates use the business type's own wording: `fbo` in `internal/modules/occasions/profiles.json` and the `occasion_fbo_*` and `broadcast_fbo_update_v1` templates. Until Meta approves one, the approved general template goes out in its place (`superseded.go`).
+**Moving to another business.** Every text message goes through the asker, so a person in a chat can ask for somebody else (owner, 28 December 2026):
+
+- A call by name ("Hello Jane", "I want to talk to Jane Aloe, how much is the gel?") moves the chat. That message goes to the new business only, and the person is told who they are now chatting with.
+- A name on its own, an FBO ID, or a name that fits several people is asked about first, with "Stay in this chat" as one of the choices. Typing on keeps the chat where it is.
+- A name inside an ordinary sentence, the person's own name ("my name is Jane Otieno") and a reply to one of the business's own messages never move the chat.
+- When MarketFlow cannot be reached, a chat already going stays where it is.
+
+**Who answers.** The filed message is published on `notifications.whatsapp.tenant_inbound` with `shared_number: true`, and MarketFlow's assistant answers it for the business within the usual reply cap (MarketFlow `internal/worker/whatsapp_shared_chat.go`). It stays quiet for 12 hours after somebody at the business replies by hand from the inbox. Each answer is paid from the business's WhatsApp credits and shows in its inbox as an automatic reply (`whatsappinbox.RecordSent`).
+
+**No WhatsApp credits.** The message is still filed, and the person is told it was passed on, not that they are chatting. The business is told by email and by WhatsApp from the platform's number (`billing/customer_waiting`, template `customer_waiting_v1_btn`) who wrote, what they said and where to add WhatsApp credits (`/billing/whatsapp`). The platform pays for this notice. It goes once a day for each person who writes, and for at most `notice_daily_limit` people a day for each business (default 5). When the business buys credits (`billing.credits.added` from subscriptions-api, service `whatsapp_service`), the chats still unanswered from the last 24 hours are handed to the assistant (`internal/app/shared_pool_credits.go`), up to 50 of them; WhatsApp does not allow a free reply after 24 hours.
+
+Messages from such a business carry the person's name, because customers know the owner and not the account name: free text is headed `*Name*`, and templates take the name from `tenant.Signer` (the owner's name for type `fbo`, the business name for every other type). Occasion greetings and updates use the business type's own wording: `fbo` in `internal/modules/occasions/profiles.json` and the `occasion_fbo_*_v2` and `broadcast_fbo_update_v2` templates. Until Meta approves one, its approved v1 goes out in its place (`superseded.go`).
+
+The person is introduced as "your authorised Forever Living Products distributor and wellness coach" (owner, 28 December 2026), in greetings, templates and the shared number's "You are now chatting with" line. The words are in one place, `occasions.FBOTitle`, with a shorter form for SMS so a greeting stays one SMS. Templates carry the title as fixed text, so changing it needs new template names as well. "Certified" is not used: it would claim a certificate that nobody has shown us.
 
 The worker compares its tenants with Accounts at start and every 6 hours (`cmd/worker/tenant_sync.go`) and fills in any that are missing or have no business type, so a new Forever business is recognised without anyone linking it.
 

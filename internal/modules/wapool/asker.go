@@ -4,23 +4,31 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
+
+	"github.com/bengobox/notifications-api/internal/modules/occasions"
 )
 
 // Defaults for the platform settings the asker reads.
 const (
-	defaultIntro         = "Hello, and thank you for contacting Forever. We are happy to help you with your health, wellness and beauty products."
+	defaultIntro         = "Hello, and thank you for contacting Forever Living Products East Africa. We are happy to help you with your health, wellness and beauty products."
 	defaultAskDailyLimit = 8
-	heldTTL              = 24 * time.Hour
-	maxHeld              = 10
-	claimTTL             = 24 * time.Hour
+	// defaultNoticeDailyLimit is how many waiting people a business is told about in a day.
+	defaultNoticeDailyLimit = 5
+	heldTTL                 = 24 * time.Hour
+	maxHeld                 = 10
+	claimTTL                = 24 * time.Hour
 )
 
-// Inbound is a message on the shared number that belongs to no business yet.
+// pickPrefix starts the id of a list row that names a business.
+const pickPrefix = "pool:"
+
+// Inbound is a message on the shared number, before it is filed with a business.
 type Inbound struct {
 	PhoneNumberID string `json:"phone_number_id"`
 	MessageID     string `json:"wa_message_id"`
@@ -29,7 +37,17 @@ type Inbound struct {
 	Text          string `json:"text"`
 	ReplyID       string `json:"reply_id,omitempty"`
 	ContactName   string `json:"contact_name"`
+	// TenantID is the business the person is in a chat with, "" when there is none. Sure means
+	// they replied to one of its messages, so it is not open to question.
+	TenantID string `json:"tenant_id,omitempty"`
+	Sure     bool   `json:"sure,omitempty"`
+	// ConnectedAs is the name the person was just told they are chatting with, "" in a chat
+	// already going. It is set for Filed only.
+	ConnectedAs string `json:"-"`
 }
+
+// tapped reports whether m is a row picked from one of our own questions.
+func (m Inbound) tapped() bool { return strings.HasPrefix(m.ReplyID, pickPrefix) }
 
 // Business is one business the person can pick: who runs it, and the business name as Detail.
 type Business struct {
@@ -47,15 +65,23 @@ type Answer struct {
 	Named    bool       `json:"named"`
 }
 
-// Asker asks an unknown sender which business they mean and hands the chat to it.
+// Asker files each message on the shared number with the business it is for: the one the person is
+// in a chat with, the one they ask for by name, or the one they pick when asked.
 type Asker struct {
 	Router *Router
 	Config func(ctx context.Context) (Config, bool)
-	Lookup func(ctx context.Context, phone, text, replyID string) (Answer, error)
+	// Lookup reads who the message names. With m.TenantID set it answers only when the person is
+	// calling for somebody else.
+	Lookup func(ctx context.Context, m Inbound) (Answer, error)
 	// Send sends from the shared number; metadata carries the list rows.
 	Send func(ctx context.Context, phoneNumberID, to, body string, metadata map[string]any) error
 	// Record files a message in the business's inbox. It is a no-op for a message already filed.
 	Record func(ctx context.Context, tenantID uuid.UUID, m Inbound) error
+	// CanReply reports whether the business has the credits to answer.
+	CanReply func(ctx context.Context, tenantID uuid.UUID) bool
+	// Filed hands on what the person wrote, once it is in the inbox: to be answered, or, without
+	// credits, to tell the business that somebody is waiting.
+	Filed func(ctx context.Context, tenantID uuid.UUID, m Inbound, canReply bool)
 	// Name is who the business signs as, "" when unknown.
 	Name func(ctx context.Context, tenantID uuid.UUID) string
 	Log  *zap.Logger
@@ -63,7 +89,7 @@ type Asker struct {
 
 // Handle deals with one message. An error means it is worth trying again.
 func (a *Asker) Handle(ctx context.Context, m Inbound) (err error) {
-	if m.From == "" || m.MessageID == "" || strings.TrimSpace(m.Text) == "" {
+	if m.From == "" || m.MessageID == "" {
 		return nil
 	}
 	cfg, ok := a.Config(ctx)
@@ -80,66 +106,152 @@ func (a *Asker) Handle(ctx context.Context, m Inbound) (err error) {
 		}
 	}()
 
-	ans, err := a.Lookup(ctx, m.From, m.Text, m.ReplyID)
+	current, _ := uuid.Parse(m.TenantID) // uuid.Nil: in no chat yet
+	if current != uuid.Nil && m.Sure {
+		return a.stay(ctx, current, m)
+	}
+	question := m
+	if len(a.Router.Held(ctx, m.From)) > 0 {
+		question.TenantID = "" // they were just asked who they want, so a name alone is an answer
+	}
+	ans, err := a.Lookup(ctx, question)
+	if err != nil && current != uuid.Nil {
+		a.Log.Warn("shared number: names not read, the chat stays where it is", zap.Error(err))
+		return a.stay(ctx, current, m)
+	}
 	if err != nil {
 		return fmt.Errorf("look up business: %w", err)
 	}
-	if ans.TenantID != "" {
-		return a.handOver(ctx, ans, m)
+	picked, _ := uuid.Parse(ans.TenantID)
+	switch {
+	case picked != uuid.Nil && picked != current:
+		return a.handOver(ctx, picked, ans.Name, m)
+	case current == uuid.Nil:
+		return a.ask(ctx, cfg, ans, m)
+	case picked == uuid.Nil && ans.Named && len(ans.Matches) > 0:
+		return a.offer(ctx, cfg, current, ans, m)
 	}
-	return a.ask(ctx, cfg, ans, m)
+	return a.stay(ctx, current, m)
 }
 
-// handOver files the chat with the business the person named, with everything they wrote before
-// naming it.
-func (a *Asker) handOver(ctx context.Context, ans Answer, m Inbound) error {
-	id, err := uuid.Parse(ans.TenantID)
-	if err != nil {
-		a.Log.Warn("shared number: lookup answered an invalid business id", zap.String("tenant_id", ans.TenantID))
-		return nil
+// stay files the message with the business the person is already in a chat with.
+func (a *Asker) stay(ctx context.Context, id uuid.UUID, m Inbound) error {
+	if m.tapped() && len(a.Router.Held(ctx, m.From)) == 0 {
+		return nil // "stay in this chat", with nothing waiting to be filed
 	}
+	said, err := a.file(ctx, id, m)
+	if err != nil {
+		return err
+	}
+	a.Filed(ctx, id, said, a.CanReply(ctx, id))
+	return nil
+}
+
+// file puts the message in the business's inbox, after everything the person wrote before it was
+// clear who they wanted. It returns all of that as one message, so it gets one answer; a tapped
+// name counts only when there is nothing else.
+func (a *Asker) file(ctx context.Context, id uuid.UUID, m Inbound) (Inbound, error) {
+	var texts []string
+	said := m
 	for _, held := range a.Router.Held(ctx, m.From) {
 		if held.MessageID == m.MessageID {
 			continue
 		}
 		if err := a.Record(ctx, id, held); err != nil {
-			return fmt.Errorf("record earlier message: %w", err)
+			return m, fmt.Errorf("record earlier message: %w", err)
+		}
+		if t := strings.TrimSpace(held.Text); t != "" {
+			texts, said = append(texts, t), held
 		}
 	}
 	if err := a.Record(ctx, id, m); err != nil {
-		return fmt.Errorf("record message: %w", err)
+		return m, fmt.Errorf("record message: %w", err)
 	}
-	a.Router.Remember(ctx, m.From, ans.TenantID, "")
 	a.Router.Forget(ctx, m.From)
+	if t := strings.TrimSpace(m.Text); t != "" && (len(texts) == 0 || !m.tapped()) {
+		texts, said = append(texts, t), m
+	}
+	said.Text = strings.Join(texts, "\n")
+	return said, nil
+}
 
-	name := ans.Name
+// handOver moves the chat to the business the person asked for and tells them who they have.
+func (a *Asker) handOver(ctx context.Context, id uuid.UUID, name string, m Inbound) error {
+	said, err := a.file(ctx, id, m)
+	if err != nil {
+		return err
+	}
+	a.Router.Remember(ctx, m.From, id.String(), "")
 	if name == "" {
 		name = a.Name(ctx, id)
 	}
-	body := "Thank you. You are now chatting with your Forever Business Owner. They will reply to you here."
-	if name != "" {
-		body = "Thank you. You are now chatting with *" + name + "*, your Forever Business Owner. They will reply to you here."
-	}
+	canReply := a.CanReply(ctx, id)
 	// The chat is already filed; a lost confirmation is not worth filing it twice.
-	if err := a.Send(ctx, m.PhoneNumberID, m.From, body, nil); err != nil {
+	if err := a.Send(ctx, m.PhoneNumberID, m.From, connected(name, canReply), nil); err != nil {
 		a.Log.Warn("shared number: confirmation not sent", zap.Error(err))
+	} else {
+		said.ConnectedAs = name
 	}
+	a.Filed(ctx, id, said, canReply)
 	return nil
 }
 
-// ask finds out who the person wants. It stops after a daily limit per person, so another
-// automated number cannot keep the two talking.
+// connected tells the person who their chat is with now. A business that cannot answer yet is not
+// said to be chatting.
+func connected(name string, canReply bool) string {
+	who := occasions.FBOTitle
+	if name != "" {
+		who = "*" + name + "*, " + who
+	}
+	const other = "\n\nTo talk to someone else, type Hello and their full name."
+	if !canReply {
+		return "Thank you. We have passed your message to " + who + ". They will reply to you here as soon as they can." + other
+	}
+	return "Thank you. You are now chatting with " + who + ". Ask anything here and they will reply to you." + other
+}
+
+// offer asks a person who is already in a chat whether they want somebody else. The message waits
+// for the answer: whoever they choose gets it, and anything else they type keeps the chat as it is.
+func (a *Asker) offer(ctx context.Context, cfg Config, current uuid.UUID, ans Answer, m Inbound) error {
+	ok, err := a.mayAsk(ctx, cfg, m.From)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return a.stay(ctx, current, m)
+	}
+	a.Router.Hold(ctx, m)
+	name := a.Name(ctx, current)
+	if name == "" {
+		name = "this chat"
+	}
+	body := "Would you like to talk to " + ans.Matches[0].Name + "?"
+	if len(ans.Matches) > 1 {
+		body = "We found more than one person with that name."
+	}
+	body += " Please choose below, or keep typing to stay with " + name + "."
+	rows := append(slices.Clone(ans.Matches), Business{TenantID: current.String(), Name: name, Detail: "Stay in this chat"})
+	return a.Send(ctx, m.PhoneNumberID, m.From, body, choices(rows))
+}
+
+// mayAsk counts one question to the person. There is a daily limit, so another automated number
+// cannot keep the two talking.
+func (a *Asker) mayAsk(ctx context.Context, cfg Config, phone string) (bool, error) {
+	limit := cfg.AskDailyLimit
+	if limit <= 0 {
+		limit = defaultAskDailyLimit
+	}
+	return a.Router.Allow(ctx, "ask:"+digits(phone), 1, limit)
+}
+
+// ask finds out who a person in no chat yet wants.
 func (a *Asker) ask(ctx context.Context, cfg Config, ans Answer, m Inbound) error {
 	askedBefore := false
 	for _, held := range a.Router.Held(ctx, m.From) {
 		askedBefore = askedBefore || held.MessageID != m.MessageID
 	}
 	a.Router.Hold(ctx, m)
-	limit := cfg.AskDailyLimit
-	if limit <= 0 {
-		limit = defaultAskDailyLimit
-	}
-	ok, err := a.Router.Allow(ctx, "ask:"+digits(m.From), 1, limit)
+	ok, err := a.mayAsk(ctx, cfg, m.From)
 	if err != nil || !ok {
 		return err
 	}
@@ -180,7 +292,7 @@ func choices(matches []Business) map[string]any {
 		if detail == "" {
 			detail = b.Name
 		}
-		rows = append(rows, map[string]any{"id": "pool:" + b.TenantID, "title": b.Name, "description": detail})
+		rows = append(rows, map[string]any{"id": pickPrefix + b.TenantID, "title": b.Name, "description": detail})
 	}
 	return map[string]any{"interactive_list_rows": rows, "interactive_list_button": "Choose"}
 }

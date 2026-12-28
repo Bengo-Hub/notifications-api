@@ -32,6 +32,9 @@ type Config struct {
 	Intro string `json:"intro,omitempty"`
 	// AskDailyLimit is how often one unknown person is asked in a day; 0 uses the default.
 	AskDailyLimit int64 `json:"ask_daily_limit,omitempty"`
+	// NoticeDailyLimit is how many waiting people a business without WhatsApp credits is told
+	// about in a day; 0 uses the default.
+	NoticeDailyLimit int64 `json:"notice_daily_limit,omitempty"`
 }
 
 // OptOutTenant is the sender a STOP on the shared number is recorded under, so it holds for every
@@ -78,20 +81,52 @@ func (r *Router) Remember(ctx context.Context, phone, tenantID, messageID string
 	_, _ = pipe.Exec(ctx) // a lost route only means the person is asked which business they mean
 }
 
-// Resolve is the business an incoming message from phone belongs to, "" when unknown.
-// replyTo is the id of the message they replied to, when they did.
-func (r *Router) Resolve(ctx context.Context, phone, replyTo string) string {
+// Resolve is the business an incoming message from phone belongs to, "" when unknown. replyTo is
+// the id of the message they replied to, when they did; sure is true when that message was the
+// business's own, false when this is only the business they were last in a chat with.
+func (r *Router) Resolve(ctx context.Context, phone, replyTo string) (tenantID string, sure bool) {
 	p := digits(phone)
 	if r == nil || r.rdb == nil || p == "" {
-		return ""
+		return "", false
 	}
 	if replyTo != "" {
 		if id, err := r.rdb.Get(ctx, messageKey(p, replyTo)).Result(); err == nil {
-			return id
+			return id, true
 		}
 	}
 	id, _ := r.rdb.Get(ctx, lastKey(p)).Result()
-	return id
+	return id, false
+}
+
+// AllowNotice reports whether a business may be told now that phone is waiting for an answer: once
+// a day for each person, and about at most limit people a day.
+func (r *Router) AllowNotice(ctx context.Context, tenantID, phone string, limit int64) (bool, error) {
+	if r == nil || r.rdb == nil {
+		return false, errors.New("shared number notices: no store")
+	}
+	if limit <= 0 {
+		limit = defaultNoticeDailyLimit
+	}
+	key := noticeKey(tenantID)
+	pipe := r.rdb.Pipeline()
+	added := pipe.SAdd(ctx, key, digits(phone))
+	people := pipe.SCard(ctx, key)
+	pipe.Expire(ctx, key, 48*time.Hour)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return false, err
+	}
+	return added.Val() == 1 && people.Val() <= limit, nil
+}
+
+// ForgetNotice undoes AllowNotice for a notice that could not be sent.
+func (r *Router) ForgetNotice(ctx context.Context, tenantID, phone string) {
+	if r != nil && r.rdb != nil {
+		_ = r.rdb.SRem(ctx, noticeKey(tenantID), digits(phone)).Err()
+	}
+}
+
+func noticeKey(tenantID string) string {
+	return "wa:pool:notice:" + tenantID + ":" + time.Now().UTC().Format("20060102")
 }
 
 // Allow counts units against the business's daily cap and reports whether they fit. A counter
@@ -114,8 +149,8 @@ func (r *Router) Allow(ctx context.Context, tenantID string, units, limit int64)
 }
 
 // Keys carry the phone, so one person's message id never routes another person's chat.
-func lastKey(phone string) string          { return "wa:pool:last:" + phone }
-func messageKey(phone, id string) string   { return "wa:pool:msg:" + phone + ":" + id }
+func lastKey(phone string) string        { return "wa:pool:last:" + phone }
+func messageKey(phone, id string) string { return "wa:pool:msg:" + phone + ":" + id }
 
 func digits(s string) string {
 	return strings.Map(func(r rune) rune {

@@ -15,6 +15,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/serviceconfig"
 	"github.com/bengobox/notifications-api/internal/http/handlers"
+	"github.com/bengobox/notifications-api/internal/modules/credits"
 	"github.com/bengobox/notifications-api/internal/modules/tenant"
 	"github.com/bengobox/notifications-api/internal/modules/wapool"
 	"github.com/bengobox/notifications-api/internal/modules/whatsappinbox"
@@ -28,11 +29,24 @@ const (
 	poolAskTimeout    = 30 * time.Second
 )
 
-// startSharedPoolAsker answers unknown senders on the shared WhatsApp number. A message that
+// sharedPoolConfig reads the platform's shared number settings, false when there is none.
+func sharedPoolConfig(client *ent.Client) func(ctx context.Context) (wapool.Config, bool) {
+	return func(ctx context.Context) (wapool.Config, bool) {
+		row, err := client.ServiceConfig.Query().
+			Where(serviceconfig.ConfigKey(wapool.ConfigKey), serviceconfig.TenantIDIsNil()).
+			First(ctx)
+		if err != nil {
+			return wapool.Config{}, false
+		}
+		return wapool.ParseConfig(row.ConfigValue)
+	}
+}
+
+// startSharedPoolAsker files what people write to the shared WhatsApp number. A message that
 // keeps failing is dropped after a few spaced tries; the person can write again.
 func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client, pm *providers.Manager,
-	inbox *whatsappinbox.Service,
-	filed func(tenantID uuid.UUID, phoneNumberID, waMessageID, from, msgType, text, contactName string),
+	inbox *whatsappinbox.Service, wallet *credits.Client,
+	filed func(ctx context.Context, tenantID uuid.UUID, m wapool.Inbound, canReply bool),
 	signer *tenant.Signer, syncer *tenant.Syncer, router *wapool.Router, marketflowURL, serviceKey string, log *zap.Logger) {
 	js, err := nc.JetStream()
 	if err != nil {
@@ -43,17 +57,9 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 	asker := &wapool.Asker{
 		Router: router,
 		Log:    log.Named("whatsapp.shared_pool"),
-		Config: func(ctx context.Context) (wapool.Config, bool) {
-			row, err := client.ServiceConfig.Query().
-				Where(serviceconfig.ConfigKey(wapool.ConfigKey), serviceconfig.TenantIDIsNil()).
-				First(ctx)
-			if err != nil {
-				return wapool.Config{}, false
-			}
-			return wapool.ParseConfig(row.ConfigValue)
-		},
-		Lookup: func(ctx context.Context, phone, text, replyID string) (wapool.Answer, error) {
-			return lookupPoolBusiness(ctx, crm, serviceKey, phone, text, replyID)
+		Config: sharedPoolConfig(client),
+		Lookup: func(ctx context.Context, m wapool.Inbound) (wapool.Answer, error) {
+			return lookupPoolBusiness(ctx, crm, serviceKey, m)
 		},
 		Send: func(ctx context.Context, phoneNumberID, to, body string, metadata map[string]any) error {
 			s, err := pm.LoadPlatformMetaCredentials(ctx)
@@ -73,14 +79,19 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 			if _, err := syncer.SyncTenantByID(ctx, tenantID); err != nil {
 				return err
 			}
-			if err := inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName); err != nil {
-				return err
-			}
-			// MarketFlow and ticketing see it as they see one that arrived already matched.
-			filed(tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
-			return nil
+			return inbox.RecordInbound(ctx, tenantID, m.PhoneNumberID, m.MessageID, m.From, m.Type, m.Text, m.ContactName)
 		},
-		Name: signer.Name,
+		CanReply: func(ctx context.Context, tenantID uuid.UUID) bool {
+			d, err := wallet.Check(ctx, tenantID, credits.ServiceWhatsAppService, 1, false)
+			if err != nil {
+				// Not known: the send itself is refused later when there are no credits.
+				log.Warn("shared number: credits not read", zap.String("tenant_id", tenantID.String()), zap.Error(err))
+				return true
+			}
+			return d.Allowed
+		},
+		Filed: filed,
+		Name:  signer.Name,
 	}
 
 	eventslib.SubscribeQueueWithRebind(log, js, "notifications", handlers.SubjectWhatsAppPoolInbound, poolAskDurable,
@@ -114,10 +125,11 @@ func startSharedPoolAsker(ctx context.Context, nc *nats.Conn, client *ent.Client
 }
 
 // lookupPoolBusiness asks MarketFlow, which owns contacts, which business the sender means.
-func lookupPoolBusiness(ctx context.Context, sc *serviceclient.Client, serviceKey, phone, text, replyID string) (wapool.Answer, error) {
+// current is the one they are in a chat with, so MarketFlow answers only when they want another.
+func lookupPoolBusiness(ctx context.Context, sc *serviceclient.Client, serviceKey string, m wapool.Inbound) (wapool.Answer, error) {
 	var out wapool.Answer
 	resp, err := sc.Post(ctx, "/api/v1/internal/whatsapp/pool-ask",
-		map[string]string{"phone": phone, "text": text, "reply_id": replyID},
+		map[string]string{"phone": m.From, "text": m.Text, "reply_id": m.ReplyID, "current": m.TenantID},
 		map[string]string{"X-API-Key": serviceKey})
 	if err != nil {
 		return out, err

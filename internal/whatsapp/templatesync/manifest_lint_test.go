@@ -116,11 +116,12 @@ func TestManifestFollowsMetaRules(t *testing.T) {
 // buttonDomains are the button URL bases in docs/whatsapp-template-policy.md section 2. Meta fixes a
 // button's domain at approval, so a new domain is a policy decision: add its row there first.
 var buttonDomains = map[string]bool{
-	"https://ordering.codevertexafrica.com/":   true,
-	"https://pos.codevertexafrica.com/":        true,
-	"https://r.codevertexafrica.com/":          true,
-	"https://books.codevertexafrica.com/":      true,
-	"https://pricing.codevertexafrica.com/":    true,
+	"https://ordering.codevertexafrica.com/":      true,
+	"https://pos.codevertexafrica.com/":           true,
+	"https://r.codevertexafrica.com/":             true,
+	"https://books.codevertexafrica.com/":         true,
+	"https://pricing.codevertexafrica.com/":       true,
+	"https://notifications.codevertexafrica.com/": true,
 	// MarketFlow: provider billing (platform owner) and the business's workspace pages
 	// (<slug>/campaigns/..., <slug>/studio/..., book/<slug>), two rows of the policy table.
 	"https://marketflow.codevertexafrica.com/": true,

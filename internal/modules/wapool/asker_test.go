@@ -15,16 +15,29 @@ type sent struct {
 	meta map[string]any
 }
 
+// handed is what the business's assistant, or its owner, gets for each filed chat.
+type handed struct {
+	tenant      uuid.UUID
+	text        string
+	canReply    bool
+	connectedAs string
+}
+
 func newAsker(t *testing.T, ans *Answer, lookupErr *error) (*Asker, *[]sent, *[]string) {
+	a, out, filed, _ := newAskerWith(t, ans, lookupErr, true)
+	return a, out, filed
+}
+
+func newAskerWith(t *testing.T, ans *Answer, lookupErr *error, canReply bool) (*Asker, *[]sent, *[]string, *[]handed) {
 	t.Helper()
 	r, _ := newRouter(t)
-	out, filed := &[]sent{}, &[]string{}
+	out, filed, on := &[]sent{}, &[]string{}, &[]handed{}
 	return &Asker{
 		Router: r,
 		Config: func(context.Context) (Config, bool) {
 			return Config{PhoneNumberID: "pool-1", UseCases: []string{"fbo"}, AskDailyLimit: 3}, true
 		},
-		Lookup: func(context.Context, string, string, string) (Answer, error) {
+		Lookup: func(context.Context, Inbound) (Answer, error) {
 			if lookupErr != nil && *lookupErr != nil {
 				return Answer{}, *lookupErr
 			}
@@ -38,9 +51,132 @@ func newAsker(t *testing.T, ans *Answer, lookupErr *error) (*Asker, *[]sent, *[]
 			*filed = append(*filed, id.String()+" "+m.Text)
 			return nil
 		},
+		CanReply: func(context.Context, uuid.UUID) bool { return canReply },
+		Filed: func(_ context.Context, id uuid.UUID, m Inbound, can bool) {
+			*on = append(*on, handed{id, m.Text, can, m.ConnectedAs})
+		},
 		Name: func(context.Context, uuid.UUID) string { return "Jane Aloe" },
 		Log:  zap.NewNop(),
-	}, out, filed
+	}, out, filed, on
+}
+
+// inChat is a message from a person already in a chat with tenant.
+func inChat(tenant uuid.UUID, id, text string) Inbound {
+	m := msg(id, text)
+	m.TenantID = tenant.String()
+	return m
+}
+
+func TestAskerMovesTheChatToAnotherBusinessByName(t *testing.T) {
+	jane, brian := uuid.New(), uuid.New()
+	ans := &Answer{}
+	a, out, filed, on := newAskerWith(t, ans, nil, true)
+	ctx := context.Background()
+
+	// An ordinary message stays, and nothing is said about it.
+	if err := a.Handle(ctx, inChat(jane, "w1", "how much is the gel?")); err != nil {
+		t.Fatal(err)
+	}
+	if len(*out) != 0 || len(*on) != 1 || (*on)[0].tenant != jane || (*on)[0].connectedAs != "" {
+		t.Fatalf("sent %v, handed on %v", *out, *on)
+	}
+
+	*ans = Answer{TenantID: brian.String(), Name: "Brian Kariba"}
+	if err := a.Handle(ctx, inChat(jane, "w2", "Hello Brian")); err != nil {
+		t.Fatal(err)
+	}
+	if got := (*filed)[len(*filed)-1]; got != brian.String()+" Hello Brian" {
+		t.Fatalf("filed = %q, want it only with Brian", got)
+	}
+	if body := (*out)[0].body; !strings.Contains(body, "chatting with *Brian Kariba*, your authorised Forever Living Products distributor and wellness coach.") {
+		t.Fatalf("confirmation = %q", body)
+	}
+	if last := (*on)[1]; last.connectedAs != "Brian Kariba" {
+		t.Fatalf("handed on %+v, want who they were just connected with", last)
+	}
+	if got, sure := a.Router.Resolve(ctx, "254712000111", ""); got != brian.String() || sure {
+		t.Fatalf("next message routes to %q (sure %v)", got, sure)
+	}
+
+	// A reply to one of Jane's own messages is Jane's, whatever it says.
+	reply := inChat(jane, "w3", "Hello Brian")
+	reply.Sure = true
+	if err := a.Handle(ctx, reply); err != nil {
+		t.Fatal(err)
+	}
+	if last := (*on)[len(*on)-1]; last.tenant != jane {
+		t.Fatalf("a reply to Jane went to %v", last.tenant)
+	}
+}
+
+func TestAskerOffersAnotherBusinessAndWaitsForTheChoice(t *testing.T) {
+	jane, brian := uuid.New(), uuid.New()
+	offered := Answer{Named: true, Matches: []Business{{TenantID: brian.String(), Name: "Brian Kariba"}}}
+	tap := func(id string, tenant uuid.UUID, title string) Inbound {
+		m := inChat(jane, id, title)
+		m.ReplyID = pickPrefix + tenant.String()
+		return m
+	}
+	for name, c := range map[string]struct {
+		next   Inbound
+		answer Answer
+		tenant uuid.UUID
+		said   string
+	}{
+		"picks the other": {tap("w2", brian, "Brian Kariba"), Answer{TenantID: brian.String(), Name: "Brian Kariba"}, brian, "Brian"},
+		"stays":           {tap("w2", jane, "Jane Aloe"), Answer{TenantID: jane.String(), Name: "Jane Aloe"}, jane, "Brian"},
+		"keeps typing":    {inChat(jane, "w2", "is the gel there?"), Answer{}, jane, "Brian\nis the gel there?"},
+	} {
+		ans := offered
+		a, out, filed, on := newAskerWith(t, &ans, nil, true)
+		ctx := context.Background()
+		if err := a.Handle(ctx, inChat(jane, "w1", "Brian")); err != nil {
+			t.Fatal(err)
+		}
+		if len(*out) != 1 || !strings.Contains((*out)[0].body, "talk to Brian Kariba?") || len(*filed) != 0 || len(*on) != 0 {
+			t.Fatalf("%s: sent %v, filed %v", name, *out, *filed)
+		}
+		rows := (*out)[0].meta["interactive_list_rows"].([]map[string]any)
+		if len(rows) != 2 || rows[1]["id"] != pickPrefix+jane.String() {
+			t.Fatalf("%s: rows = %v, want a way to stay", name, rows)
+		}
+		ans = c.answer
+		if err := a.Handle(ctx, c.next); err != nil {
+			t.Fatal(err)
+		}
+		if len(*on) != 1 || (*on)[0].tenant != c.tenant || (*on)[0].text != c.said {
+			t.Fatalf("%s: handed on %+v", name, *on)
+		}
+		if left := a.Router.Held(ctx, "254712000111"); len(left) != 0 {
+			t.Fatalf("%s: still held %v", name, left)
+		}
+	}
+}
+
+func TestAskerKeepsTheChatWhenNamesCannotBeRead(t *testing.T) {
+	jane, down := uuid.New(), errors.New("crm down")
+	a, out, _, on := newAskerWith(t, &Answer{}, &down, true)
+	if err := a.Handle(context.Background(), inChat(jane, "w1", "Hello Brian")); err != nil {
+		t.Fatal(err)
+	}
+	if len(*out) != 0 || len(*on) != 1 || (*on)[0].tenant != jane {
+		t.Fatalf("sent %v, handed on %v", *out, *on)
+	}
+}
+
+// A business that cannot pay for a reply is not said to be chatting, and is told somebody waits.
+func TestAskerWithoutCredits(t *testing.T) {
+	jane := uuid.New()
+	a, out, _, on := newAskerWith(t, &Answer{TenantID: jane.String(), Name: "Jane Aloe"}, nil, false)
+	if err := a.Handle(context.Background(), msg("w1", "Hello Jane")); err != nil {
+		t.Fatal(err)
+	}
+	if body := (*out)[0].body; strings.Contains(body, "now chatting") || !strings.Contains(body, "passed your message to *Jane Aloe*") {
+		t.Fatalf("confirmation = %q", body)
+	}
+	if len(*on) != 1 || (*on)[0].canReply {
+		t.Fatalf("handed on %+v", *on)
+	}
 }
 
 func msg(id, text string) Inbound {
@@ -60,7 +196,8 @@ func TestAskerFollowsTheConversationThenFilesAllOfIt(t *testing.T) {
 		t.Fatalf("want one question and nothing filed, got %d sent, %d filed", len(*out), len(*filed))
 	}
 	first := (*out)[0].body
-	if !strings.Contains(first, "type their full name") || strings.Contains(strings.ToLower(first), "shared") {
+	if !strings.Contains(first, "contacting Forever Living Products East Africa.") || !strings.Contains(first, "type their full name") ||
+		strings.Contains(strings.ToLower(first), "shared") {
 		t.Fatalf("greeting = %q", first)
 	}
 
@@ -99,7 +236,7 @@ func TestAskerFollowsTheConversationThenFilesAllOfIt(t *testing.T) {
 	if strings.Join(*filed, "|") != strings.Join(want, "|") {
 		t.Fatalf("filed = %v", *filed)
 	}
-	if got := a.Router.Resolve(ctx, "254712000111", ""); got != tenant.String() {
+	if got, _ := a.Router.Resolve(ctx, "254712000111", ""); got != tenant.String() {
 		t.Fatalf("next message routes to %q", got)
 	}
 }

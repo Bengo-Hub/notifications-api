@@ -301,16 +301,16 @@ var OccasionTemplateParams = map[string][]string{
 	"occasion_new_year_v3":              {"first_name", "year", "sender_name"},
 	"occasion_birthday_v1":              {"first_name", "sender_name"},
 	"broadcast_update_v1":               {"first_name", "sender_name", "message"},
-	// In the voice of one Forever Business Owner (occasions.TemplateFor).
-	"occasion_fbo_new_year_v1":              {"first_name", "year", "sender_name"},
-	"occasion_fbo_christmas_v1":             {"first_name", "sender_name"},
-	"occasion_fbo_easter_v1":                {"first_name", "sender_name"},
-	"occasion_fbo_idd_v1":                   {"first_name", "occasion", "sender_name"},
-	"occasion_fbo_labour_day_v1":            {"first_name", "sender_name"},
-	"occasion_fbo_national_day_v1":          {"first_name", "occasion", "sender_name"},
-	"occasion_fbo_customer_service_week_v1": {"first_name", "sender_name"},
-	"occasion_fbo_birthday_v1":              {"first_name", "sender_name"},
-	"broadcast_fbo_update_v1":               {"first_name", "sender_name", "message"},
+	// In the voice of one Forever distributor (occasions.TemplateFor).
+	"occasion_fbo_new_year_v2":              {"first_name", "year", "sender_name"},
+	"occasion_fbo_christmas_v2":             {"first_name", "sender_name"},
+	"occasion_fbo_easter_v2":                {"first_name", "sender_name"},
+	"occasion_fbo_idd_v2":                   {"first_name", "occasion", "sender_name"},
+	"occasion_fbo_labour_day_v2":            {"first_name", "sender_name"},
+	"occasion_fbo_national_day_v2":          {"first_name", "occasion", "sender_name"},
+	"occasion_fbo_customer_service_week_v2": {"first_name", "sender_name"},
+	"occasion_fbo_birthday_v2":              {"first_name", "sender_name"},
+	"broadcast_fbo_update_v2":               {"first_name", "sender_name", "message"},
 	"broadcast_service_notice_v1":           {"first_name", "sender_name", "message"},
 }
 

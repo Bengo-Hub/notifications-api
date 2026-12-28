@@ -400,8 +400,8 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 	if err := occ.Seed(ctx); err != nil {
 		t.Fatal(err)
 	}
-	fbo, typed := uuid.New(), uuid.New()
-	for _, id := range []uuid.UUID{fbo, typed} {
+	fbo, typed, before := uuid.New(), uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{fbo, typed, before} {
 		if err := client.Tenant.Create().SetID(id).SetSlug(id.String()).SetName("FBO 254200000001").SetUseCase("fbo").Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -411,9 +411,9 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	old, _ := occasions.PickVariant(general.Settings.Variants, 2027)
-	plan := func(tid uuid.UUID, body, sender string) uuid.UUID {
+	plan := func(tid uuid.UUID, body, sender, template string) uuid.UUID {
 		c := Content{Email: &EmailContent{Subject: old.Subject, Body: body},
-			WhatsApp: &WhatsAppContent{Template: "occasion_new_year_v3", Params: []string{"first_name", "year", "sender_name"}}}
+			WhatsApp: &WhatsAppContent{Template: template, Params: []string{"first_name", "year", "sender_name"}}}
 		b, err := client.Broadcast.Create().SetTenantID(tid).SetScope(entbroadcast.ScopeTenant).SetKind(entbroadcast.KindGreeting).
 			SetClass(entbroadcast.ClassMarketing).SetStatus(entbroadcast.StatusScheduled).SetTitle("New Year 2027").
 			SetChannels([]string{"email", "whatsapp"}).SetContent(contentMap(c)).SetAudience(map[string]any{"type": AudienceTenantCustomers}).
@@ -424,8 +424,10 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 		}
 		return b.ID
 	}
-	stock := plan(fbo, old.Body, "FBO 254200000001")
-	own := plan(typed, "My own words, {first_name}.", "Coach Jane")
+	stock := plan(fbo, old.Body, "FBO 254200000001", "occasion_new_year_v3")
+	own := plan(typed, "My own words, {first_name}.", "Coach Jane", "occasion_new_year_v3")
+	ours, _ := occasions.PickVariant(occasions.ProfileVariants("fbo", "new_year"), 2027)
+	former := plan(before, strings.ReplaceAll(ours.Body, occasions.FBOTitle, "your Forever Business Owner"), "Jane Wanjiku", "occasion_fbo_new_year_v1")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"data":[{"people":["Jane Wanjiku"]}],"next":""}`))
@@ -437,12 +439,34 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 		e.upgradeTemplates(ctx)
 		b := client.Broadcast.GetX(ctx, stock)
 		c := ContentOf(b)
-		if c.WhatsApp.Template != "occasion_fbo_new_year_v1" || !strings.Contains(c.Email.Body, "your Forever Business Owner") || b.Metadata["sender_name"] != "Jane Wanjiku" {
+		if c.WhatsApp.Template != "occasion_fbo_new_year_v2" || !strings.Contains(c.Email.Body, occasions.FBOTitle) || b.Metadata["sender_name"] != "Jane Wanjiku" {
 			t.Fatalf("not refreshed: %+v %+v %v", c.Email, c.WhatsApp, b.Metadata)
+		}
+		// A greeting planned under the title used before moves to the new one too.
+		if b = client.Broadcast.GetX(ctx, former); ContentOf(b).WhatsApp.Template != "occasion_fbo_new_year_v2" || !strings.Contains(ContentOf(b).Email.Body, occasions.FBOTitle) {
+			t.Fatalf("former title kept: %+v", ContentOf(b))
 		}
 		b = client.Broadcast.GetX(ctx, own)
 		if c := ContentOf(b); c.Email.Body != "My own words, {first_name}." || b.Metadata["sender_name"] != "Coach Jane" {
 			t.Fatalf("typed words changed: %+v %v", c.Email, b.Metadata)
+		}
+	}
+}
+
+// A template's text is fixed at Meta, so the distributors' title in it must be the one the email
+// and SMS greetings use.
+func TestFBOTemplatesCarryTheTitle(t *testing.T) {
+	defs, err := templatesync.LoadManifest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]string{}
+	for _, d := range defs {
+		body[d.Name] = d.Body
+	}
+	for name := range OccasionTemplateParams {
+		if strings.Contains(name, "_fbo_") && !strings.Contains(body[name], occasions.FBOTitle) {
+			t.Errorf("%s does not say %q", name, occasions.FBOTitle)
 		}
 	}
 }

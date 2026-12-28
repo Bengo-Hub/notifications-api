@@ -1,0 +1,5 @@
+Hello {{ .name }},
+
+{{ .customer }} ({{ .customer_phone }}) sent you a message on WhatsApp through the Forever number and is waiting for a reply.
+
+Your account has no WhatsApp credits, so Vera, your marketing manager, cannot continue the chat for you. She can still answer once credits are added, up to 24 hours after their message.
