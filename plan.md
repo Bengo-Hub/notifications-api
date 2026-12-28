@@ -121,14 +121,14 @@
    - [x] The outcome of a message about a document goes back as `notifications.delivery.status`
    - [ ] Delivery webhooks to outside systems
 4. **Sprint 3 – Preferences & Compliance (Weeks 6-7)**
-   - [ ] Subscription APIs
-   - [ ] Suppression lists
+   - [x] Preference APIs: `GET`, `PUT` and `DELETE /notification-preferences` over one catalogue (`internal/modules/preferences`)
+   - [x] Suppression lists per sender and channel, as address hashes with reason and source (`internal/modules/suppression`): unsubscribe links, STOP replies, WhatsApp buttons, hard bounces
    - [ ] Double opt-in workflows
-   - [ ] Consent logging, audit APIs
+   - [x] Consent: MarketFlow owns each contact's consent; an opt-out here is announced so it clears the flag there
 5. **Sprint 4 – Multi-Provider & Campaigns (Weeks 8-9)**
-   - [ ] Africa’s Talking, custom SMS interface
-   - [ ] Mailgun/SMTP fallback
-   - [ ] Batch scheduling, throttling, segmentation filters
+   - [x] Africa's Talking behind one SMS interface (`internal/providers/types.go` `SMSProvider`)
+   - [x] Email fallback: the outlet's account, the business's, then the platform's (`emailRoutes` in `cmd/worker`), over SMTP or Brevo
+   - [x] Broadcast scheduling (`send_at`), pacing per sending account and audience filters (`internal/modules/broadcasts`)
 6. **Sprint 5 – Treasury & Invoice Workflows (Weeks 10-11)**
    - [x] Event ingestion for invoice lifecycle
    - [x] Dunning reminders in three tiers (treasury decides when, this service sends)
