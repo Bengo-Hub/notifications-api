@@ -49,8 +49,8 @@
        or failed with `error_code` and `error_detail` (migration `20261116221317`).
      - [x] 131026: the number is suppressed on WhatsApp for that sender for 7 days (`suppressions.expires_at`,
        reason `unreachable`); the worker skips it before charging and uses the backup number when there is one.
-     - [ ] Owner: tick `template_category_update` and `message_template_status_update` under the Meta app's
-       WhatsApp webhook fields, or only the 6-hourly sweep catches moves.
+     - [x] `template_category_update` and `message_template_status_update` are on in the Meta app (read from Meta on
+       28 December 2026). `GET` and `POST /billing/whatsapp/webhook-fields` show them and switch a missing one on.
      - [x] Database tests on the local Postgres (`internal/testdb`: an isolated schema per test, `TEST_POSTGRES_URL`,
        skipped when unreachable): suppression expiry and renewal, delivery-log status order, and the worker's
        unreachable lookup across number forms and senders. The migration was generated with the documented workflow.
@@ -195,13 +195,16 @@
     - [x] A business that links its own number uses it instead of the shared one, and people who
           still write to the shared number are sent to it
     - [x] Businesses missing here, or without a type, are filled in from auth-api every six hours
+    - [x] `tenant_inbound` says whose number a message came to (`own_number`), so MarketFlow makes a lead
+          only of somebody who shows interest on a business's own number
 
-## Open items (checked against the code and production, 27 December 2026)
+## Open items (checked against the code and production, 28 December 2026)
+
+SMS stays off for now (owner, 28 December 2026): the platform's Africa's Talking account has no approved sender name, so
+it answers `InvalidSenderId` to every send. To start, register one in its dashboard (SMS, Sender IDs) and save it in
+Platform, Providers.
 
 Needs the owner:
-- SMS waits for an approved sender name on the platform's Africa's Talking account: until then it answers
-  `InvalidSenderId` to every send. Register one in its dashboard (SMS, Sender IDs) and save it in Platform, Providers.
-- Tick `template_category_update` and `message_template_status_update` in the Meta app (see the category audit above).
 - Test the shared WhatsApp number again from a phone it does not know (type a distributor's name), and a send with an
   outlet picked. A Forever business needs WhatsApp credits of its own before anything it sends goes out.
 
