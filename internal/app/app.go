@@ -43,6 +43,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/modules/announcements"
 	"github.com/bengobox/notifications-api/internal/modules/broadcasts"
 	"github.com/bengobox/notifications-api/internal/modules/credits"
+	"github.com/bengobox/notifications-api/internal/modules/deliverystatus"
 	"github.com/bengobox/notifications-api/internal/modules/engagement"
 	eventsmod "github.com/bengobox/notifications-api/internal/modules/events"
 	"github.com/bengobox/notifications-api/internal/modules/identity"
@@ -521,7 +522,15 @@ func New(ctx context.Context) (*App, error) {
 	whatsappTemplatesHandler := handlers.NewWhatsAppTemplates(providerManager, log, tenantTemplates).WithDeliveryLog(entClient)
 	mailDeliveryHandler := handlers.NewMailDeliveryHandler(
 		maildelivery.NewService(maildelivery.NewEntStore(entClient), handlers.NewMailDeliverySuppressor(redisClient), log).
-			WithBounceHook(func(ctx context.Context, b maildelivery.Bounce) { engagementTracker.EmailBounced(ctx, b.Token) }),
+			WithBounceHook(func(ctx context.Context, b maildelivery.Bounce, rows []maildelivery.Marked) {
+				engagementTracker.EmailBounced(ctx, b.Token)
+				for _, row := range rows {
+					if ref, ok := messaging.ReferenceOf(row.Metadata); ok {
+						deliverystatus.Publish(natsConn, deliverystatus.Outcome{TenantID: row.TenantID, Reference: ref, Channel: "email", Template: row.Template,
+							Recipients: []string{row.Recipient}, Status: deliverystatus.Bounced, RequestID: row.RequestID, Reason: b.Reason()}, log)
+					}
+				}
+			}),
 		maildelivery.NewKeys(platformkey.NewStore(entClient)),
 		maildelivery.ProvisionerApplier(cfg.Services.EmailProvisioner, cfg.Services.MailDeliveryWebhookURL, cfg.Security.APIKey, nil),
 		redisClient, cfg.Services.MailDeliveryWebhookURL, log)

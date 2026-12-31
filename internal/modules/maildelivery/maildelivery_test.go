@@ -119,9 +119,9 @@ type fakeStore struct {
 	err   error
 }
 
-func (f *fakeStore) MarkBounced(_ context.Context, token, recipient string) (int, error) {
+func (f *fakeStore) MarkBounced(_ context.Context, token, recipient string) ([]Marked, error) {
 	f.calls = append(f.calls, [2]string{token, recipient})
-	return f.n, f.err
+	return make([]Marked, f.n), f.err
 }
 
 func TestServiceHandle(t *testing.T) {

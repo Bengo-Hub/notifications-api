@@ -49,6 +49,7 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/modules/broadcasts"
 	"github.com/bengobox/notifications-api/internal/modules/credits"
+	"github.com/bengobox/notifications-api/internal/modules/deliverystatus"
 	"github.com/bengobox/notifications-api/internal/modules/engagement"
 	"github.com/bengobox/notifications-api/internal/modules/identity"
 	"github.com/bengobox/notifications-api/internal/modules/occasions"
@@ -116,6 +117,10 @@ func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.M
 		}
 		if outlet, _ := msg.Metadata[messaging.MetaOutletID].(string); outlet != "" {
 			meta[messaging.MetaOutletID] = outlet
+		}
+		// A bounce that comes back later is reported to the service the message was for.
+		if ref, ok := messaging.ReferenceOf(msg.Metadata); ok {
+			messaging.Correlate(meta, ref)
 		}
 		if len(meta) > 0 {
 			b.SetMetadata(meta)
@@ -356,6 +361,7 @@ func main() {
 				zap.String("template", msg.TemplateID),
 				zap.String("tenant_id", msg.TenantID),
 				zap.String("channel", msg.Channel))
+			publishDeliveryStatus(nc, msg, deliverystatus.Skipped, errors.New("this notice is switched off in the notification settings"), logg)
 			_ = m.Ack()
 			return
 		}
@@ -397,6 +403,7 @@ func main() {
 		rendered, renderErr := renderMessage(sendCtx, cfg, tpl, tr, &msg, logg)
 		if renderErr != nil {
 			logg.Error("template render failed, dropping", zap.String("template", msg.TemplateID), zap.Error(renderErr))
+			publishDeliveryStatus(nc, msg, deliverystatus.Failed, errors.New("the message could not be put together"), logg)
 			_ = m.Ack() // template errors are not transient
 			return
 		}
@@ -421,6 +428,7 @@ func main() {
 				recordDeliveryLog(ctx, client, &msg, logTenant, "skipped", deliveryPreview(&msg, rendered), deliverErr)
 			}
 			broadcasts.RecordOutcome(ctx, client, &msg, "skipped", deliverErr)
+			publishDeliveryStatus(nc, msg, deliverystatus.Skipped, deliverErr, logg)
 			logg.Info("message skipped (not delivered)",
 				zap.String("channel", msg.Channel),
 				zap.String("template", msg.TemplateID),
@@ -461,7 +469,7 @@ func main() {
 				)
 				recordDeliveryLog(ctx, client, &msg, logTenant, "failed", deliveryPreview(&msg, rendered), deliverErr)
 				broadcasts.RecordOutcome(ctx, client, &msg, "failed", deliverErr)
-				publishDeliveryStatus(nc, msg, "failed", deliverErr, logg)
+				publishDeliveryStatus(nc, msg, deliverystatus.Failed, deliverErr, logg)
 				engagementTracker.MessageFailed(msg, deliverErr)
 				channelHealth.Failed(msg.Channel, deliverErr.Error())
 				_ = m.Ack() // dead-letter: do not redeliver and hammer a blocked/rate-limited provider
@@ -474,7 +482,7 @@ func main() {
 
 		recordDeliveryLog(ctx, client, &msg, logTenant, "sent", deliveryPreview(&msg, rendered), nil)
 		broadcasts.RecordOutcome(ctx, client, &msg, "sent", nil)
-		publishDeliveryStatus(nc, msg, "sent", nil, logg)
+		publishDeliveryStatus(nc, msg, deliverystatus.Sent, nil, logg)
 		engagementTracker.MessageSent(ctx, msg)
 		channelHealth.Sent(msg.Channel)
 		logg.Info("message delivered",
@@ -635,6 +643,13 @@ func renderMessage(ctx context.Context, cfg *config.Config, tpl *templates.Loade
 		// Load tenant branding from DB
 		if t, err := tr.resolveWithBranding(ctx, msg.TenantID); err == nil {
 			templates.ApplyBranding(data, t.branding())
+			// An email the tenant itself writes shows the tenant as the sender (deliver reads msg.Data).
+			if own, _ := msg.Metadata[messaging.MetaSentByTenant].(bool); own && t.Name != "" {
+				if msg.Data == nil {
+					msg.Data = map[string]any{}
+				}
+				msg.Data["brand_name"] = t.Name
+			}
 			// The outlet's brand over the tenant's: what the outlet set wins, the rest inherits.
 			if o, ok := outletBrandFrom(ctx); ok {
 				templates.ApplyBranding(data, outletTemplateBranding(o))
@@ -896,6 +911,7 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 				zap.Int("skipped", len(invalid)), zap.String("template", msg.TemplateID))
 		}
 		var gated []string
+		privateLetter, _ := msg.Metadata[messaging.MetaPrivateLetter].(bool)
 		// Email-verification gate: drop recipients that ARE a known local user whose email
 		// is unverified — that address is either a placeholder (undeliverable) or one the
 		// user hasn't proven, and they are being pushed to verify at login. Addresses with
@@ -904,7 +920,8 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// A broadcast address auth-api already vouched for (it lists only verified addresses) is
 		// not second-guessed: our users table is a projection that can lag behind auth, and on
 		// 12 Dec 2026 it held back a Jamhuri greeting from an owner who had confirmed her email.
-		if authVerified, _ := msg.Metadata[broadcasts.MetaAddressVerified].(bool); !authVerified && !verificationExemptTemplate(msg.TemplateID) {
+		// A company's letter to its own staff goes to the address HR keeps (messaging.MetaPrivateLetter).
+		if authVerified, _ := msg.Metadata[broadcasts.MetaAddressVerified].(bool); !authVerified && !privateLetter && !verificationExemptTemplate(msg.TemplateID) {
 			if drop := unverifiedUserRecipients(ctx, dbPool, validTo); len(drop) > 0 {
 				kept := make([]string, 0, len(validTo))
 				for _, e := range validTo {
@@ -945,9 +962,10 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// its headers. Never applied to Locked-class templates (OTP/password-reset/welcome):
 		// those already exist specifically to carry a live credential/reset link, so copying
 		// them into a second, more broadly-accessible inbox would be a real security regression,
-		// not an oversight improvement.
+		// not an oversight improvement. Nor to a company's letters to its own people: a payslip is
+		// nobody else's business.
 		outboundBcc := msg.Bcc
-		if !preferences.IsLocked(msg.TemplateID) {
+		if !privateLetter && !preferences.IsLocked(msg.TemplateID) {
 			if ccEmail := platformCCEmail(ctx, dbPool); ccEmail != "" {
 				outboundBcc = append(append([]string{}, msg.Bcc...), ccEmail)
 			}

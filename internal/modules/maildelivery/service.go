@@ -17,8 +17,14 @@ const SuppressionTTL = 30 * 24 * time.Hour
 type Store interface {
 	// MarkBounced flags the email delivery log rows of one recipient as bounced. token is the request
 	// id carried in the Message-ID; when it is empty or matches nothing, the most recent sent email to
-	// that recipient inside the lookback window is flagged instead. It returns how many rows changed.
-	MarkBounced(ctx context.Context, token, recipient string) (int, error)
+	// that recipient inside the lookback window is flagged instead. It returns the rows it changed.
+	MarkBounced(ctx context.Context, token, recipient string) ([]Marked, error)
+}
+
+// Marked is a delivery log row that was flagged as bounced.
+type Marked struct {
+	TenantID, Template, RequestID, Recipient string
+	Metadata                                 map[string]any
 }
 
 // Suppressor stops further sends to an address.
@@ -35,12 +41,13 @@ type Result struct {
 type Service struct {
 	store    Store
 	suppress Suppressor
-	onBounce func(ctx context.Context, b Bounce)
+	onBounce func(ctx context.Context, b Bounce, rows []Marked)
 	log      *zap.Logger
 }
 
-// WithBounceHook runs hook for every recorded bounce (nurture engagement reporting, for one).
-func (s *Service) WithBounceHook(hook func(ctx context.Context, b Bounce)) *Service {
+// WithBounceHook runs hook for every bounce with the log rows it changed (engagement reporting, and
+// telling the service that asked for the email).
+func (s *Service) WithBounceHook(hook func(ctx context.Context, b Bounce, rows []Marked)) *Service {
 	s.onBounce = hook
 	return s
 }
@@ -59,21 +66,21 @@ func (s *Service) Handle(ctx context.Context, events []Event) Result {
 		if !ok {
 			continue
 		}
-		n, err := s.store.MarkBounced(ctx, b.Token, b.Recipient)
+		rows, err := s.store.MarkBounced(ctx, b.Token, b.Recipient)
 		if err != nil {
 			s.log.Warn("mail delivery: could not mark bounce", zap.String("event", e.ID), zap.Error(err))
 			continue
 		}
-		res.Bounced += n
+		res.Bounced += len(rows)
 		if s.onBounce != nil {
-			s.onBounce(ctx, b)
+			s.onBounce(ctx, b, rows)
 		}
 		if b.BadAddress && s.suppress != nil {
 			s.suppress(ctx, b.Recipient, SuppressionTTL)
 			res.Suppressed++
 		}
 		s.log.Info("mail delivery bounce",
-			zap.Int("rows", n), zap.Int("smtp_status", b.Status), zap.String("enhanced", b.Enhanced),
+			zap.Int("rows", len(rows)), zap.Int("smtp_status", b.Status), zap.String("enhanced", b.Enhanced),
 			zap.Bool("bad_address", b.BadAddress), zap.String("detail", b.Detail))
 	}
 	return res

@@ -390,7 +390,7 @@ server. Stalwart therefore posts a webhook when a delivery fails for good.
 ## Events
 
 - **Inbound subjects**: `notifications.events` containing messages from other services (`invoice.due`, `payment.success`)
-- **Outbound subjects**: `notifications.delivery.status` (final sent or failed outcome of a correlated message, see event-catalog.md)
+- **Outbound subjects**: `notifications.delivery.status` (final outcome of a correlated message: sent, failed, skipped or bounced, see event-catalog.md)
 - CloudEvents envelope example:
 
 ```jsonc

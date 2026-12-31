@@ -367,7 +367,8 @@ var Registry = []Type{
 
 	// ── Generic passthrough (ERP payslips/vouchers/HR mail and other raw branded
 	//    sends route through this shared template) ─────────────────────────────
-	{Key: "shared/generic_notification", Label: "Business emails (payslips, vouchers, HR & raw sends)", Group: "General", Class: ClassEssential},
+	{Key: "shared/generic_notification", Label: "Business emails (raw sends)", Group: "General", Class: ClassEssential},
+	{Key: "erp/letter", Label: "Payslips, vouchers and other letters from the ERP", Group: "HR & Payroll", Class: ClassEssential},
 }
 
 // registryByKey indexes Registry for lookups.

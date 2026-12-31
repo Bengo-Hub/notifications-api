@@ -34,9 +34,9 @@ func (m *memKeyConfig) Put(_ context.Context, key, value, _ string) error {
 
 type recordingStore struct{ calls int }
 
-func (r *recordingStore) MarkBounced(context.Context, string, string) (int, error) {
+func (r *recordingStore) MarkBounced(context.Context, string, string) ([]maildelivery.Marked, error) {
 	r.calls++
-	return 1, nil
+	return make([]maildelivery.Marked, 1), nil
 }
 
 func signBody(body, key string) string {

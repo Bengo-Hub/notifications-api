@@ -555,7 +555,15 @@ switch; optional here would default it off and drop every digest silently.
 - `erp.payroll.generated` - Send payslip notification
 - `erp.leave.approved` - Send leave approval
 - `erp.expense.approved` - Send expense approval
-- `erp.email.requested` - Render a named template (referenced via `template_id`)
+- `erp.email.requested` - A letter from a company to its people: payslips, vouchers, contracts
+  (31 December 2026, `internal/modules/events/erp_letter.go`, template `erp/letter`). `message` is the
+  text, an empty line starts a new paragraph; markup in it or in `html_message` is turned into text, so
+  no tag is ever shown. `data` is optional: `heading`, `greeting`, `facts` (`[{label, value}]`), `files`,
+  `closing`, `sign_name`, `sign_role`, `note`. Nothing is added to what the sender wrote.
+  `reference` (`{type, id}`) brings the outcome back on `notifications.delivery.status` with
+  `source_service` `erp`. The inbox shows the company as the sender. A letter is never copied to the
+  platform's oversight inbox, and it goes to the address HR keeps even when the person has not confirmed
+  it on their login. Keep attachments small: a message on the bus holds about 1 MB.
 - `erp.notification.requested` - A notice to one person: approvals, exits, grievances, leave
   decisions. It goes out with the template the ERP names, else the one called after
   `notification_type`, else `shared/generic_notification` (title, message, button). Only a template

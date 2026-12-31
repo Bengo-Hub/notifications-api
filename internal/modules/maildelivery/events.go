@@ -67,6 +67,14 @@ type Bounce struct {
 	BadAddress bool
 }
 
+// Reason says why the email came back in words for the sender, without the address in it.
+func (b Bounce) Reason() string {
+	if b.BadAddress {
+		return "the e-mail address does not exist"
+	}
+	return "the recipient's mail server refused the e-mail"
+}
+
 var enhancedCode = regexp.MustCompile(`\b[245]\.\d{1,3}\.\d{1,3}\b`)
 
 // BounceFrom classifies an event. It returns false for anything that is not a permanent failure.

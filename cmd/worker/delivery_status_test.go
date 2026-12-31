@@ -9,12 +9,12 @@ import (
 )
 
 func TestWithDeliveryCorrelation(t *testing.T) {
-	m := withDeliveryCorrelation(nil, "treasury", "invoice", "inv-1")
-	if m[metaSourceService] != "treasury" || m[metaReferenceType] != "invoice" || m[metaReferenceID] != "inv-1" {
+	m := messaging.Correlate(nil, messaging.Reference{Service: "treasury", Type: "invoice", ID: "inv-1"})
+	if m["source_service"] != "treasury" || m["reference_type"] != "invoice" || m["reference_id"] != "inv-1" {
 		t.Fatalf("meta = %v", m)
 	}
-	keep := withDeliveryCorrelation(map[string]any{"subject": "Invoice"}, "treasury", "invoice", "")
-	if _, tagged := keep[metaReferenceID]; tagged || keep["subject"] != "Invoice" {
+	keep := messaging.Correlate(map[string]any{"subject": "Invoice"}, messaging.Reference{Service: "treasury", Type: "invoice"})
+	if _, tagged := messaging.ReferenceOf(keep); tagged || keep["subject"] != "Invoice" {
 		t.Fatalf("an empty reference must not tag the message: %v", keep)
 	}
 	// Uncorrelated messages and a missing connection publish nothing (and do not panic).

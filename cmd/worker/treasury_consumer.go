@@ -525,7 +525,7 @@ func startTreasuryConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStream
 			if invoiceRef == "" {
 				invoiceRef = aggregateID
 			}
-			msg.Metadata = withDeliveryCorrelation(msg.Metadata, "treasury", "invoice", invoiceRef)
+			msg.Metadata = messaging.Correlate(msg.Metadata, messaging.Reference{Service: "treasury", Type: "invoice", ID: invoiceRef})
 		}
 
 		// Dunning fires up to 3 tiers for the same invoice — key each tier independently so a later

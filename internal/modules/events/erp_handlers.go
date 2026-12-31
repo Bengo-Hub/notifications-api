@@ -41,6 +41,8 @@ type erpEmailPayload struct {
 	BCC           []string        `json:"bcc"`
 	ReplyTo       *string         `json:"reply_to"`
 	Attachments   []erpAttachment `json:"attachments"`
+	Data          erpLetter       `json:"data"`
+	Reference     erpReference    `json:"reference"`
 }
 
 // erpNotificationPayload is the payload of an erp.notification.requested event.
@@ -159,9 +161,9 @@ func (s *Subscriber) handleERPEmailRequested(msg *nats.Msg) {
 		atts = append(atts, messaging.Attachment{Filename: a.Filename, ContentType: a.Mimetype, Content: raw})
 	}
 
-	if p.HTMLMessage != nil && *p.HTMLMessage != "" {
-		s.log.Warn("erp.email.requested: html_message ignored — pipeline renders plain message through generic template",
-			zap.String("tenant_id", env.TenantID))
+	html := ""
+	if p.HTMLMessage != nil {
+		html = *p.HTMLMessage
 	}
 	bcc := messaging.NormalizeRecipients(p.BCC, "email")
 	fromEmail := ""
@@ -176,7 +178,7 @@ func (s *Subscriber) handleERPEmailRequested(msg *nats.Msg) {
 	m := messaging.Message{
 		TenantID:    env.TenantID,
 		Channel:     "email",
-		TemplateID:  genericEmailTemplate,
+		TemplateID:  erpLetterTemplate,
 		SenderScope: messaging.SenderScopeTenant,
 		Target:      messaging.TargetStaff,
 		To:          to,
@@ -185,13 +187,10 @@ func (s *Subscriber) handleERPEmailRequested(msg *nats.Msg) {
 		From:        fromEmail,
 		ReplyTo:     replyTo,
 		Attachments: atts,
-		Data: map[string]any{
-			"title":   subject,
-			"message": p.Message,
-		},
-		Metadata: map[string]any{
-			"subject": subject,
-		},
+		Data:        letterData(subject, letterText(p.Message, html), p.Data),
+		Metadata: messaging.Correlate(map[string]any{
+			"subject": subject, messaging.MetaSentByTenant: true, messaging.MetaPrivateLetter: true,
+		}, messaging.Reference{Service: "erp", Type: p.Reference.Type, ID: p.Reference.ID}),
 		IdempotencyKey: erpIdempotencyKey("erp-email", env.ID, "email"),
 	}
 
@@ -299,7 +298,7 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 				Target:         messaging.TargetCustomer,
 				To:             recips,
 				Data:           data,
-				Metadata:       map[string]any{"subject": emailSubject},
+				Metadata:       map[string]any{"subject": emailSubject, messaging.MetaSentByTenant: true},
 				IdempotencyKey: erpIdempotencyKey("erp-notif", env.ID, "email"),
 			}
 			if err := s.publishMessage(m); err != nil {

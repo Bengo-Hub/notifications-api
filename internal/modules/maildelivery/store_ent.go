@@ -19,19 +19,22 @@ type EntStore struct{ client *ent.Client }
 func NewEntStore(client *ent.Client) *EntStore { return &EntStore{client: client} }
 
 // MarkBounced implements Store.
-func (s *EntStore) MarkBounced(ctx context.Context, token, recipient string) (int, error) {
+func (s *EntStore) MarkBounced(ctx context.Context, token, recipient string) ([]Marked, error) {
 	if token != "" {
-		n, err := s.client.DeliveryLog.Update().
+		rows, err := s.client.DeliveryLog.Query().
 			Where(
 				deliverylog.Channel("email"),
 				deliverylog.MessageID(token),
 				deliverylog.RecipientEqualFold(recipient),
-				deliverylog.StatusNEQ(StatusBounced),
 			).
-			SetStatus(StatusBounced).
-			Save(ctx)
-		if err != nil || n > 0 {
-			return n, err
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		// The mail server sends a batch again when it got no answer: a row that is flagged already is
+		// this same bounce, not one of another email.
+		if len(rows) > 0 {
+			return s.flag(ctx, rows)
 		}
 	}
 	row, err := s.client.DeliveryLog.Query().
@@ -44,10 +47,25 @@ func (s *EntStore) MarkBounced(ctx context.Context, token, recipient string) (in
 		Order(ent.Desc(deliverylog.FieldCreatedAt)).
 		First(ctx)
 	if ent.IsNotFound(err) {
-		return 0, nil
+		return nil, nil
 	}
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return 1, s.client.DeliveryLog.UpdateOneID(row.ID).SetStatus(StatusBounced).Exec(ctx)
+	return s.flag(ctx, []*ent.DeliveryLog{row})
+}
+
+// flag marks the rows that are not marked yet and returns those.
+func (s *EntStore) flag(ctx context.Context, rows []*ent.DeliveryLog) ([]Marked, error) {
+	var out []Marked
+	for _, r := range rows {
+		if r.Status == StatusBounced {
+			continue
+		}
+		if err := s.client.DeliveryLog.UpdateOneID(r.ID).SetStatus(StatusBounced).Exec(ctx); err != nil {
+			return out, err
+		}
+		out = append(out, Marked{TenantID: r.TenantID, Template: r.TemplateID, RequestID: r.MessageID, Recipient: r.Recipient, Metadata: r.Metadata})
+	}
+	return out, nil
 }
