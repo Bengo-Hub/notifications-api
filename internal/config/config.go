@@ -176,6 +176,11 @@ type ProviderConfig struct {
 	EmailMaxPerHour int  `envconfig:"PROVIDERS_EMAIL_MAX_PER_HOUR" default:"200"`
 	EmailBurst      int  `envconfig:"PROVIDERS_EMAIL_BURST" default:"25"`
 	EmailValidateMX bool `envconfig:"PROVIDERS_EMAIL_VALIDATE_MX" default:"true"`
+	// The pauses before an email the mail server turned down for now is tried again, twice in the
+	// first hour and then every few hours (RFC 5321 section 4.5.4.1). An empty value means one try
+	// only. Emails with a sign-in code have their own short list: a late code is worthless.
+	EmailRetryWaits     []time.Duration `envconfig:"PROVIDERS_EMAIL_RETRY_WAITS" default:"10m,30m,2h,3h,3h,3h"`
+	EmailCodeRetryWaits []time.Duration `envconfig:"PROVIDERS_EMAIL_CODE_RETRY_WAITS" default:"1m,3m"`
 }
 
 type TemplateConfig struct {

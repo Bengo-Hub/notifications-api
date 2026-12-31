@@ -138,9 +138,10 @@ func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.M
 // notification before dead-lettering it. One attempt only: the deliver() path
 // already falls back across providers (tenant SMTP -> platform SMTP) within that
 // single attempt, so a failure means every fallback option was already exhausted.
-// Redelivering would just hammer a rate-limited or blocked provider (e.g. Zoho
-// "550 5.4.6 Unusual sending activity detected"), making the block worse — so we
-// drop after one attempt rather than retrying the same failing send.
+// Redelivering would just hammer a blocked provider (e.g. Zoho "550 5.4.6 Unusual
+// sending activity detected"), making the block worse. The one exception is an email
+// refused only for now (SMTP 4yz, or no connection): it is put aside and tried again
+// after a pause (email_later.go).
 const maxDeliveryAttempts = 1
 
 // subscribeWithRetry attempts a JetStream subscription with exponential backoff.
@@ -320,6 +321,10 @@ func main() {
 	// Opt-outs (unsubscribes, STOP replies, bounces), shared by single marketing sends and broadcasts.
 	optOuts := suppression.NewService(client, keyProvider.Candidates(ctx)...)
 
+	// Emails the mail server turned down for now wait here for their next try.
+	later := newLaterMail(js, nc, cfg.Events, cfg.Providers.EmailRetryWaits, cfg.Providers.EmailCodeRetryWaits, logg.Named("later"))
+	later.start(ctx, js, cfg.Events.StreamName)
+
 	msgHandler := func(m *nats.Msg) {
 		var msg messaging.Message
 		if err := json.Unmarshal(m.Data, &msg); err != nil {
@@ -335,6 +340,12 @@ func main() {
 			if t, rErr := tr.resolve(ctx, gateTenant); rErr == nil {
 				gateTenant = t.ID.String()
 			}
+		}
+		// A platform mail (welcome, legal notice) names no tenant. The delivery log needs one, so
+		// those rows stand under the platform's own; before, they were lost without a word.
+		logTenant := gateTenant
+		if logTenant == "" {
+			logTenant = platformIDStr
 		}
 		// A WhatsApp wording of another notice (MetaPreferenceKey) also stops when that notice is
 		// switched off; its own row governs its channel.
@@ -365,7 +376,7 @@ func main() {
 			logg.Info("marketing message not sent to opted-out recipients",
 				zap.String("template", msg.TemplateID), zap.String("tenant_id", msg.TenantID),
 				zap.String("channel", msg.Channel), zap.Error(optErr))
-			recordDeliveryLog(ctx, client, &msg, gateTenant, "skipped", "", reason)
+			recordDeliveryLog(ctx, client, &msg, logTenant, "skipped", "", reason)
 			broadcasts.RecordOutcome(ctx, client, &msg, "skipped", reason)
 			_ = m.Ack()
 			return
@@ -407,7 +418,7 @@ func main() {
 			// so delivery_log (and anyone reading these logs) reported every one of these as
 			// successfully sent.
 			if !isUnpaidSkip(deliverErr) {
-				recordDeliveryLog(ctx, client, &msg, gateTenant, "skipped", deliveryPreview(&msg, rendered), deliverErr)
+				recordDeliveryLog(ctx, client, &msg, logTenant, "skipped", deliveryPreview(&msg, rendered), deliverErr)
 			}
 			broadcasts.RecordOutcome(ctx, client, &msg, "skipped", deliverErr)
 			logg.Info("message skipped (not delivered)",
@@ -427,6 +438,18 @@ func main() {
 				zap.Error(deliverErr),
 			)
 
+			if wait, ok := later.hold(ctx, msg, deliverErr); ok {
+				logg.Info("email put aside for another try",
+					zap.String("template", msg.TemplateID),
+					zap.String("request_id", msg.RequestID),
+					maskedTo(msg),
+					zap.Int("tries", mailTries(msg)+1),
+					zap.Duration("wait", wait),
+				)
+				_ = m.Ack()
+				return
+			}
+
 			if attempt >= maxDeliveryAttempts {
 				logg.Error("delivery failed, dropping (single-attempt policy; provider fallback already exhausted)",
 					zap.String("channel", msg.Channel),
@@ -436,7 +459,7 @@ func main() {
 					zap.Uint64("attempts", attempt),
 					zap.Error(deliverErr),
 				)
-				recordDeliveryLog(ctx, client, &msg, gateTenant, "failed", deliveryPreview(&msg, rendered), deliverErr)
+				recordDeliveryLog(ctx, client, &msg, logTenant, "failed", deliveryPreview(&msg, rendered), deliverErr)
 				broadcasts.RecordOutcome(ctx, client, &msg, "failed", deliverErr)
 				publishDeliveryStatus(nc, msg, "failed", deliverErr, logg)
 				engagementTracker.MessageFailed(msg, deliverErr)
@@ -449,7 +472,7 @@ func main() {
 			return
 		}
 
-		recordDeliveryLog(ctx, client, &msg, gateTenant, "sent", deliveryPreview(&msg, rendered), nil)
+		recordDeliveryLog(ctx, client, &msg, logTenant, "sent", deliveryPreview(&msg, rendered), nil)
 		broadcasts.RecordOutcome(ctx, client, &msg, "sent", nil)
 		publishDeliveryStatus(nc, msg, "sent", nil, logg)
 		engagementTracker.MessageSent(ctx, msg)
@@ -942,8 +965,14 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		ctx = withEmailThread(ctx, msg.Metadata)
 		// The outlet's own account, the business's, then the platform's: each is tried once, and the
 		// first failure is the one reported.
-		var firstErr error
+		var firstErr, laterErr error
 		bcc := outboundBcc
+		// The mail server allows 25 emails an hour from one domain to one address, so in a busy hour
+		// it turns our oversight copy down. The mail itself goes out all the same.
+		ctx = email.WithRefusedCopy(ctx, func(_ string, err error) {
+			logg.Info("hidden copy turned down by the mail server, the email went out without it",
+				zap.String("template", msg.TemplateID), zap.String("request_id", msg.RequestID), zap.Error(err))
+		})
 		for _, route := range openRoutes(emailRoutes(ctx, pm, providerTenantID, preferred), eg.ProviderCoolingDown) {
 			emailProv, err := pm.GetEmailProvider(route.ctx, route.tenantID, route.preferred)
 			if err == nil {
@@ -962,6 +991,9 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 			if firstErr == nil {
 				firstErr = err
 			}
+			if email.TryLater(err) {
+				laterErr = err
+			}
 			// A retry leaves out the platform's oversight copy, in case that address was refused.
 			bcc = msg.Bcc
 		}
@@ -969,6 +1001,11 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		// to a known-bad mailbox (protects sender reputation; not for 5.4.6 rate errors).
 		if isPermanentRecipientError(firstErr) && len(validTo) == 1 {
 			eg.Suppress(validTo[0], 30*24*time.Hour)
+		}
+		// The business's own account may fail for good (a wrong password) while the platform's
+		// account only asks for patience. Then the mail is worth another try.
+		if laterErr != nil && !email.TryLater(firstErr) {
+			return fmt.Errorf("%v; then: %w", firstErr, laterErr)
 		}
 		return firstErr
 

@@ -690,6 +690,27 @@ and the business's plan has no ticketing, marketflow-ai (`internal/support/route
 
 **Use Case**: Default email delivery through the platform or a tenant's own mail server.
 
+**Hidden copy**: every email to a customer or business carries a hidden copy to the platform inbox
+(`notifications.platform_cc_email`). Our mail server accepts 25 emails an hour from one sending domain to one
+address, its stock rule against floods, and that rule counts signed-in senders too
+(https://stalw.art/docs/mta/inbound/rate-limit/). A hidden copy the server turns down is left out and logged as
+"hidden copy turned down by the mail server"; the email itself goes out. Until 31 December 2026 the refused copy
+cancelled the whole email.
+
+**Refused for now**: an email the server turns down with a temporary code (4yz), or that finds no connection, is put
+aside and tried again. It waits on the subject `notifications.later.email` of the notifications stream (durable
+`notifications-email-later`), so a restart loses nothing, and passes every check again (opt-outs, preferences) when it
+is due. RFC 5321 section 4.5.4.1 asks for this queue, for a pause before each try and for configurable pauses:
+
+| Setting | Default | For |
+|---|---|---|
+| `PROVIDERS_EMAIL_RETRY_WAITS` | `10m,30m,2h,3h,3h,3h` | every email |
+| `PROVIDERS_EMAIL_CODE_RETRY_WAITS` | `1m,3m` | sign-in codes, password resets and address checks, which run out quickly |
+
+When the pauses are used up the email counts as failed. A final refusal (5yz) is never repeated. A broadcast keeps its
+own list of tries. The delivery log gets its row at the final outcome; emails of the platform itself, which name no
+business, are logged under the platform's tenant.
+
 #### Brevo
 
 **Configuration** (Tier 1): API key, stored encrypted; sender name and address per tenant (Tier 2).

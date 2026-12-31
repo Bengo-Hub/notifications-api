@@ -278,15 +278,26 @@ func (p *SMTPProvider) SendEmail(ctx context.Context, from string, to []string, 
 	if err := c.Mail(envelopeFrom); err != nil {
 		return fmt.Errorf("smtp mail from: %w", err)
 	}
-	// Build a fresh slice — append(to, cc...) can alias and mutate the caller's `to` backing array.
-	allRcpts := make([]string, 0, len(to)+len(cc)+len(bcc))
-	allRcpts = append(allRcpts, to...)
-	allRcpts = append(allRcpts, cc...)
-	allRcpts = append(allRcpts, bcc...) // Bcc: delivered via the SMTP envelope only; never written to visible headers
-	for _, rcpt := range allRcpts {
+	// Build a fresh slice: append(to, cc...) can alias and mutate the caller's `to` backing array.
+	shown := make([]string, 0, len(to)+len(cc))
+	shown = append(shown, to...)
+	shown = append(shown, cc...)
+	for _, rcpt := range shown {
 		if err := c.Rcpt(rcpt); err != nil {
 			return fmt.Errorf("smtp rcpt to: %w", err)
 		}
+	}
+	// Bcc goes out through the SMTP envelope only and is never written to visible headers. A copy
+	// the server turns down is left out; the mail still reaches the people it is for.
+	for _, rcpt := range bcc {
+		err := c.Rcpt(rcpt)
+		if err == nil {
+			continue
+		}
+		if !copyRefused(err) {
+			return fmt.Errorf("smtp rcpt to: %w", err)
+		}
+		reportRefusedCopy(ctx, rcpt, err)
 	}
 	w, err := c.Data()
 	if err != nil {
