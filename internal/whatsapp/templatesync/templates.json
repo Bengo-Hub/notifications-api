@@ -464,6 +464,38 @@
     "example": ["Brian", "Annual", "16 Sep", "20 Sep"]
   },
   {
+    "name": "hrm_approval_requested_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hrm/approval_requested.txt (params: name, what waits, company; button: the request in the ERP). Sent to the person who approves payroll, leave, overtime and the other ERP requests",
+    "body": "Hello {{1}},\n\n*{{2}}* at {{3}} is waiting for your approval.\n\nOpen it in the ERP to approve or reject it.",
+    "example": ["Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders"],
+    "buttons": [
+      {
+        "type": "URL",
+        "text": "Review Request",
+        "url": "https://erp.codevertexafrica.com/{{1}}",
+        "example": ["acme/approvals?request=3c9d1e7a"]
+      }
+    ]
+  },
+  {
+    "name": "hrm_approval_decided_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hrm/approval_decided.txt (params: name, what was decided, company, outcome approved or rejected; button: the request in the ERP). Sent to the person who asked",
+    "body": "Hello {{1}},\n\nYour request *{{2}}* at {{3}} was {{4}} by the person who reviewed it.\n\nOpen it in the ERP to see the details and any comment.",
+    "example": ["Brian", "Payroll Dec 2026, 14 payslips", "Acme Traders", "approved"],
+    "buttons": [
+      {
+        "type": "URL",
+        "text": "View Request",
+        "url": "https://erp.codevertexafrica.com/{{1}}",
+        "example": ["acme/approvals?request=3c9d1e7a"]
+      }
+    ]
+  },
+  {
     "name": "payroll_payslip_ready",
     "category": "UTILITY",
     "language": "en_US",

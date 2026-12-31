@@ -46,7 +46,9 @@ type erpEmailPayload struct {
 // erpNotificationPayload is the payload of an erp.notification.requested event.
 type erpNotificationPayload struct {
 	UserID           *string        `json:"user_id"`
+	Name             string         `json:"name"`
 	Email            *string        `json:"email"`
+	Phone            string         `json:"phone"`
 	Title            string         `json:"title"`
 	Message          string         `json:"message"`
 	NotificationType string         `json:"notification_type"`
@@ -215,10 +217,9 @@ func (s *Subscriber) handleERPEmailRequested(msg *nats.Msg) {
 // provided; otherwise the shared generic_notification template (title + message) is
 // used for email.
 //
-// Recipient resolution: email uses the payload `email`, push the devices of the user with that
-// email; in_app is acknowledged
-// but skipped (the delivery pipeline has no in_app provider); sms is skipped because
-// the payload carries no phone number and the SMS provider requires one. These gaps
+// Recipient resolution: email uses the payload `email`, WhatsApp the payload `phone`
+// (erp_whatsapp.go), push the devices of the user with that email; in_app is acknowledged
+// but skipped (the delivery pipeline has no in_app provider) and so is sms. These gaps
 // are logged, not silently ignored.
 func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 	var env erpEnvelope
@@ -254,6 +255,9 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 	data := map[string]any{
 		"title":   p.Title,
 		"message": p.Message,
+	}
+	if p.Name != "" {
+		data["name"] = p.Name
 	}
 	for k, v := range p.Data {
 		data[k] = v
@@ -341,10 +345,14 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 			}
 			published++
 
+		case "whatsapp":
+			if s.sendERPWhatsApp(tplCtx, env, p) {
+				published++
+			}
+
 		case "sms":
-			// The ERP notification payload has no phone number and the SMS provider
-			// requires E.164 recipients, so SMS cannot be delivered from this event.
-			s.log.Warn("erp.notification.requested: sms channel skipped — payload has no phone number",
+			// No ERP notice asks for SMS, and there is no SMS wording for one.
+			s.log.Warn("erp.notification.requested: sms channel skipped, no wording for it",
 				zap.String("tenant_id", env.TenantID), zap.String("event_id", env.ID))
 
 		case "in_app", "inapp":

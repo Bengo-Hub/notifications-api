@@ -12,11 +12,15 @@ import (
 	"github.com/bengobox/notifications-api/internal/platform/templates"
 )
 
+func templateConfig() config.TemplateConfig {
+	return config.TemplateConfig{Directory: filepath.Join("..", "..", "..", "templates")}
+}
+
 // The worker drops a message whose template has no file. On 31 December 2026 every ERP notice was
 // lost that way: it asked for "email/approval.requested", which exists nowhere.
 func TestERPNoticeAlwaysHasATemplate(t *testing.T) {
-	loader := templates.New(config.TemplateConfig{Directory: filepath.Join("..", "..", "..", "templates")})
-	s := (&Subscriber{log: zap.NewNop()}).WithTemplates(loader)
+	loader := templates.New(templateConfig())
+	s :=(&Subscriber{log: zap.NewNop()}).WithTemplates(loader)
 	named := func(id string) *string { return &id }
 	for _, c := range []struct {
 		explicit *string

@@ -1,0 +1,5 @@
+Hello {{ .name }},
+
+*{{ .reference }}* at {{ .company }} is waiting for your approval.
+
+Open it in the ERP to approve or reject it.

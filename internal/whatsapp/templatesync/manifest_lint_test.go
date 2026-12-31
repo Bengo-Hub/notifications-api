@@ -132,6 +132,7 @@ var buttonDomains = map[string]bool{
 	"https://logistics.codevertexafrica.com/":  true,
 	"https://codevertexafrica.com/":            true,
 	"https://projects.codevertexafrica.com/":   true,
+	"https://erp.codevertexafrica.com/":        true,
 	"https://ticketing.codevertexafrica.com/":  true,
 }
 

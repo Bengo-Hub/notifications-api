@@ -561,7 +561,11 @@ switch; optional here would default it off and drop every digest silently.
   `notification_type`, else `shared/generic_notification` (title, message, button). Only a template
   that exists is picked (`erpTemplate` in `internal/modules/events/erp_handlers.go`). Until 31 December
   2026 a notice without a template of its own was dropped by the worker with "template render failed"
-  and nobody got it.
+  and nobody got it. When `channels` has `whatsapp` and the payload a `phone`, an approval notice also
+  goes by WhatsApp (`erp_whatsapp.go`): `approval.requested` and `approval.step_approved` with
+  `hrm_approval_requested_v1_btn`, `approval.approved` and `approval.rejected` with
+  `hrm_approval_decided_v1_btn`. The company needs a WhatsApp plan or credits, and Meta has to have
+  approved the template on the number it sends from. Without either, only the e-mail goes.
 
 **Events Published**: None
 
