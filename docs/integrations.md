@@ -556,6 +556,12 @@ switch; optional here would default it off and drop every digest silently.
 - `erp.leave.approved` - Send leave approval
 - `erp.expense.approved` - Send expense approval
 - `erp.email.requested` - Render a named template (referenced via `template_id`)
+- `erp.notification.requested` - A notice to one person: approvals, exits, grievances, leave
+  decisions. It goes out with the template the ERP names, else the one called after
+  `notification_type`, else `shared/generic_notification` (title, message, button). Only a template
+  that exists is picked (`erpTemplate` in `internal/modules/events/erp_handlers.go`). Until 31 December
+  2026 a notice without a template of its own was dropped by the worker with "template render failed"
+  and nobody got it.
 
 **Events Published**: None
 

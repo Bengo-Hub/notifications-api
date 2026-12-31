@@ -45,6 +45,19 @@ type Subscriber struct {
 	escrow escrowAlerts
 	// qaSeen remembers handled project.qa.* event ids when there is no Redis (project_qa.go).
 	qaSeen qaSeen
+	// templates tells whether a template exists before a message asks for it (erpTemplate).
+	templates templateSource
+}
+
+// templateSource reads a template by its channel and id ("email/shared/generic_notification").
+type templateSource interface {
+	Get(ctx context.Context, id string) (string, error)
+}
+
+// WithTemplates lets notices use a template of their own when there is one.
+func (s *Subscriber) WithTemplates(t templateSource) *Subscriber {
+	s.templates = t
+	return s
 }
 
 // WithContacts sets the CRM contact resolver used for receipts of CRM-linked customers.

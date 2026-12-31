@@ -552,6 +552,7 @@ func New(ctx context.Context) (*App, error) {
 			WithAuthAPI(cfg.Services.AuthAPI).
 			WithInternalKey(cfg.Security.APIKey).
 			WithEntClient(entClient).
+			WithTemplates(templateLoader).
 			// Escrow shortfall alerts keep their one-per-incident state in Redis (nil: in process).
 			WithCache(redisClient).
 			// Receipt requests for CRM-linked customers carry only crm_contact_id.

@@ -273,6 +273,8 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 		emailSubject = "Notification"
 	}
 
+	tplCtx, cancelTpl := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelTpl()
 	published := 0
 	var publishErr error
 	for _, raw := range channels {
@@ -288,7 +290,7 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 			m := messaging.Message{
 				TenantID:       env.TenantID,
 				Channel:        "email",
-				TemplateID:     resolveTemplate(p.Templates.Email, p.NotificationType, "email", genericEmailTemplate),
+				TemplateID:     s.erpTemplate(tplCtx, p.Templates.Email, p.NotificationType, "email", genericEmailTemplate),
 				SenderScope:    messaging.SenderScopeTenant,
 				Target:         messaging.TargetCustomer,
 				To:             recips,
@@ -314,7 +316,7 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 					zap.String("tenant_id", env.TenantID), zap.String("event_id", env.ID), zap.Error(err))
 				continue
 			}
-			tmpl := resolveTemplate(p.Templates.Push, p.NotificationType, "push", "")
+			tmpl := s.erpTemplate(tplCtx, p.Templates.Push, p.NotificationType, "push", "")
 			if tmpl == "" {
 				s.log.Warn("erp.notification.requested: push channel has no template (no generic push template exists), skipping",
 					zap.String("tenant_id", env.TenantID))
@@ -371,15 +373,23 @@ func (s *Subscriber) handleERPNotificationRequested(msg *nats.Msg) {
 	_ = msg.Ack()
 }
 
-// resolveTemplate picks the template id for a channel: an explicit template wins,
-// then "<channel>/<notification_type>" if a notification_type is given, else the
-// supplied fallback (which may be "" when no generic template exists for the channel).
-func resolveTemplate(explicit *string, notificationType, channel, fallback string) string {
-	if explicit != nil && strings.TrimSpace(*explicit) != "" {
-		return strings.TrimSpace(*explicit)
+// erpTemplate picks the template of a notice: the one the ERP names, then the one called after the
+// kind of notice, else fallback ("" when the channel has none). Only a template that exists is
+// picked, because the worker drops a message whose template it cannot find.
+func (s *Subscriber) erpTemplate(ctx context.Context, explicit *string, notificationType, channel, fallback string) string {
+	ids := []string{notificationType}
+	if explicit != nil {
+		ids = []string{*explicit, notificationType}
 	}
-	if nt := strings.TrimSpace(notificationType); nt != "" {
-		return channel + "/" + nt
+	for _, id := range ids {
+		// The worker puts the channel in front of the id itself.
+		id = strings.TrimPrefix(strings.TrimSpace(id), channel+"/")
+		if id == "" || s.templates == nil {
+			continue
+		}
+		if _, err := s.templates.Get(ctx, channel+"/"+id); err == nil {
+			return id
+		}
 	}
 	return fallback
 }

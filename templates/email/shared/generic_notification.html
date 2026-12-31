@@ -1,5 +1,5 @@
 {{ define "content" }}
-  <p>Hello {{ .name }},</p>
+  <p>Hello{{ if .name }} {{ .name }}{{ end }},</p>
   {{ if .title }}
   <h2>{{ .title }}</h2>
   {{ end }}
