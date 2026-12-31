@@ -51,20 +51,28 @@ type Person struct {
 	// ConsentRecorded says when and how consent was given is on file. Contacts from before
 	// consent was recorded only get marketing when the sender attests they agreed.
 	ConsentRecorded bool
+	// EmailBasis and SMSBasis say why MarketFlow has the channel on or off: agreed, default (on
+	// because the person never turned it off), unrecorded, turned_off or not_agreed. "" when the
+	// source does not say.
+	EmailBasis string
+	SMSBasis   string
 	// Link is the person's own page for this broadcast (a customer's Year in Review), filled by
 	// the audience when it asked for one; the message uses it as {link}.
 	Link string
 }
 
 // marketingBlocked says why a person may not get marketing on a channel ("" when they may).
-func marketingBlocked(consent *bool, recorded, attested bool) string {
-	if consent == nil {
+func marketingBlocked(consent *bool, basis string, recorded, attested bool) string {
+	switch {
+	case consent == nil:
 		return "" // the source does not track consent (tenants, staff)
-	}
-	if !*consent {
+	case !*consent && basis == "not_agreed":
+		return "has not agreed to marketing"
+	case !*consent:
 		return "opted out of marketing"
-	}
-	if !recorded && !attested {
+	case basis == "agreed" || basis == "default":
+		return "" // MarketFlow owns the rule that marketing is on until the person turns it off
+	case !recorded && !attested:
 		return "no recorded marketing consent"
 	}
 	return ""

@@ -318,7 +318,7 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID, now time.Time, 
 	}
 	var out []View
 	for _, c := range catalog {
-		v := withGazetted(toView(c), fill)
+		v := withGazetted(catalogView(c, tenantID != nil), fill)
 		v.CatalogRowID = c.ID
 		if tenantID != nil {
 			on := v.Settings.DefaultOnForTenants() // the catalogue's Enabled is the platform's own send
@@ -512,21 +512,21 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 	}
 	for _, c := range catalog {
 		catalogByKey[c.Key] = c
-		add(toView(c), nil)
+		add(catalogView(c, false), nil)
 	}
 	useCases := map[uuid.UUID]string{}
 	for _, o := range tenantRows {
 		v := toView(o)
 		if c, ok := catalogByKey[o.Key]; ok {
-			base := toView(c)
-			own := v.Settings.Variants
+			base := catalogView(c, true)
+			general, own := base.Settings.Variants, v.Settings.Variants
 			base.Settings = mergeSettings(Settings{Variants: base.Settings.Variants, Channels: base.Settings.Channels, WhatsAppTemplate: base.Settings.WhatsAppTemplate}, v.Settings)
 			uc, seen := useCases[*o.TenantID]
 			if !seen {
 				uc = s.TenantUseCase(ctx, *o.TenantID)
 				useCases[*o.TenantID] = uc
 			}
-			base.Settings.Variants = tailorVariants(toView(c).Settings.Variants, own, uc, o.Key)
+			base.Settings.Variants = tailorVariants(general, own, uc, o.Key)
 			base.Settings.WhatsAppTemplate = TemplateFor(uc, base.Settings.WhatsAppTemplate)
 			// Keep the catalogue id: a tenant's customised occasion is the same occasion, and the
 			// one-broadcast-per-occasion-year guard keys on it. Using the tenant row's id here (as
@@ -569,7 +569,7 @@ func (s *Service) DueSoon(ctx context.Context, now time.Time, loc *time.Location
 			if has[t.ID.String()+"/"+c.Key] {
 				continue
 			}
-			v := toView(c)
+			v := catalogView(c, true)
 			v.Settings.Enabled = true
 			v.Settings.AutoSend = true
 			v.Settings.TenantDefaultOn = nil
@@ -602,6 +602,19 @@ func toView(o *ent.Occasion) View {
 		DurationDays: o.DurationDays, LeadDays: o.LeadDays, SendOffsetDays: o.SendOffsetDays,
 		Settings: settingsFromMap(o.Metadata),
 	}
+}
+
+// catalogView is a catalogue row as the platform uses it for its own greeting (tenant false) or as
+// tenants inherit it: the wording it stands for (baseVariants) and the matching WhatsApp template.
+func catalogView(o *ent.Occasion, tenant bool) View {
+	v := toView(o)
+	v.Settings.Variants = baseVariants(o.Key, v.Settings.Variants, tenant)
+	if tenant {
+		v.Settings.WhatsAppTemplate = generalTemplate(v.Settings.WhatsAppTemplate)
+	} else {
+		v.Settings.WhatsAppTemplate = TemplateFor(PlatformProfile, v.Settings.WhatsAppTemplate)
+	}
+	return v
 }
 
 func mergeSettings(base, own Settings) Settings {

@@ -355,6 +355,23 @@ func TestBuildMessagePersonalisesAndAddsOptOuts(t *testing.T) {
 	}
 }
 
+func TestOccurrenceNowCrossesTheYear(t *testing.T) {
+	loc := mustLoc("Africa/Nairobi")
+	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, loc) }
+	newYear := occasions.View{Rule: occasions.Rule{Type: occasions.RuleFixed, Month: 1, Day: 1}, LeadDays: 14, DurationDays: 1}
+	for _, c := range []struct{ today, want time.Time }{
+		{day(2026, 12, 31), day(2027, 1, 1)},
+		{day(2027, 1, 1), day(2027, 1, 1)},
+		{day(2026, 12, 1), time.Time{}}, // before the lead time of next year's
+		{day(2027, 1, 2), time.Time{}},
+	} {
+		got, err := occurrenceNow(newYear, c.today, loc)
+		if !got.Equal(c.want) || (err != nil) != c.want.IsZero() {
+			t.Errorf("on %s: %s, %v; want %s", c.today.Format("2006-01-02"), got, err, c.want)
+		}
+	}
+}
+
 func TestDraftIsCreatedOncePerOccasionYear(t *testing.T) {
 	client, _ := testDB(t)
 	ctx := context.Background()
@@ -429,6 +446,20 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 	ours, _ := occasions.PickVariant(occasions.ProfileVariants("fbo", "new_year"), 2027)
 	former := plan(before, strings.ReplaceAll(ours.Body, occasions.FBOTitle, "your Forever Business Owner"), "Jane Wanjiku", "occasion_fbo_new_year_v1")
 
+	// The platform's own greeting, planned with the general words and an earlier name.
+	general2027 := occasions.Variant{Subject: "A new year, and thanks from {sender_name}",
+		Body: "Dear {first_name}, a new year is a fresh start, and we are glad to start it with you. Happy New Year and all the best for {year}, from the team at {sender_name}."}
+	platform, err := client.Broadcast.Create().SetScope(entbroadcast.ScopePlatform).SetKind(entbroadcast.KindGreeting).
+		SetClass(entbroadcast.ClassMarketing).SetStatus(entbroadcast.StatusScheduled).SetTitle("New Year 2027").SetChannels([]string{"email", "whatsapp"}).
+		SetContent(contentMap(Content{Email: &EmailContent{Subject: general2027.Subject, Body: general2027.Body},
+			WhatsApp: &WhatsAppContent{Template: "occasion_new_year_v3", Params: []string{"first_name", "year", "sender_name"}}})).
+		SetAudience(map[string]any{"type": AudiencePlatformTenants}).SetSendAt(time.Now().Add(time.Hour)).SetOccasionID(general.ID).SetOccasionYear(2027).
+		SetMetadata(map[string]any{"generated": true, "occasion_key": "new_year", "sender_name": "An earlier name", "excluded": []any{"t1"}, "any_hour": true}).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toBusinesses, _ := occasions.PickVariant(occasions.ProfileVariants(occasions.PlatformProfile, "new_year"), 2027)
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"data":[{"people":["Jane Wanjiku"]}],"next":""}`))
 	}))
@@ -449,6 +480,12 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 		b = client.Broadcast.GetX(ctx, own)
 		if c := ContentOf(b); c.Email.Body != "My own words, {first_name}." || b.Metadata["sender_name"] != "Coach Jane" {
 			t.Fatalf("typed words changed: %+v %v", c.Email, b.Metadata)
+		}
+		// The platform's greeting speaks to businesses, and keeps who was left out and its hour.
+		p := client.Broadcast.GetX(ctx, platform.ID)
+		if c := ContentOf(p); c.Email.Body != toBusinesses.Body || c.WhatsApp.Template != "occasion_business_new_year_v1" ||
+			p.Metadata["sender_name"] == "An earlier name" || p.Metadata["excluded"] == nil || p.Metadata["any_hour"] != true || p.SendAt.Sub(*platform.SendAt).Abs() > time.Millisecond {
+			t.Fatalf("platform greeting: %+v %+v %v", c.Email, c.WhatsApp, p.Metadata)
 		}
 	}
 }

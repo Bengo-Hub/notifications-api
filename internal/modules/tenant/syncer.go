@@ -57,38 +57,58 @@ func (s *Syncer) SyncTenant(ctx context.Context, slug string) (uuid.UUID, error)
 	return id, refreshErr
 }
 
-// Complete reads from auth-api every active business that is missing here or was only ever seen in
-// an event, so none is left out of greetings or the shared WhatsApp number. It returns how many it
-// filled; one that fails is left for the next run.
+// Complete reads from auth-api every active business that is missing here, was only ever seen in an
+// event, or is not active here (it was approved or came back after we first read it), so none is
+// left out of greetings or the shared WhatsApp number. A business active here that auth-api no
+// longer lists is read again too, so one that closed gets no more greetings. It returns how many
+// it read; one that fails is left for the next run.
 func (s *Syncer) Complete(ctx context.Context, reach *Reach) (int, error) {
 	known, err := reach.Slugs(ctx)
 	if err != nil {
 		return 0, err
 	}
-	synced, err := s.client.Tenant.Query().Where(enttenant.LastSyncAtNotNil()).Select(enttenant.FieldSlug).Strings(ctx)
+	synced, err := s.client.Tenant.Query().Where(enttenant.LastSyncAtNotNil()).
+		Select(enttenant.FieldID, enttenant.FieldSlug, enttenant.FieldStatus).All(ctx)
 	if err != nil {
 		return 0, err
 	}
-	have := make(map[string]bool, len(synced))
-	for _, slug := range synced {
-		have[slug] = true
+	active := make(map[string]uuid.UUID, len(synced))
+	for _, t := range synced {
+		if t.Status == "active" {
+			active[t.Slug] = t.ID
+		}
 	}
-	filled := 0
+	read := 0
 	var failed error
+	count := func(err error) {
+		if err != nil {
+			failed = err
+			return
+		}
+		read++
+	}
 	for _, slug := range known {
-		if slug == "" || have[slug] {
+		if slug == "" {
+			continue
+		}
+		if _, ok := active[slug]; ok {
+			delete(active, slug)
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return filled, err
+			return read, err
 		}
-		if _, err := s.Refresh(ctx, slug); err != nil {
-			failed = err
-			continue
-		}
-		filled++
+		_, err := s.Refresh(ctx, slug)
+		count(err)
 	}
-	return filled, failed
+	for _, id := range active {
+		if err := ctx.Err(); err != nil {
+			return read, err
+		}
+		_, err := s.fetchByID(ctx, id)
+		count(err)
+	}
+	return read, failed
 }
 
 // Refresh always re-reads the tenant from auth-api and updates the local copy. SyncTenant only

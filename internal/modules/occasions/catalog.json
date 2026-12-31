@@ -39,19 +39,19 @@
     "whatsapp_template": "occasion_new_year_v2",
     "variants": [
       {
-        "subject": "Happy New Year from {sender_name}",
-        "body": "Dear {first_name}, thank you for being part of our year. We wish you good health, steady growth and many happy moments in {year}. Happy New Year from all of us at {sender_name}.",
-        "sms": "Dear {first_name}, happy New Year! Wishing you good health and steady growth in {year}. From all of us at {sender_name}."
+        "subject": "Happy New Year, {first_name}",
+        "body": "Dear {first_name}, happy New Year! Years go by quickly, and the people who walk with us make them count. Thank you for walking with us. We wish you good health, a peaceful home and many reasons to smile in {year}. With gratitude from all of us at {sender_name}.",
+        "sms": "Happy New Year {first_name}! Good health, a peaceful home and many reasons to smile in {year}. {sender_name}"
       },
       {
-        "subject": "Here is to {year}, {first_name}",
-        "body": "Dear {first_name}, as {year} begins, we are grateful for the trust you gave us last year. May the new year bring you peace and success. Happy New Year from {sender_name}.",
-        "sms": "Dear {first_name}, may {year} bring you peace and success. Happy New Year from {sender_name}."
+        "subject": "May {year} be kind to you, {first_name}",
+        "body": "Dear {first_name}, as {year} begins we are thinking of the people who gave us their trust, and you are one of them. Thank you. May this year be kind to you and to everybody you love. Happy New Year from all of us at {sender_name}.",
+        "sms": "{first_name}, may {year} be kind to you and everybody you love. Happy New Year from {sender_name}"
       },
       {
-        "subject": "A new year, and thanks from {sender_name}",
-        "body": "Dear {first_name}, a new year is a fresh start, and we are glad to start it with you. Happy New Year and all the best for {year}, from the team at {sender_name}.",
-        "sms": "Dear {first_name}, glad to start {year} with you. Happy New Year from the team at {sender_name}."
+        "subject": "A clean page, {first_name}. Happy New Year!",
+        "body": "Dear {first_name}, happy New Year! A new year is a clean page, and we are glad to start it with you. Thank you for your trust in the year we have just closed. May {year} bring you good health, steady progress and people who cheer for you. With gratitude from all of us at {sender_name}.",
+        "sms": "Happy New Year {first_name}! A clean page, good health and people who cheer for you in {year}. {sender_name}"
       }
     ]
   },

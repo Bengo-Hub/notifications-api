@@ -707,7 +707,7 @@ func (h *BroadcastHandler) WhatsAppTemplates(w http.ResponseWriter, r *http.Requ
 		Name   string   `json:"name"`
 		Params []string `json:"params"`
 	}
-	useCase := ""
+	useCase := occasions.PlatformProfile
 	if s, ok := h.sender(r); ok && s.TenantID != nil {
 		useCase = h.occasions.TenantUseCase(r.Context(), *s.TenantID)
 	}

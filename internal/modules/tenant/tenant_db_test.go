@@ -29,6 +29,9 @@ func fakeAuth(t *testing.T, tenants map[string]authAPITenantResponse, people map
 				if want := r.URL.Query().Get("tenant_ids"); want != "" && want != a.ID {
 					continue
 				}
+				if a.Status != "" && a.Status != "active" { // auth-api lists active businesses only
+					continue
+				}
 				row := reachRow{Slug: a.Slug}
 				if p := people[a.Slug]; p != "" {
 					row.People = []string{p}
@@ -86,6 +89,36 @@ func TestSyncerCompletesRowsMadeFromEvents(t *testing.T) {
 	}
 	if n, err := s.Complete(ctx, NewReach(url, "k")); err != nil || n != 0 {
 		t.Fatalf("second run filled %d, %v", n, err)
+	}
+}
+
+// A business first read before it was approved stayed "pending" here for good and never got a
+// greeting (Gram Auto Spares, New Year 2027); one that closed kept getting them.
+func TestSyncerFollowsAStatusChange(t *testing.T) {
+	db := testdb.Open(t).Client
+	ctx := context.Background()
+	approved, closed := uuid.New(), uuid.New()
+	tenants := map[string]authAPITenantResponse{
+		approved.String(): {ID: approved.String(), Slug: "sync-" + approved.String(), Name: "Approved since", Status: "active", UseCase: "retail"},
+		closed.String():   {ID: closed.String(), Slug: "sync-" + closed.String(), Name: "Closed since", Status: "suspended", UseCase: "retail"},
+	}
+	for id, status := range map[uuid.UUID]string{approved: "pending", closed: "active"} {
+		if err := db.Tenant.Create().SetID(id).SetSlug("sync-" + id.String()).SetName("Before").SetStatus(status).
+			SetSyncStatus("synced").SetLastSyncAt(time.Now()).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	url, _, _ := fakeAuth(t, tenants, nil)
+	if n, err := NewSyncer(db, url).Complete(ctx, NewReach(url, "k")); err != nil || n != 2 {
+		t.Fatalf("read %d, %v; want both", n, err)
+	}
+	for id, want := range map[uuid.UUID]string{approved: "active", closed: "suspended"} {
+		if row := db.Tenant.GetX(ctx, id); row.Status != want {
+			t.Errorf("%s is %s, want %s", row.Name, row.Status, want)
+		}
+	}
+	if n, err := NewSyncer(db, url).Complete(ctx, NewReach(url, "k")); err != nil || n != 0 {
+		t.Fatalf("second run read %d, %v", n, err)
 	}
 }
 

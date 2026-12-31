@@ -147,13 +147,13 @@
     "new_year": [
       {
         "subject": "Happy New Year, {first_name}",
-        "body": "Dear {first_name}, happy New Year. Thank you for celebrating your moments with us, and for every gift you gave or received through {sender_name}. Whatever {year} holds for you, a wedding, a new baby, a new home or a big birthday, we will be here to help the people who love you give the right gift.",
-        "sms": "Happy New Year, {first_name}. Thank you for celebrating with {sender_name}. Here is to the moments {year} brings you."
+        "body": "Dear {first_name}, happy New Year! Gifts are unwrapped in a minute, but the feeling of being remembered stays. Thank you for letting us be part of that with you. Whatever {year} brings, a wedding, a new baby, a new home or a birthday worth dancing for, we will be here to help the people who love you give what you truly need. With love from all of us at {sender_name}.",
+        "sms": "Happy New Year, {first_name}! May {year} bring you people who show up and moments worth keeping. With love, {sender_name}"
       },
       {
-        "subject": "To the celebrations ahead in {year}",
-        "body": "Dear {first_name}, a new year means new things to celebrate. When your next big moment comes, share one link and let family and friends give what you really need. Happy New Year from all of us at {sender_name}.",
-        "sms": "Dear {first_name}, here is to the celebrations ahead in {year}. Happy New Year from {sender_name}."
+        "subject": "To the people who show up for you, {first_name}",
+        "body": "Dear {first_name}, happy New Year! Behind every gift is somebody who stopped and thought of you. It is a privilege to help carry that love. Whatever {year} holds, the joyful days and the tender ones, may you be surrounded by people who show up for you. And when your next big moment comes, we will be right here. With love from all of us at {sender_name}. Heri ya Mwaka Mpya!",
+        "sms": "Happy New Year {first_name}! In {year}, may you be surrounded by people who show up for you. With love, {sender_name}"
       }
     ],
     "christmas": [
@@ -274,13 +274,13 @@
     "new_year": [
       {
         "subject": "Heri ya Mwaka Mpya, {first_name}",
-        "body": "Dear {first_name}, Heri ya Mwaka Mpya! A fresh year is a fresh table, and we are holding a seat for you. Whatever {year} brings, the big wins and the quiet Sundays, we hope you get to celebrate them with good food and the people who make you laugh. Thank you for being part of the {sender_name} family. We cannot wait to see you soon.",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! A fresh year is a fresh table, and we are holding a seat for you. Thank you for being part of the {sender_name} family. May {year} bring you good health, good food and the people who make you laugh until it hurts. Come as you are, stay as long as you like. We cannot wait to see you.",
         "sms": "Heri ya Mwaka Mpya {first_name}! To good food, good people and big wins in {year}. Your seat is waiting. {sender_name}"
       },
       {
-        "subject": "A seat for you in {year}, {first_name}",
-        "body": "Dear {first_name}, happy New Year! New goals, new plans, same good vibes. Whenever you want to mark a win, catch up with friends or simply treat yourself, our doors are open and the kitchen is warm. From all of us at {sender_name}, karibu {year}.",
-        "sms": "Happy New Year {first_name}! New goals, same good vibes. Whenever you need a treat in {year}, karibu sana. {sender_name}"
+        "subject": "Your seat in {year} is waiting, {first_name}",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Some of the best moments of a year happen around a table: the toast, the long story, the laugh nobody can explain later. Thank you for letting us be close to yours. Whatever {year} brings you, the big wins or the quiet Sundays, your seat is waiting and the kitchen is warm. With love from all of us at {sender_name}. Karibu sana!",
+        "sms": "Heri ya Mwaka Mpya {first_name}! Big wins or quiet Sundays, your seat is waiting in {year}. With love, {sender_name}"
       }
     ],
     "christmas": [
@@ -396,8 +396,13 @@
     "new_year": [
       {
         "subject": "Heri ya Mwaka Mpya, {first_name}",
-        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Thank you for trusting {sender_name} this past year. We hope {year} brings you good health, new wins and everything on your list. Whenever you need something, we will be right here, ready to help you find it.",
-        "sms": "Heri ya Mwaka Mpya {first_name}! Good health and new wins in {year}. We are here whenever you need us. {sender_name}"
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Trust is the best thing a customer can give a shop, and you gave us yours. Thank you. We wish you and your family good health, peace at home and small wins that add up to a great {year}. Whenever you need something, all of us at {sender_name} will be right here, ready to help you find it.",
+        "sms": "Heri ya Mwaka Mpya {first_name}! Thank you for your trust. Health, peace and new wins to you in {year}. {sender_name}"
+      },
+      {
+        "subject": "{first_name}, thank you. Heri ya Mwaka Mpya!",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Behind every order is a person, and we are grateful that you are one of ours. Thank you for trusting {sender_name}. May {year} bring you good health, good people around you and good news when you need it most. Whatever is on your list, we are right here to help you find it. Asante sana!",
+        "sms": "Heri ya Mwaka Mpya {first_name}! Good health, good people and good news to you in {year}. Asante sana! {sender_name}"
       }
     ],
     "christmas": [
@@ -440,6 +445,43 @@
         "subject": "Happy Father's Day, {first_name}",
         "body": "Dear {first_name}, happy Father's Day to you and to every dad, uncle and guka who shows up for the family. From all of us at {sender_name}.",
         "sms": "Happy Father's Day {first_name}! To every dad, uncle and guka who shows up for the family. {sender_name}"
+      }
+    ]
+  },
+  "library": {
+    "new_year": [
+      {
+        "subject": "A new chapter, {first_name}",
+        "body": "Dear {first_name}, happy New Year! Every year is a book nobody has read yet, and {year} has just been opened. Thank you for sharing the last one with us. May the new one bring you good health, good company and a story worth telling. Our doors are open, and there is a chair by the shelves for you. With warm wishes from all of us at {sender_name}.",
+        "sms": "Happy New Year {first_name}! {year} is a book nobody has read yet. May yours be a great story. {sender_name}"
+      },
+      {
+        "subject": "The first page of {year}, {first_name}",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Some books brighten an afternoon, and a few change a life. We hope {year} puts one of those in your hands. Thank you for reading, learning and growing with us. Come in soon: the first page of the year is blank, and the story is yours. With warm wishes from all of us at {sender_name}.",
+        "sms": "Heri ya Mwaka Mpya {first_name}! May {year} put a life-changing book in your hands. Karibu! {sender_name}"
+      }
+    ]
+  },
+  "axle_load_enforcement": {
+    "new_year": [
+      {
+        "subject": "Safe roads and a happy New Year, {first_name}",
+        "body": "Dear {first_name}, happy New Year! Thank you for every trip made safely and every load kept within the limit. It protects the roads we all share and the people waiting at home. May {year} bring you good health, clear roads and safe journeys. With best wishes from all of us at {sender_name}.",
+        "sms": "Happy New Year {first_name}! Good health, clear roads and safe journeys to you in {year}. {sender_name}"
+      }
+    ]
+  },
+  "platform": {
+    "new_year": [
+      {
+        "subject": "Happy New Year, {first_name}. You built something this year",
+        "body": "Dear {first_name}, happy New Year! Somewhere in the past year there was a hard day when you opened the doors anyway. That is what a business is made of, and we are proud to stand behind yours. May {year} bring you loyal customers, a strong team and time for the people you do it all for. From all of us at {sender_name}, Heri ya Mwaka Mpya!",
+        "sms": "Happy New Year {first_name}! You opened the doors on the hard days too. May {year} reward you. {sender_name}"
+      },
+      {
+        "subject": "For the days nobody saw, {first_name}. Happy New Year!",
+        "body": "Dear {first_name}, happy New Year! You opened early, closed late and kept going on the days nobody saw. Thank you for letting us build beside you. May {year} bring you loyal customers, peaceful nights and growth you can be proud of. We are with you every step of the way. From all of us at {sender_name}, Heri ya Mwaka Mpya!",
+        "sms": "Happy New Year {first_name}! For the days nobody saw: loyal customers and peaceful nights in {year}. {sender_name}"
       }
     ]
   }

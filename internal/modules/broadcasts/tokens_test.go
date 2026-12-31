@@ -91,18 +91,24 @@ func TestMarketingConsentRules(t *testing.T) {
 	cases := []struct {
 		name               string
 		consent            *bool
+		basis              string
 		recorded, attested bool
-		blocked            bool
+		want               string
 	}{
-		{"not tracked (tenants, staff)", nil, false, false, false},
-		{"opted in with a record", &yes, true, false, false},
-		{"opted in, older contact, no attestation", &yes, false, false, true},
-		{"opted in, older contact, sender attests", &yes, false, true, false},
-		{"opted out, even with an attestation", &no, true, true, true},
+		{"not tracked (tenants, staff)", nil, "", false, false, ""},
+		{"opted in with a record", &yes, "", true, false, ""},
+		{"opted in, older contact, no attestation", &yes, "", false, false, "no recorded marketing consent"},
+		{"opted in, older contact, sender attests", &yes, "", false, true, ""},
+		{"opted out, even with an attestation", &no, "", true, true, "opted out of marketing"},
+		{"on by default, never turned it off", &yes, "default", false, false, ""},
+		{"agreed", &yes, "agreed", false, false, ""},
+		{"default switched off, no record", &yes, "unrecorded", false, false, "no recorded marketing consent"},
+		{"turned it off, even with an attestation", &no, "turned_off", false, true, "opted out of marketing"},
+		{"never asked, default switched off", &no, "not_agreed", false, true, "has not agreed to marketing"},
 	}
 	for _, c := range cases {
-		if got := marketingBlocked(c.consent, c.recorded, c.attested) != ""; got != c.blocked {
-			t.Errorf("%s: blocked=%v, want %v", c.name, got, c.blocked)
+		if got := marketingBlocked(c.consent, c.basis, c.recorded, c.attested); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
 }

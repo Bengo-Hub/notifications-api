@@ -52,8 +52,18 @@ on that date. Add the next year's expected dates to the catalogue once a year.
 
 ## Wording
 
-- `profiles.json` holds wording per business type (`gift_registry`, `hospitality`, `retail`). A tenant's
-  own words win, then its business type's, then the catalogue's.
+- `profiles.json` holds wording per business type (`gift_registry`, `hospitality`, `retail`, `fbo`,
+  `library`, `axle_load_enforcement`). A tenant's own words win, then its business type's, then the
+  catalogue's.
+- `platform` in the same file is the platform's own greeting to the businesses it serves. Tenants never
+  inherit it, also when a platform admin saved the occasion with it shown.
+- Saving an occasion stores the wording the sender was shown. Such a copy is not the sender's own words:
+  a saved list equal to one we supply, or ever supplied, follows the current wording. `retired.json`
+  keeps the earlier lists. When you reword an occasion, move the list it had into that file. Until
+  31 December 2026 a saved copy froze the text, so three tenants never got newer greetings. The same
+  rule brings new wording to the catalogue rows, which are seeded once.
+- At start the worker refreshes every planned greeting that is not sent yet, the platform's included. A
+  broadcast somebody made by hand is never touched.
 - The hospitality wording no longer assumes past visits ("spending your evenings with us" is gone).
   Greetings are warmer, three to four sentences, with light Swahili touches (Heri ya Krismasi, Pasaka
   njema, karibu) and an honest soft invitation back. No discounts, deadlines or claims are invented.
@@ -63,6 +73,23 @@ on that date. Add the next year's expected dates to the catalogue once a year.
   and `occasion_birthday_v1` were added on 14 December 2026. Until Meta approves a v3, its sends fall
   back to the approved v2 (`providers/whatsapp/superseded.go`), so nothing is blocked while it is in
   review. Each template ends with plain text and carries a "Stop promotions" button.
+- New Year has a template per trade since 31 December 2026 (`occasion_hospitality_new_year_v1`,
+  `occasion_retail_new_year_v1`, `occasion_gift_registry_new_year_v1`) and one from the platform to
+  businesses (`occasion_business_new_year_v1`). They fall back to `occasion_new_year_v3` until approved.
+
+## Why a customer is left out (31 December 2026)
+
+Marketing is on for a customer until they turn it off. MarketFlow owns that rule (setting
+`contacts.marketing_default_on`) and says per channel why it is on or off in `consent_basis`:
+
+| `consent_basis` | Sent | Reason shown |
+|---|---|---|
+| `agreed`, `default` | yes | |
+| `unrecorded` (default switched off) | only when the sender attests they agreed | no recorded marketing consent |
+| `not_agreed` (default switched off) | no | has not agreed to marketing |
+| `turned_off` | no | opted out of marketing |
+
+Our own list of people who sent STOP or used an unsubscribe link is checked on top, at the send.
 
 ## Customer birthdays (14 December 2026)
 

@@ -97,24 +97,12 @@ func (e *Engine) upgradeTemplates(ctx context.Context) {
 		e.Log.Warn("template upgrade: query failed", zap.Error(err))
 		return
 	}
-	platformName := e.drafter().SenderName(ctx, nil)
 	for _, b := range open {
-		if generated, _ := b.Metadata["generated"].(bool); generated && b.TenantID != nil {
+		if generated, _ := b.Metadata["generated"].(bool); generated {
 			if err := e.refreshGreeting(ctx, b); err != nil {
 				e.Log.Warn("greeting not refreshed", zap.String("broadcast", b.ID.String()), zap.Error(err))
 			}
 			continue // refreshGreeting picks the current template too
-		}
-		// Generated platform drafts sign off with the platform's current name (a rename in
-		// auth-api reaches them); a name a sender typed is theirs to keep.
-		if generated, _ := b.Metadata["generated"].(bool); generated && b.TenantID == nil {
-			if cur, _ := b.Metadata["sender_name"].(string); cur != platformName {
-				meta := b.Metadata
-				meta["sender_name"] = platformName
-				if err := e.Client.Broadcast.UpdateOneID(b.ID).SetMetadata(meta).Exec(ctx); err != nil {
-					e.Log.Warn("sender name refresh failed", zap.String("broadcast", b.ID.String()), zap.Error(err))
-				}
-			}
 		}
 		c := ContentOf(b)
 		if c.WhatsApp == nil {
@@ -145,9 +133,9 @@ func (e *Engine) Start(ctx context.Context) {
 	go e.loop(ctx, "reaper", 5*time.Minute, func(ctx context.Context) { e.reapStale(ctx) })
 }
 
-// refreshGreeting brings a business's planned greeting up to date before it is sent: the wording
-// and WhatsApp template for its business type, and the name it signs as. Words or a name someone
-// typed are theirs to keep.
+// refreshGreeting brings a planned greeting up to date before it is sent, a business's or the
+// platform's own: the wording and WhatsApp template for its business type, and the name it signs
+// as. Words or a name someone typed are theirs to keep.
 func (e *Engine) refreshGreeting(ctx context.Context, b *ent.Broadcast) error {
 	key, _ := b.Metadata["occasion_key"].(string)
 	if key == "" || b.OccasionYear == nil {
@@ -176,20 +164,29 @@ func (e *Engine) refreshGreeting(ctx context.Context, b *ent.Broadcast) error {
 		}
 		meta["variant_index"] = idx
 	}
+	// The platform signs with its current name (a rename in auth-api reaches it); a business with
+	// the name it signs as, unless someone typed another.
+	useCase, stale := occasions.PlatformProfile, true
+	if b.TenantID != nil {
+		t, err := e.Client.Tenant.Get(ctx, *b.TenantID)
+		if err != nil {
+			return err
+		}
+		useCase, stale = "", meta["sender_name"] == t.Name
+		if t.UseCase != nil {
+			useCase = *t.UseCase
+		}
+	}
+	if stale {
+		meta["sender_name"] = e.drafter().SenderName(ctx, b.TenantID)
+	}
 	if c.WhatsApp != nil {
 		w := *c.WhatsApp
 		if next, ok := occasions.ReplacementTemplate(w.Template); ok {
 			w.Template = next
 		}
-		w.Template = occasions.TemplateFor(e.Occasions.TenantUseCase(ctx, *b.TenantID), w.Template)
+		w.Template = occasions.TemplateFor(useCase, w.Template)
 		c.WhatsApp = &w
-	}
-	t, err := e.Client.Tenant.Get(ctx, *b.TenantID)
-	if err != nil {
-		return err
-	}
-	if cur, _ := meta["sender_name"].(string); cur == t.Name {
-		meta["sender_name"] = e.drafter().SenderName(ctx, b.TenantID)
 	}
 	content := contentMap(c)
 	if reflect.DeepEqual(content, contentMap(ContentOf(b))) && meta["sender_name"] == b.Metadata["sender_name"] {

@@ -669,6 +669,42 @@
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
+    "name": "occasion_hospitality_new_year_v1",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, restaurants, cafes and hotels (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! Some of the best moments of a year happen around a table: the toast, the long story, the laugh nobody can explain later. Thank you for letting us be close to yours.\n\nWhatever {{2}} brings you, the big wins or the quiet Sundays, your seat is waiting and the kitchen is warm. With love from all of us at {{3}}. Karibu sana!",
+    "example": ["Wanjiku", "2027", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_retail_new_year_v1",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, shops (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! Behind every order is a person, and we are grateful that you are one of ours. Thank you for your trust.\n\nMay {{2}} bring you good health, good people around you and good news when you need it most. Whatever is on your list, all of us at {{3}} are right here to help you find it. Asante sana!",
+    "example": ["Wanjiku", "2027", "Alpha China Market"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_gift_registry_new_year_v1",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, gift registries (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy New Year! Behind every gift is somebody who stopped and thought of you. It is a privilege to help carry that love.\n\nWhatever {{2}} holds, the joyful days and the tender ones, may you be surrounded by people who show up for you. With love from all of us at {{3}}. Heri ya Mwaka Mpya!",
+    "example": ["Wanjiku", "2027", "Hadia"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_business_new_year_v1",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, the platform to the businesses it serves (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy New Year! You opened early, closed late and kept going on the days nobody saw. Thank you for letting us build beside you.\n\nMay {{2}} bring you loyal customers, peaceful nights and growth you can be proud of. We are with you every step of the way. From all of us at {{3}}, Heri ya Mwaka Mpya!",
+    "example": ["Wanjiku", "2027", "Codevertex Africa"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
     "name": "occasion_birthday_v1",
     "category": "MARKETING",
     "language": "en_US",

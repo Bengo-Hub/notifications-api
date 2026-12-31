@@ -98,14 +98,14 @@ func selectCandidates(b *ent.Broadcast, people []Person, channels []string, take
 		}
 		for _, ch := range personChannels(channels, email != "", len(phones) > 0) {
 			c := candidate{person: p, channel: ch, excluded: excluded[p.Key]}
-			consent := p.SMSConsent
+			consent, basis := p.SMSConsent, p.SMSBasis
 			if ch == "email" {
-				consent = p.EmailConsent
+				consent, basis = p.EmailConsent, p.EmailBasis
 				c.address, c.first, c.verified = email, emailFirst, emailVerified
 			} else {
 				c.address, c.first, c.backups = phones[0], phoneFirst, phones[1:]
 			}
-			if reason := marketingBlocked(consent, p.ConsentRecorded, attested); marketing && reason != "" {
+			if reason := marketingBlocked(consent, basis, p.ConsentRecorded, attested); marketing && reason != "" {
 				c.address, c.backups, c.reason = "", nil, reason
 			}
 			if c.address != "" {

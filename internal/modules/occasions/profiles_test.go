@@ -3,6 +3,7 @@ package occasions
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -78,6 +79,98 @@ func TestTailorVariants(t *testing.T) {
 	}
 }
 
+// retired.json holds whole lists for catalogue occasions, none of them still supplied.
+func TestRetiredWordingParses(t *testing.T) {
+	var retired map[string][][]Variant
+	if err := json.Unmarshal(retiredJSON, &retired); err != nil {
+		t.Fatalf("retired.json: %v", err)
+	}
+	for key, lists := range retired {
+		if len(catalogWording()[key]) == 0 {
+			t.Errorf("%s: not a catalogue occasion", key)
+		}
+		for i, vs := range lists {
+			if len(vs) == 0 || slices.Equal(vs, catalogWording()[key]) {
+				t.Errorf("%s[%d]: empty, or still the catalogue's wording", key, i)
+			}
+			for uc := range loadProfiles() {
+				if slices.Equal(vs, ProfileVariants(uc, key)) {
+					t.Errorf("%s[%d]: still the wording of %s", key, i, uc)
+				}
+			}
+		}
+	}
+}
+
+// Saving an occasion stores the wording shown, so a tenant that saved last month holds a copy of
+// wording since rewritten. It gets the new words; one typed line makes the list the tenant's own.
+func TestSavedCopyOfEarlierWordingIsUntouched(t *testing.T) {
+	general := catalogWording()["new_year"]
+	old := []Variant{{Subject: "Happy New Year from {sender_name}",
+		Body: "Dear {first_name}, happy New Year. Thank you for every meal, drink and evening you shared with us. We look forward to hosting you again in {year}."}}
+	for _, l := range suppliedWording()["new_year"] {
+		if l[0].Body == old[0].Body {
+			old = l
+		}
+	}
+	want := ProfileVariants("hospitality", "new_year")
+	if got := tailorVariants(general, old, "hospitality", "new_year"); !slices.Equal(got, want) {
+		t.Fatalf("a saved copy of earlier wording was kept: %+v", got)
+	}
+	if got := tailorVariants(general, old, "", "new_year"); !slices.Equal(got, general) {
+		t.Fatalf("without a business type the saved copy gives the general wording: %+v", got)
+	}
+	typed := slices.Clone(old)
+	typed[0].SMS = "See you soon, {first_name}!"
+	if got := tailorVariants(general, typed, "hospitality", "new_year"); !slices.Equal(got, typed) {
+		t.Fatalf("typed words were replaced: %+v", got)
+	}
+}
+
+// The platform greets businesses in its own words, and tenants never inherit those, even after a
+// platform admin saved the occasion with them shown.
+func TestPlatformWordingStaysThePlatforms(t *testing.T) {
+	platform, general := ProfileVariants(PlatformProfile, "new_year"), catalogWording()["new_year"]
+	for name, stored := range map[string][]Variant{"new row": nil, "seeded": general, "saved as shown": platform} {
+		if got := baseVariants("new_year", stored, false); !slices.Equal(got, platform) {
+			t.Errorf("%s: the platform sends %+v", name, got)
+		}
+		if got := baseVariants("new_year", stored, true); !slices.Equal(got, general) {
+			t.Errorf("%s: tenants inherit %+v", name, got)
+		}
+	}
+	mine := Variant{Subject: "s", Body: "An admin's own words, {first_name}.", SMS: "x"}
+	edited := append(slices.Clone(platform), mine)
+	if got := baseVariants("new_year", edited, false); !slices.Equal(got, edited) {
+		t.Errorf("the admin's list changed: %+v", got)
+	}
+	if got := baseVariants("new_year", edited, true); !slices.Equal(got, []Variant{mine}) {
+		t.Errorf("tenants inherit the greeting to businesses: %+v", got)
+	}
+	if got := generalTemplate(TemplateFor(PlatformProfile, "occasion_new_year_v3")); got != "occasion_new_year_v3" {
+		t.Errorf("tenants inherit %s", got)
+	}
+}
+
+// A New Year SMS with its opt-out line is one SMS (160 GSM characters) even for long names.
+func TestNewYearSMSIsOneMessage(t *testing.T) {
+	names := strings.NewReplacer("{first_name}", "Alexandria", "{sender_name}", "THE URBAN LOFT CAFE LIMITED", "{year}", "2027")
+	lists := map[string][]Variant{"catalogue": catalogWording()["new_year"]}
+	for uc := range loadProfiles() {
+		if uc != "fbo" { // one person's name, checked in TestFBOWordingIsOnePersonsVoice
+			lists[uc] = ProfileVariants(uc, "new_year")
+		}
+	}
+	for uc, vs := range lists {
+		for i, v := range vs {
+			s := names.Replace(v.SMS) + "\nReply STOP to opt out"
+			if len(s) > 160 || strings.ContainsFunc(s, func(r rune) bool { return r > 126 }) {
+				t.Errorf("%s[%d]: %d bytes, more than one plain SMS: %q", uc, i, len(s), s)
+			}
+		}
+	}
+}
+
 // A Forever distributor is one person: every greeting names them with their title, none speaks for
 // a team, and an SMS with its opt-out line is one SMS even for long names.
 func TestFBOWordingIsOnePersonsVoice(t *testing.T) {
@@ -117,8 +210,11 @@ func TestTemplateForAndOffered(t *testing.T) {
 	if got := TemplateFor("FBO", "occasion_new_year_v3"); got != "occasion_fbo_new_year_v2" {
 		t.Fatalf("fbo new year = %s", got)
 	}
-	if got := TemplateFor("retail", "occasion_new_year_v3"); got != "occasion_new_year_v3" {
+	if got := TemplateFor("retail", "occasion_new_year_v3"); got != "occasion_retail_new_year_v1" {
 		t.Fatalf("retail new year = %s", got)
+	}
+	if got := TemplateFor("library", "occasion_new_year_v3"); got != "occasion_new_year_v3" {
+		t.Fatalf("a type without its own template: %s", got)
 	}
 	if got := TemplateFor("fbo", ""); got != "" {
 		t.Fatalf("no template stays none, got %s", got)
@@ -136,6 +232,11 @@ func TestTemplateForAndOffered(t *testing.T) {
 		{"retail", "broadcast_update_v1", true},
 		{"retail", "occasion_new_year_v2", false},
 		{"", "broadcast_fbo_update_v2", false},
+		{"", "occasion_new_year_v3", true},
+		{"retail", "occasion_retail_new_year_v1", true},
+		{"retail", "occasion_business_new_year_v1", false},
+		{PlatformProfile, "occasion_business_new_year_v1", true},
+		{PlatformProfile, "occasion_new_year_v3", false},
 	} {
 		if got := TemplateOffered(c.useCase, c.name); got != c.want {
 			t.Errorf("%s offered %s = %v", c.useCase, c.name, got)

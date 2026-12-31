@@ -1,0 +1,308 @@
+{
+ "birthday": [
+  [
+   {
+    "subject": "Happy birthday, {first_name}!",
+    "body": "Dear {first_name}, happy birthday! It is {sender_name}, your Forever Business Owner, and I wanted to be among the first to celebrate you today. Thank you for trusting me with your Forever products. I wish you good health, good company and plenty of reasons to smile this year. Heri ya siku ya kuzaliwa, and enjoy your day.",
+    "sms": "Happy birthday {first_name}! Good health and many smiles this year. {sender_name}, your Forever Business Owner"
+   },
+   {
+    "subject": "A birthday wish for you, {first_name}",
+    "body": "Dear {first_name}, heri ya siku ya kuzaliwa! Looking after you means a lot to me, so today I simply want to say thank you and wish you well. May your day be full of laughter and the people you love. With warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Heri ya siku ya kuzaliwa {first_name}! Enjoy your day. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "christmas": [
+  [
+   {
+    "subject": "Merry Christmas from {sender_name}",
+    "body": "Dear {first_name}, merry Christmas. Thank you for spending your evenings with us this year. We wish you a festive season full of good food and good company.",
+    "sms": "Merry Christmas, {first_name}. Thank you for spending your evenings with us. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Merry Christmas from {sender_name}",
+    "body": "Dear {first_name}, merry Christmas! It is {sender_name}, your Forever Business Owner. Thank you for the trust you placed in me this year. I wish you and your family a season full of rest, laughter and good food. If you need anything over the holidays, just send me a message.",
+    "sms": "Merry Christmas {first_name}! Rest, laughter and good food to you and yours. {sender_name}, your Forever Business Owner"
+   },
+   {
+    "subject": "Warm Christmas wishes, {first_name}",
+    "body": "Dear {first_name}, heri ya Krismasi! Serving you has been one of the best parts of my year. May your home be full of warmth and the people you love. Happy holidays from {sender_name}, your Forever Business Owner.",
+    "sms": "Heri ya Krismasi {first_name}! Thank you for this year. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "customer_service_week": [
+  [
+   {
+    "subject": "Thank you, {first_name}",
+    "body": "Dear {first_name}, this Customer Service Week we want to thank you for choosing us. Every visit and every bit of feedback helps us serve you better. From the whole team at {sender_name}.",
+    "sms": "Dear {first_name}, thank you for every visit and every bit of feedback. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Thank you, {first_name}",
+    "body": "Dear {first_name}, it is Customer Service Week, and I want to say thank you. Every question you ask and every order you place helps me serve you better. If there is something I can do better for you, reply and tell me. With thanks from {sender_name}, your Forever Business Owner.",
+    "sms": "Thank you {first_name}! Tell me how I can serve you better. {sender_name}, your Forever Business Owner"
+   },
+   {
+    "subject": "You are why I do this, {first_name}",
+    "body": "Dear {first_name}, this Customer Service Week I am thinking of the people who make my work worth it, and you are one of them. Thank you for your trust. Happy Customer Service Week from {sender_name}, your Forever Business Owner.",
+    "sms": "{first_name}, thank you for your trust this Customer Service Week. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "easter": [
+  [
+   {
+    "subject": "Happy Easter, {first_name}",
+    "body": "Dear {first_name}, we wish you a peaceful Easter with the people you love. From all of us at {sender_name}.",
+    "sms": "A peaceful Easter to you and your family, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Easter from {sender_name}",
+    "body": "Dear {first_name}, happy Easter! It is {sender_name}, your Forever Business Owner. I wish you a peaceful break with the people you love, and I thank you for letting me look after you.",
+    "sms": "Happy Easter {first_name}! A peaceful break to you and your family. {sender_name}, your Forever Business Owner"
+   },
+   {
+    "subject": "Easter wishes, {first_name}",
+    "body": "Dear {first_name}, may this Easter bring you rest, hope and time with your family. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "{first_name}, may Easter bring you rest and hope. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "fathers_day": [
+  [
+   {
+    "subject": "Happy Father's Day, {first_name}",
+    "body": "Dear {first_name}, happy Father's Day to you and to the fathers in your life. From all of us at {sender_name}.",
+    "sms": "Happy Father's Day, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Father's Day from {sender_name}",
+    "body": "Dear {first_name}, happy Father's Day to you and to the fathers in your life. Thank you for all they do. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Father's Day to you and the fathers in your life, {first_name}. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "idd_ul_azha": [
+  [
+   {
+    "subject": "Eid Mubarak, {first_name}",
+    "body": "Dear {first_name}, Eid Mubarak. May this Idd-ul-Azha bring you and your family peace, joy and blessings. Warm wishes from {sender_name}.",
+    "sms": "Eid Mubarak, {first_name}. Warm wishes from {sender_name}."
+   }
+  ],
+  [
+   {
+    "subject": "Eid Mubarak from {sender_name}",
+    "body": "Dear {first_name}, Eid Mubarak. I wish you and your loved ones a blessed Idd-ul-Azha, full of peace and good company. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Eid Mubarak {first_name}! A blessed Idd-ul-Azha to you and yours. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "idd_ul_fitr": [
+  [
+   {
+    "subject": "Eid Mubarak, {first_name}",
+    "body": "Dear {first_name}, Eid Mubarak. May this Idd-ul-Fitr bring peace, joy and blessings to you and your family. Warm wishes from {sender_name}.",
+    "sms": "Eid Mubarak, {first_name}. Warm wishes from {sender_name}."
+   }
+  ],
+  [
+   {
+    "subject": "Eid Mubarak from {sender_name}",
+    "body": "Dear {first_name}, Eid Mubarak. May this Idd-ul-Fitr bring peace, joy and blessings to you and your family. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Eid Mubarak {first_name}! Peace and joy to you and your family. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "jamhuri_day": [
+  [
+   {
+    "subject": "Happy Jamhuri Day, {first_name}",
+    "body": "Dear {first_name}, happy Jamhuri Day. We celebrate Kenya's independence with you and wish you a relaxed holiday with good food and good company. From all of us at {sender_name}.",
+    "sms": "Happy Jamhuri Day, {first_name}. Enjoy the holiday. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Jamhuri Day, {first_name}",
+    "body": "Dear {first_name}, happy Jamhuri Day! I am proud to celebrate Kenya with you, and I thank you for your support this year. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Jamhuri Day {first_name}! Enjoy the holiday. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "labour_day": [
+  [
+   {
+    "subject": "Happy Labour Day, {first_name}",
+    "body": "Dear {first_name}, happy Labour Day. You have earned a good rest and a good meal today. From all of us at {sender_name}.",
+    "sms": "Happy Labour Day, {first_name}. Enjoy a well earned rest. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Labour Day, {first_name}",
+    "body": "Dear {first_name}, happy Labour Day! You work hard all year, so I hope today gives you a well earned rest. Take care of yourself. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Labour Day {first_name}! Enjoy a well earned rest. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "madaraka_day": [
+  [
+   {
+    "subject": "Happy Madaraka Day, {first_name}",
+    "body": "Dear {first_name}, happy Madaraka Day. Enjoy the holiday with family and friends. From all of us at {sender_name}.",
+    "sms": "Happy Madaraka Day, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Madaraka Day, {first_name}",
+    "body": "Dear {first_name}, happy Madaraka Day! I wish you a proud and restful holiday with your family. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Madaraka Day {first_name}! Enjoy the holiday. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "mashujaa_day": [
+  [
+   {
+    "subject": "Happy Mashujaa Day, {first_name}",
+    "body": "Dear {first_name}, happy Mashujaa Day. Today we honour Kenya's heroes. Enjoy the holiday with the people you love. From all of us at {sender_name}.",
+    "sms": "Happy Mashujaa Day, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Mashujaa Day, {first_name}",
+    "body": "Dear {first_name}, happy Mashujaa Day! Today is for Kenya's heroes, and for the everyday heroes who look after their families. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Mashujaa Day {first_name}! Enjoy the holiday. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "mazingira_day": [
+  [
+   {
+    "subject": "Happy Mazingira Day, {first_name}",
+    "body": "Dear {first_name}, happy Mazingira Day. Here is to a greener Kenya, from all of us at {sender_name}.",
+    "sms": "Happy Mazingira Day, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Mazingira Day, {first_name}",
+    "body": "Dear {first_name}, happy Mazingira Day! Here is to a greener Kenya, and to the small choices that protect it. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Mazingira Day {first_name}! Enjoy the holiday. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "mothers_day": [
+  [
+   {
+    "subject": "Happy Mother's Day, {first_name}",
+    "body": "Dear {first_name}, happy Mother's Day to you and to the mothers in your life. From all of us at {sender_name}.",
+    "sms": "Happy Mother's Day, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy Mother's Day from {sender_name}",
+    "body": "Dear {first_name}, happy Mother's Day to you and to the mothers in your life. Their care carries all of us. Warm wishes from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Mother's Day to you and the mothers in your life, {first_name}. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "new_year": [
+  [
+   {
+    "subject": "Happy New Year from {sender_name}",
+    "body": "Dear {first_name}, thank you for being part of our year. We wish you good health, steady growth and many happy moments in {year}. Happy New Year from all of us at {sender_name}.",
+    "sms": "Dear {first_name}, happy New Year! Wishing you good health and steady growth in {year}. From all of us at {sender_name}."
+   },
+   {
+    "subject": "Here is to {year}, {first_name}",
+    "body": "Dear {first_name}, as {year} begins, we are grateful for the trust you gave us last year. May the new year bring you peace and success. Happy New Year from {sender_name}.",
+    "sms": "Dear {first_name}, may {year} bring you peace and success. Happy New Year from {sender_name}."
+   },
+   {
+    "subject": "A new year, and thanks from {sender_name}",
+    "body": "Dear {first_name}, a new year is a fresh start, and we are glad to start it with you. Happy New Year and all the best for {year}, from the team at {sender_name}.",
+    "sms": "Dear {first_name}, glad to start {year} with you. Happy New Year from the team at {sender_name}."
+   }
+  ],
+  [
+   {
+    "subject": "Happy New Year, {first_name}",
+    "body": "Dear {first_name}, happy New Year. Thank you for celebrating your moments with us, and for every gift you gave or received through {sender_name}. Whatever {year} holds for you, a wedding, a new baby, a new home or a big birthday, we will be here to help the people who love you give the right gift.",
+    "sms": "Happy New Year, {first_name}. Thank you for celebrating with {sender_name}. Here is to the moments {year} brings you."
+   },
+   {
+    "subject": "To the celebrations ahead in {year}",
+    "body": "Dear {first_name}, a new year means new things to celebrate. When your next big moment comes, share one link and let family and friends give what you really need. Happy New Year from all of us at {sender_name}.",
+    "sms": "Dear {first_name}, here is to the celebrations ahead in {year}. Happy New Year from {sender_name}."
+   }
+  ],
+  [
+   {
+    "subject": "Happy New Year from {sender_name}",
+    "body": "Dear {first_name}, happy New Year. Thank you for every meal, drink and evening you shared with us. We look forward to hosting you again in {year}.",
+    "sms": "Happy New Year, {first_name}. Thank you for dining with us. We look forward to hosting you in {year}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Heri ya Mwaka Mpya, {first_name}",
+    "body": "Dear {first_name}, Heri ya Mwaka Mpya! A fresh year is a fresh table, and we are holding a seat for you. Whatever {year} brings, the big wins and the quiet Sundays, we hope you get to celebrate them with good food and the people who make you laugh. Thank you for being part of the {sender_name} family. We cannot wait to see you soon.",
+    "sms": "Heri ya Mwaka Mpya {first_name}! To good food, good people and big wins in {year}. Your seat is waiting. {sender_name}"
+   },
+   {
+    "subject": "A seat for you in {year}, {first_name}",
+    "body": "Dear {first_name}, happy New Year! New goals, new plans, same good vibes. Whenever you want to mark a win, catch up with friends or simply treat yourself, our doors are open and the kitchen is warm. From all of us at {sender_name}, karibu {year}.",
+    "sms": "Happy New Year {first_name}! New goals, same good vibes. Whenever you need a treat in {year}, karibu sana. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Heri ya Mwaka Mpya, {first_name}",
+    "body": "Dear {first_name}, Heri ya Mwaka Mpya! Thank you for trusting {sender_name} this past year. We hope {year} brings you good health, new wins and everything on your list. Whenever you need something, we will be right here, ready to help you find it.",
+    "sms": "Heri ya Mwaka Mpya {first_name}! Good health and new wins in {year}. We are here whenever you need us. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "Happy New Year from {sender_name}",
+    "body": "Dear {first_name}, happy New Year! It is {sender_name}, your Forever Business Owner. Thank you for every order and every question this past year. I wish you and your family good health, peace and plenty to celebrate in {year}. I am only a message away whenever you need your Forever products or advice on using them.",
+    "sms": "Happy New Year {first_name}! Good health and peace to you in {year}. {sender_name}, your Forever Business Owner"
+   },
+   {
+    "subject": "Here is to {year}, {first_name}",
+    "body": "Dear {first_name}, as {year} begins I want to thank you for trusting me with your Forever products. Looking after you is personal to me, and I look forward to doing it again this year. May the new year bring you good health and good news. Happy New Year from {sender_name}, your Forever Business Owner.",
+    "sms": "{first_name}, thank you for trusting me. May {year} bring you good health. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ],
+ "valentines_day": [
+  [
+   {
+    "subject": "Happy Valentine's Day, {first_name}",
+    "body": "Dear {first_name}, happy Valentine's Day. We hope you spend it with someone special. From all of us at {sender_name}.",
+    "sms": "Happy Valentine's Day, {first_name}. {sender_name}"
+   }
+  ],
+  [
+   {
+    "subject": "A little thank you from {sender_name}",
+    "body": "Dear {first_name}, happy Valentine's Day! I do not say it enough: I appreciate you. Do something kind for yourself today. With thanks from {sender_name}, your Forever Business Owner.",
+    "sms": "Happy Valentine's Day {first_name}! I appreciate you. {sender_name}, your Forever Business Owner"
+   }
+  ]
+ ]
+}

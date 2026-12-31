@@ -30,8 +30,9 @@ type Drafter struct {
 	Signer *tenant.Signer
 }
 
-// ErrNoOccurrence means the occasion has no date this year that is still ahead or under way.
-var ErrNoOccurrence = errors.New("this occasion has no upcoming date this year")
+// ErrNoOccurrence means the occasion has no date still ahead or under way this year, and next
+// year's is too far off to prepare.
+var ErrNoOccurrence = errors.New("this occasion has no date near enough to prepare")
 
 // Plan creates this year's broadcast for every enabled occasion whose send date is within its
 // lead time. The unique (sender, occasion, year) index makes it safe to run on every pod.
@@ -145,9 +146,9 @@ func (dr *Drafter) DraftNow(ctx context.Context, tenantID *uuid.UUID, key string
 		return nil, ErrNoOccurrence // birthdays go out on their own each day
 	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	start, err := v.Rule.DateIn(now.Year(), loc)
-	if err != nil || !today.Before(start.AddDate(0, 0, max(v.DurationDays, 1))) {
-		return nil, ErrNoOccurrence
+	start, err := occurrenceNow(v, today, loc)
+	if err != nil {
+		return nil, err
 	}
 	sendOn := v.SendDate(start)
 	if sendOn.Before(today) {
@@ -155,6 +156,20 @@ func (dr *Drafter) DraftNow(ctx context.Context, tenantID *uuid.UUID, key string
 	}
 	b, _, err := dr.Draft(ctx, occasions.Due{View: v, TenantID: tenantID, Start: start, SendOn: sendOn, Year: start.Year()}, loc)
 	return b, err
+}
+
+// occurrenceNow is the date DraftNow prepares: this year's until it is over, then next year's once
+// the planner would take it too, so New Year can be prepared in late December.
+func occurrenceNow(v occasions.View, today time.Time, loc *time.Location) (time.Time, error) {
+	start, err := v.Rule.DateIn(today.Year(), loc)
+	if err == nil && today.Before(start.AddDate(0, 0, max(v.DurationDays, 1))) {
+		return start, nil
+	}
+	start, err = v.Rule.NextOccurrence(today, loc)
+	if err != nil || v.SendDate(start).After(today.AddDate(0, 0, v.LeadDays)) {
+		return time.Time{}, ErrNoOccurrence
+	}
+	return start, nil
 }
 
 // Draft creates the broadcast for one occasion occurrence, or returns the one already made.
@@ -305,6 +320,11 @@ var OccasionTemplateParams = map[string][]string{
 	"occasion_new_year_v3":              {"first_name", "year", "sender_name"},
 	"occasion_birthday_v1":              {"first_name", "sender_name"},
 	"broadcast_update_v1":               {"first_name", "sender_name", "message"},
+	// One trade's own New Year words, and the platform's to businesses (occasions.TemplateFor).
+	"occasion_hospitality_new_year_v1":   {"first_name", "year", "sender_name"},
+	"occasion_retail_new_year_v1":        {"first_name", "year", "sender_name"},
+	"occasion_gift_registry_new_year_v1": {"first_name", "year", "sender_name"},
+	"occasion_business_new_year_v1":      {"first_name", "year", "sender_name"},
 	// In the voice of one Forever distributor (occasions.TemplateFor).
 	"occasion_fbo_new_year_v2":              {"first_name", "year", "sender_name"},
 	"occasion_fbo_christmas_v2":             {"first_name", "sender_name"},

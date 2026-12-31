@@ -35,6 +35,11 @@ var superseded = map[string]supersededTemplate{
 	// 14 December 2026: warmer occasion greetings for every business type; same parameters.
 	"occasion_christmas_v3": {old: "occasion_christmas_v2"},
 	"occasion_new_year_v3":  {old: "occasion_new_year_v2"},
+	// 31 December 2026: New Year in the words of each trade; same parameters as the general one.
+	"occasion_hospitality_new_year_v1":   {old: "occasion_new_year_v3"},
+	"occasion_retail_new_year_v1":        {old: "occasion_new_year_v3"},
+	"occasion_gift_registry_new_year_v1": {old: "occasion_new_year_v3"},
+	"occasion_business_new_year_v1":      {old: "occasion_new_year_v3"},
 	// 28 December 2026: the Forever distributors' new title (occasions.FBOTitle); same parameters.
 	"occasion_fbo_new_year_v2":              {old: "occasion_fbo_new_year_v1"},
 	"occasion_fbo_christmas_v2":             {old: "occasion_fbo_christmas_v1"},
