@@ -181,6 +181,9 @@ type ProviderConfig struct {
 	// only. Emails with a sign-in code have their own short list: a late code is worthless.
 	EmailRetryWaits     []time.Duration `envconfig:"PROVIDERS_EMAIL_RETRY_WAITS" default:"10m,30m,2h,3h,3h,3h"`
 	EmailCodeRetryWaits []time.Duration `envconfig:"PROVIDERS_EMAIL_CODE_RETRY_WAITS" default:"1m,3m"`
+	// EmailNoticeSpread is the time over which a notice to every user (new terms, new privacy policy)
+	// goes out, so sign-in codes and receipts are not held up behind it. "0s" sends all at once.
+	EmailNoticeSpread time.Duration `envconfig:"PROVIDERS_EMAIL_NOTICE_SPREAD" default:"1h"`
 }
 
 type TemplateConfig struct {

@@ -110,21 +110,34 @@ func (l *laterMail) hold(ctx context.Context, msg messaging.Message, reason erro
 	maps.Copy(meta, msg.Metadata)
 	meta[metaMailTries] = tries + 1
 	msg.Metadata = meta
-	data, err := json.Marshal(msg)
-	if err != nil {
-		l.log.Error("email could not be put aside", zap.String("request_id", msg.RequestID), zap.Error(err))
-		return 0, false
-	}
-	_, err = l.js.PublishMsg(&nats.Msg{
-		Subject: laterSubject,
-		Header:  nats.Header{laterDueKey: []string{l.now().Add(wait).UTC().Format(time.RFC3339)}},
-		Data:    data,
-	}, nats.Context(ctx))
-	if err != nil {
+	if err := l.putAside(ctx, msg, wait); err != nil {
 		l.log.Error("email could not be put aside", zap.String("request_id", msg.RequestID), zap.Error(err))
 		return 0, false
 	}
 	return wait, true
+}
+
+// spread queues one of many emails that go out together (a legal notice to every user) at a moment of
+// its own within the given time. The worker sends emails one after another, so 196 notices at once
+// held up every sign-in code behind them for a quarter of an hour (31 December 2026).
+func (l *laterMail) spread(ctx context.Context, msg messaging.Message, within time.Duration) error {
+	if within < time.Second {
+		return l.publish(ctx, msg)
+	}
+	return l.putAside(ctx, msg, time.Duration(rand.Int64N(int64(within))))
+}
+
+func (l *laterMail) putAside(ctx context.Context, msg messaging.Message, wait time.Duration) error {
+	data, err := json.Marshal(msg)
+	if err != nil {
+		return err
+	}
+	header := nats.Header{laterDueKey: []string{l.now().Add(wait).UTC().Format(time.RFC3339)}}
+	if id := messaging.MsgID(msg); id != "" {
+		header.Set(nats.MsgIdHdr, "later-"+id) // the stream drops a repeat, as in the normal queue
+	}
+	_, err = l.js.PublishMsg(&nats.Msg{Subject: laterSubject, Header: header, Data: data}, nats.Context(ctx))
+	return err
 }
 
 // laterMessage is the part of *nats.Msg that settles a waiting mail.

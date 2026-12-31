@@ -4,25 +4,25 @@ import "testing"
 
 func TestMsgIDSeparatesChannelsRecipientsAndData(t *testing.T) {
 	base := Message{IdempotencyKey: "treasury-invoice_sent-1", Channel: "email", TemplateID: "finance/invoice_sent", To: []string{"a@x.com"}, Data: map[string]any{"n": 1}}
-	if msgID(base) != msgID(base) {
+	if MsgID(base) != MsgID(base) {
 		t.Fatal("same message must give the same id")
 	}
 	other := base
 	other.Channel = "whatsapp"
-	if msgID(other) == msgID(base) {
+	if MsgID(other) == MsgID(base) {
 		t.Error("same key on another channel must not collide")
 	}
 	other = base
 	other.To = []string{"b@x.com"}
-	if msgID(other) == msgID(base) {
+	if MsgID(other) == MsgID(base) {
 		t.Error("same key to another recipient must not collide")
 	}
 	other = base
 	other.Data = map[string]any{"n": 2}
-	if msgID(other) == msgID(base) {
+	if MsgID(other) == MsgID(base) {
 		t.Error("same key with new data (an OTP resend) must not collide")
 	}
-	if msgID(Message{Channel: "email"}) != "" {
+	if MsgID(Message{Channel: "email"}) != "" {
 		t.Error("no key means no dedup id")
 	}
 }

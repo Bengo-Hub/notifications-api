@@ -18,8 +18,9 @@ import (
 // startLegalChangeNoticeConsumer emails a user about a material change to the Terms of Service or
 // the Privacy Policy (owner 2026-11-15). auth-api publishes one auth.legal.updated.notify event
 // per user when such a version is published from its dashboard; the idempotency key is per user
-// and version, so a repeated fan-out never mails anyone twice.
-func startLegalChangeNoticeConsumer(ctx context.Context, nc *nats.Conn, cfg *config.Config, logg *zap.Logger) {
+// and version, so a repeated fan-out never mails anyone twice. The emails go out spread over
+// PROVIDERS_EMAIL_NOTICE_SPREAD (email_later.go).
+func startLegalChangeNoticeConsumer(ctx context.Context, nc *nats.Conn, cfg *config.Config, later *laterMail, logg *zap.Logger) {
 	if nc == nil {
 		logg.Warn("skipping legal change notice consumer: NATS not available")
 		return
@@ -37,8 +38,12 @@ func startLegalChangeNoticeConsumer(ctx context.Context, nc *nats.Conn, cfg *con
 			logg.Warn("legal change notice: payload without an email, user or version")
 			return
 		}
-		if _, err := messaging.Publish(ctx, nc, cfg.Events, msg); err != nil {
-			logg.Error("legal change notice: failed to dispatch email", zap.Strings("to", msg.To), zap.Error(err))
+		err := later.spread(ctx, msg, cfg.Providers.EmailNoticeSpread)
+		if err != nil {
+			err = later.publish(ctx, msg) // better all at once than not at all
+		}
+		if err != nil {
+			logg.Error("legal change notice: failed to dispatch email", maskedTo(msg), zap.Error(err))
 		}
 	}
 	subscribeWithRetry(ctx, nil, logg, "auth legal change notice consumer", true, func() (*nats.Subscription, error) {

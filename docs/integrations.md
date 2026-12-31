@@ -710,6 +710,7 @@ is due. RFC 5321 section 4.5.4.1 asks for this queue, for a pause before each tr
 |---|---|---|
 | `PROVIDERS_EMAIL_RETRY_WAITS` | `10m,30m,2h,3h,3h,3h` | every email |
 | `PROVIDERS_EMAIL_CODE_RETRY_WAITS` | `1m,3m` | sign-in codes, password resets and address checks, which run out quickly |
+| `PROVIDERS_EMAIL_NOTICE_SPREAD` | `1h` | the time over which a notice to every user goes out, so codes and receipts are not held up behind it |
 
 When the pauses are used up the email counts as failed. A final refusal (5yz) is never repeated. A broadcast keeps its
 own list of tries. The delivery log gets its row at the final outcome; emails of the platform itself, which name no

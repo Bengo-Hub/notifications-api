@@ -158,6 +158,43 @@ func TestACodeIsNotSentLate(t *testing.T) {
 	}
 }
 
+func TestANoticeToEveryoneIsSpread(t *testing.T) {
+	at := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
+	js := &putAside{}
+	var sent []messaging.Message
+	l := testLater(js, &sent, at)
+	late := 0
+	for range 200 {
+		if err := l.spread(context.Background(), notice(), time.Hour); err != nil {
+			t.Fatal(err)
+		}
+		m := js.msgs[len(js.msgs)-1]
+		due, err := time.Parse(time.RFC3339, m.Header.Get(laterDueKey))
+		if err != nil || due.Before(at) || due.After(at.Add(time.Hour)) {
+			t.Fatalf("due %v, %v", due, err)
+		}
+		if due.After(at.Add(30 * time.Minute)) {
+			late++
+		}
+		if m.Header.Get(nats.MsgIdHdr) == "" {
+			t.Fatal("a repeated fan-out would mail twice")
+		}
+	}
+	if len(sent) != 0 || late < 50 || late > 150 {
+		t.Errorf("%d sent at once, %d of 200 in the second half hour", len(sent), late)
+	}
+	// None of its tries is used up by the wait.
+	var due settled
+	l.now = func() time.Time { return at.Add(time.Hour) }
+	l.bringBack(context.Background(), &due, js.msgs[0].Header.Get(laterDueKey), js.msgs[0].Data)
+	if len(sent) != 1 || mailTries(sent[0]) != 0 {
+		t.Fatalf("sent %d, tries used %v", len(sent), sent)
+	}
+	if err := l.spread(context.Background(), notice(), 0); err != nil || len(sent) != 2 {
+		t.Errorf("without a spread it goes out at once: %v, sent %d", err, len(sent))
+	}
+}
+
 // Against a real NATS server (MF_TEST_NATS_URL): a mail put aside comes back once, when it is due.
 func TestWaitingMailThroughNATS(t *testing.T) {
 	url := os.Getenv("MF_TEST_NATS_URL")

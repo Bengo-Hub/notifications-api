@@ -43,11 +43,11 @@ func ensureStream(js nats.JetStreamContext, streamName, subject string) error {
 // creates) the stream once instead of a StreamInfo round trip before every message.
 var streamReady sync.Map
 
-// msgID is the JetStream dedup id for a message: its idempotency key plus channel and recipients.
+// MsgID is the JetStream dedup id for a message: its idempotency key plus channel and recipients.
 // Producers reuse one key across channels and recipients of the same event (for example
 // "treasury-<event>-<id>" sent by email and WhatsApp), so the key alone would drop real messages;
 // only an identical message to the same recipients on the same channel is a duplicate.
-func msgID(msg Message) string {
+func MsgID(msg Message) string {
 	if msg.IdempotencyKey == "" {
 		return ""
 	}
@@ -65,7 +65,7 @@ func msgID(msg Message) string {
 }
 
 // Publish enqueues a message to NATS JetStream for asynchronous processing. A message with an
-// IdempotencyKey carries msgID as Nats-Msg-Id, so JetStream drops a duplicate publish of the same
+// IdempotencyKey carries MsgID as Nats-Msg-Id, so JetStream drops a duplicate publish of the same
 // message inside the stream's duplicate window (a retried request or a re-run batch).
 //
 // A message the channel gate blocks (a paid channel the sender has no plan or credit for) is
@@ -99,7 +99,7 @@ func Publish(ctx context.Context, nc *nats.Conn, cfg config.EventsConfig, msg Me
 		return "", fmt.Errorf("marshal message: %w", err)
 	}
 	header := nats.Header{"Content-Type": []string{"application/json"}}
-	if id := msgID(msg); id != "" {
+	if id := MsgID(msg); id != "" {
 		header.Set(nats.MsgIdHdr, id)
 	}
 	ack, err := js.PublishMsg(&nats.Msg{
