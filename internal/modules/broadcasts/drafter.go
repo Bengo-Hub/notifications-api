@@ -189,6 +189,10 @@ func (dr *Drafter) Draft(ctx context.Context, d occasions.Due, loc *time.Locatio
 	meta["occasion_key"] = d.View.Key
 	meta["occasion_name"] = d.View.Name
 	meta["generated"] = true
+	// The occasion's own hour, not the draft's time: one drafted late in the evening still waits.
+	if hm, err := time.Parse("15:04", d.View.Settings.SendTime); err == nil && !daytimeHour(meta, hm.Hour()) {
+		meta[metaChosenHour] = true
+	}
 	c := dr.Client.Broadcast.Create().
 		SetScope(scope).SetKind(entbroadcast.KindGreeting).SetClass(entbroadcast.ClassMarketing).
 		SetStatus(status).SetTitle(in.Title).SetChannels(in.Channels).SetContent(contentMap(in.Content)).

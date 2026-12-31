@@ -65,6 +65,7 @@ func (h *BroadcastHandler) RegisterRoutes(r chi.Router, approve func(http.Handle
 	r.Put("/broadcasts/{id}/exclusions", h.Exclusions)
 	r.Post("/broadcasts/{id}/{action:submit|pause|resume|cancel}", h.Act)
 	r.With(approve).Post("/broadcasts/{id}/{action:approve|reject}", h.Act)
+	r.With(approve).Post("/broadcasts/{id}/reschedule", h.Reschedule)
 
 	r.Get("/occasions", h.ListOccasions)
 	r.Put("/occasions/{key}", h.SaveOccasion)
@@ -75,11 +76,11 @@ func (h *BroadcastHandler) RegisterRoutes(r chi.Router, approve func(http.Handle
 // s2sBroadcastRequest is a broadcast a sibling service hands over (MarketFlow campaigns). It
 // enters the sending tenant's approval queue like one written in notifications-ui.
 type s2sBroadcastRequest struct {
-	TenantID    string           `json:"tenant_id"`
-	RequestedBy string           `json:"requested_by"`
-	Source      string           `json:"source"`      // e.g. "marketflow"
-	SourceRef   string           `json:"source_ref"`  // e.g. the campaign id
-	Submit      bool             `json:"submit"`      // straight to the approval queue
+	TenantID    string `json:"tenant_id"`
+	RequestedBy string `json:"requested_by"`
+	Source      string `json:"source"`     // e.g. "marketflow"
+	SourceRef   string `json:"source_ref"` // e.g. the campaign id
+	Submit      bool   `json:"submit"`     // straight to the approval queue
 	// Approve schedules the broadcast at once. For service notices a sibling service has already
 	// approved under its own permission (a Maskani estate notice is sent by someone holding
 	// notices.manage); marketing must not set it and stays in the tenant's approval queue.
@@ -384,6 +385,43 @@ func (h *BroadcastHandler) Act(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, viewBroadcast(b))
+}
+
+// Reschedule godoc
+// @Summary Move an approved broadcast that has not started to another time
+// @Description Marketing goes out between 08:00 and 20:00 the sender's time. A greeting may take another hour with any_hour.
+// @Tags Broadcasts
+// @Accept json
+// @Produce json
+// @Param id path string true "Broadcast ID"
+// @Param body body rescheduleRequest true "New time"
+// @Success 200 {object} map[string]any
+// @Router /broadcasts/{id}/reschedule [post]
+func (h *BroadcastHandler) Reschedule(w http.ResponseWriter, r *http.Request) {
+	s, ok := h.senderOr400(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var body rescheduleRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.SendAt.IsZero() {
+		jsonError(w, http.StatusBadRequest, "send_at is required, for example 2027-01-01T00:00:00+03:00")
+		return
+	}
+	b, err := h.svc.Reschedule(r.Context(), id, body.SendAt, body.AnyHour, s)
+	if h.writeErr(w, err, "reschedule broadcast") {
+		return
+	}
+	respondJSON(w, http.StatusOK, viewBroadcast(b))
+}
+
+type rescheduleRequest struct {
+	SendAt  time.Time `json:"send_at"`
+	AnyHour bool      `json:"any_hour"` // greetings only: send at this hour of the night too
 }
 
 // recipientView is one recipient as lists show it: the address masked.

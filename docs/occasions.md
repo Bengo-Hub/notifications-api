@@ -18,7 +18,18 @@ sent.
 - Existing catalogue rows get the flag once at startup (`backfillTenantDefaults`), only when the key
   has never been set.
 - Sends still pass the per channel credit gate (`credits/send_gate.go`) and plan limits, and
-  marketing sends keep the daytime window. A tenant without WhatsApp credits still sends by email.
+  marketing sends keep the daytime window (08:00 to 20:00 the sender's time). A tenant without WhatsApp
+  credits still sends by email.
+
+## Another send time (31 December 2026)
+
+- `POST /broadcasts/{id}/reschedule` (permission: approve) with `{"send_at": "2027-01-01T00:00:00+03:00",
+  "any_hour": true}` moves a message that is scheduled and has not started. The planner does not draft it
+  again.
+- `any_hour` lets a greeting go out at night. It holds for two hours from the send time, and what is left
+  waits for 08:00. Offers and other marketing stay in the daytime window and a night time is refused.
+- An occasion whose `send_time` lies outside the daytime gets the same treatment when the planner drafts
+  it. Until this date such a greeting waited for 08:00 without a word.
 
 ## Who a greeting reaches (15 December 2026)
 

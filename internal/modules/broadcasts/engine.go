@@ -225,7 +225,7 @@ func (e *Engine) materialiseDue(ctx context.Context) {
 	now := time.Now()
 	due, err := e.Client.Broadcast.Query().
 		Where(entbroadcast.StatusIn(entbroadcast.StatusScheduled, entbroadcast.StatusSending), entbroadcast.SendAtLTE(now)).
-		Order(ent.Asc(entbroadcast.FieldSendAt)).Limit(20).All(ctx)
+		Order(ent.Asc(entbroadcast.FieldSendAt)).Limit(200).All(ctx)
 	if err != nil {
 		e.Log.Warn("materialiser: due query failed", zap.Error(err))
 		return
@@ -804,13 +804,25 @@ func (e *Engine) reapStale(ctx context.Context) {
 		SetStatus(entrecipient.StatusFailed).SetError("no result from the sender after several tries").Save(ctx)
 }
 
-// inSendWindow keeps marketing sends to daytime in the sender's timezone (default 08:00-20:00).
+// inSendWindow keeps marketing sends to daytime in the sender's timezone (default 08:00-20:00). A
+// greeting somebody timed for another hour also goes in the two hours after that time; what is
+// left by then waits for the morning.
 func inSendWindow(b *ent.Broadcast, now time.Time) bool {
+	if chosen, _ := b.Metadata[metaChosenHour].(bool); chosen && b.SendAt != nil &&
+		!now.Before(*b.SendAt) && now.Before(b.SendAt.Add(chosenHourFor)) {
+		return true
+	}
+	return inDaytime(b, now)
+}
+
+func inDaytime(b *ent.Broadcast, at time.Time) bool {
 	tz, _ := b.Metadata["timezone"].(string)
-	loc := mustLoc(tz)
-	h := now.In(loc).Hour()
+	return daytimeHour(b.Metadata, at.In(mustLoc(tz)).Hour())
+}
+
+func daytimeHour(meta map[string]any, h int) bool {
 	from, to := defaultWindowFrom, defaultWindowTo
-	if w, ok := b.Metadata["send_window"].(map[string]any); ok {
+	if w, ok := meta["send_window"].(map[string]any); ok {
 		if f, ok := w["from"].(float64); ok {
 			from = int(f)
 		}
