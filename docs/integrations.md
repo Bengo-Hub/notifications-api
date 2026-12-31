@@ -648,6 +648,16 @@ and the business's plan has no ticketing, marketflow-ai (`internal/support/route
 - Nothing changed in notifications-api for this. The template name is a MarketFlow setting, so a
   dedicated UTILITY template can replace it later without a code change here.
 
+**Chats with Vera, sent to the business (marketflow-worker, redesigned 31 December 2026).** The
+summary of a finished chat and the alert for a visitor who waits for an answer both use the email
+template `leads/chat_summary`. The data is `title`, `intro`, `footer` and `chats`: per chat the name,
+the status label (`status_kind` `lead`, `known` or `none` picks its colour), phone, WhatsApp link and
+email, `todo` (the box "Do this first"), `note`, and `messages` with the hour and lines of text and
+links. `cmd/worker/testdata/chat_mail.json` is an example. It is a copy of the file marketflow-api
+holds to its own code, so a renamed field fails a test on one side. I use table cells for the boxes
+because Outlook on Windows ignores rounded corners and line-break styles (caniemail.com, data of
+16 September 2026), and the worker keeps one mail under Gmail's limit of about 102 KB.
+
 **Added 12 November 2026** (hadia-api 41ae1d7):
 - `hadia.payout.number_needed`: a registry closed at expiry with money still owed and no verified
   payout number. The owner gets `hadia/payout_number_needed` (email, essential) and

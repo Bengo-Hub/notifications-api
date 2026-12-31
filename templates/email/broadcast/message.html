@@ -1,6 +1,6 @@
 {{ define "content" }}
   {{ range .paragraphs }}
-  <p style="margin:0 0 14px 0;line-height:1.6;">{{ . }}</p>
+  <p style="margin:0 0 14px 0;line-height:1.6;white-space:pre-line;">{{ . }}</p>
   {{ end }}
   {{ if .unsubscribe_url }}
   <p class="muted" style="margin-top:24px;font-size:12px;color:#6b7280;">
