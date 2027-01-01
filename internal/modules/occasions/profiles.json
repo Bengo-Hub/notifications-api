@@ -152,7 +152,7 @@
       },
       {
         "subject": "To the people who show up for you, {first_name}",
-        "body": "Dear {first_name}, happy New Year! Behind every gift is somebody who stopped and thought of you. It is a privilege to help carry that love. Whatever {year} holds, the joyful days and the tender ones, may you be surrounded by people who show up for you. And when your next big moment comes, we will be right here. With love from all of us at {sender_name}. Heri ya Mwaka Mpya!",
+        "body": "Dear {first_name}, happy New Year! Behind every gift is somebody who stopped and thought of you. Thank you for letting {sender_name} be part of those moments. Whatever {year} holds, the joyful days and the tender ones, may you be surrounded by people who show up for you. And when your next big moment comes, we will be right here. With love from all of us at {sender_name}. Heri ya Mwaka Mpya!",
         "sms": "Happy New Year {first_name}! In {year}, may you be surrounded by people who show up for you. With love, {sender_name}"
       }
     ],

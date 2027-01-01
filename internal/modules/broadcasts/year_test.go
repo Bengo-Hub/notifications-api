@@ -20,7 +20,7 @@ func TestYearForFollowsTheSendersCalendar(t *testing.T) {
 		return &v
 	}
 	year := func(y int) *int { return &y }
-	newYear := map[string]any{"whatsapp": map[string]any{"template": "occasion_gift_registry_new_year_v1"}}
+	newYear := map[string]any{"whatsapp": map[string]any{"template": "occasion_gift_registry_new_year_v2"}}
 	nairobi := map[string]any{"timezone": "Africa/Nairobi"}
 	for name, c := range map[string]struct {
 		b    *ent.Broadcast

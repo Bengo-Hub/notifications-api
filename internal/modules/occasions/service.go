@@ -213,6 +213,9 @@ var supersededTemplates = map[string]string{
 	"occasion_new_year_v3":              "occasion_new_year_v4",
 	"occasion_hospitality_new_year_v1":  "occasion_hospitality_new_year_v2",
 	"occasion_business_new_year_v1":     "occasion_business_new_year_v2",
+
+	"occasion_gift_registry_new_year_v1": "occasion_gift_registry_new_year_v2",
+
 	"occasion_idd_v1":                   "occasion_idd_v2",
 	"occasion_easter_v1":                "occasion_easter_v2",
 	"occasion_labour_day_v1":            "occasion_labour_day_v3",

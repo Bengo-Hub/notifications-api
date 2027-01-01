@@ -150,7 +150,7 @@ var businessTemplates = map[string]map[string]string{
 	// 31 December 2026: a New Year greeting in the words of each trade, as the emails have.
 	"hospitality":   {"occasion_new_year_v4": "occasion_hospitality_new_year_v2"},
 	"retail":        {"occasion_new_year_v4": "occasion_retail_new_year_v1"},
-	"gift_registry": {"occasion_new_year_v4": "occasion_gift_registry_new_year_v1"},
+	"gift_registry": {"occasion_new_year_v4": "occasion_gift_registry_new_year_v2"},
 	PlatformProfile: {"occasion_new_year_v4": "occasion_business_new_year_v2"},
 	"fbo": {
 		"occasion_new_year_v4":              "occasion_fbo_new_year_v2",

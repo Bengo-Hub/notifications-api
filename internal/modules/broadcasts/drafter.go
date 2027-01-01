@@ -326,7 +326,7 @@ var OccasionTemplateParams = map[string][]string{
 	// One trade's own New Year words, and the platform's to businesses (occasions.TemplateFor).
 	"occasion_hospitality_new_year_v2":   {"first_name", "year", "sender_name"},
 	"occasion_retail_new_year_v1":        {"first_name", "year", "sender_name"},
-	"occasion_gift_registry_new_year_v1": {"first_name", "year", "sender_name"},
+	"occasion_gift_registry_new_year_v2": {"first_name", "year", "sender_name"},
 	"occasion_business_new_year_v2":      {"first_name", "year", "sender_name"},
 	// In the voice of one Forever distributor (occasions.TemplateFor).
 	"occasion_fbo_new_year_v2":              {"first_name", "year", "sender_name"},

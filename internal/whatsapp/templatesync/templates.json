@@ -748,6 +748,15 @@
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
+    "name": "occasion_gift_registry_new_year_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, gift registries (params: first_name, year, sender_name). Falls back to occasion_gift_registry_new_year_v1 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy New Year! Behind every gift is somebody who stopped and thought of you. Thank you for letting us be part of those moments.\n\nWhatever {{2}} holds, the joyful days and the tender ones, may you be surrounded by people who show up for you. With love from all of us at {{3}}. Heri ya Mwaka Mpya!",
+    "example": ["Wanjiku", "2027", "Hadia"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
     "name": "occasion_gift_registry_new_year_v1",
     "category": "MARKETING",
     "language": "en_US",

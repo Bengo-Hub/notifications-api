@@ -74,8 +74,10 @@ on that date. Add the next year's expected dates to the catalogue once a year.
   back to the approved v2 (`providers/whatsapp/superseded.go`), so nothing is blocked while it is in
   review. Each template ends with plain text and carries a "Stop promotions" button.
 - New Year has a template per trade since 31 December 2026 (`occasion_hospitality_new_year_v2`,
-  `occasion_retail_new_year_v1`, `occasion_gift_registry_new_year_v1`) and one from the platform to
-  businesses (`occasion_business_new_year_v2`). They fall back to `occasion_new_year_v3` until approved.
+  `occasion_retail_new_year_v1`, `occasion_gift_registry_new_year_v2`) and one from the platform to
+  businesses (`occasion_business_new_year_v2`). They fall back to `occasion_new_year_v3` until approved,
+  the gift registry one to its v1. Its v2 says "Thank you for letting us be part of those moments" in
+  place of "It is a privilege to help carry that love" (owner, 1 January 2027).
 
 ### Words that fit everyone (owner, 1 January 2027)
 
@@ -94,7 +96,8 @@ works from home, sells online or has no fixed hours. Every supplied greeting now
 - WhatsApp: `occasion_new_year_v4`, `occasion_christmas_v4`, `occasion_national_day_v3`,
   `occasion_hospitality_new_year_v2` and `occasion_business_new_year_v2` carry the new words, with the
   same values as before. Each falls back to an approved older one until Meta approves it on every account.
-  They reach Meta only when the template sync is run.
+  They reach Meta only when the template sync is run. Meta approved these five on the platform's account
+  within a few hours of 1 January 2027.
 
 ### Who "Dear ..." names, and which year (1 January 2027)
 

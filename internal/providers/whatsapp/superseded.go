@@ -36,8 +36,9 @@ var superseded = map[string]supersededTemplate{
 	"occasion_christmas_v3": {old: "occasion_christmas_v2"},
 	"occasion_new_year_v3":  {old: "occasion_new_year_v2"},
 	// 31 December 2026: New Year in the words of each trade; same parameters as the general one.
-	"occasion_retail_new_year_v1":        {old: "occasion_new_year_v3"},
-	"occasion_gift_registry_new_year_v1": {old: "occasion_new_year_v3"},
+	"occasion_retail_new_year_v1": {old: "occasion_new_year_v3"},
+	// 1 January 2027 (owner): "a privilege to help carry that love" became a thank-you.
+	"occasion_gift_registry_new_year_v2": {old: "occasion_gift_registry_new_year_v1"},
 	// 1 January 2027: greetings that also fit businesses without premises; same parameters.
 	"occasion_hospitality_new_year_v2": {old: "occasion_new_year_v3"},
 	"occasion_business_new_year_v2":    {old: "occasion_new_year_v3"},
