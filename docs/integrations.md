@@ -832,7 +832,7 @@ The webhook fields (`messages`, `message_template_status_update`, `template_cate
 
 #### Which number a WhatsApp message goes from
 
-A tenant's own WhatsApp never goes from the Codevertex number. Only the tenants in `PROVIDERS_WHATSAPP_SHARED_NUMBER_TENANTS` (the demo tenant) may borrow it (owner, 9 and 20 November 2026). Sender scope and number are separate decisions:
+A tenant's own WhatsApp never goes from the Codevertex number (owner, 9 and 20 November 2026). A tenant sends WhatsApp only with a number it has connected and credits of the message's kind, and SMS only with SMS credits; email is free (owner, 1 January 2027). The demo tenant could borrow the Codevertex number and send without credits until that day: 121 messages went out that way between 17 September and 2 November 2026. `PROVIDERS_WHATSAPP_SHARED_NUMBER_TENANTS` is gone, and subscriptions-api lets only the platform's own tenant send without credits. Sender scope and number are separate decisions:
 
 - Sender scope decides who pays and whether a plan can block the send. Sign-in codes (auth, Hadia, Maskani, Digitika) are platform scope, so a tenant's plan never blocks a login.
 - The number is the tenant's own for anything the tenant sends to its customers or staff, sign-in codes included (`cmd/worker/whatsapp_sender_number.go`). Only Codevertex's own notices to a tenant's admins (billing, plan expiry, credits) and to platform admins use the platform number.

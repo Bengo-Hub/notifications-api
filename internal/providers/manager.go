@@ -293,16 +293,6 @@ func tenantTemplateCredentials(s pcfg.Settings, loadErr error) (string, string, 
 // platform's. Retrying cannot help, so the worker records the send as skipped.
 var ErrNoWhatsAppNumber = errors.New("no WhatsApp number registered for this tenant")
 
-// sharesPlatformNumber reports whether a tenant may send its own WhatsApp from the platform's number.
-func (m *Manager) sharesPlatformNumber(tenantID string) bool {
-	for _, id := range m.cfg.WhatsAppSharedNumberTenants {
-		if strings.EqualFold(strings.TrimSpace(id), tenantID) {
-			return true
-		}
-	}
-	return false
-}
-
 func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, preferred string) (WhatsAppProvider, error) {
 	// meta_cloud (official Meta WhatsApp Cloud API) is the ONLY supported provider — no BSP
 	// per-message markup, Meta-hosted reliability. apiwap was removed (never used in production,
@@ -330,21 +320,9 @@ func (m *Manager) GetWhatsAppProvider(ctx context.Context, tenantID string, pref
 			// 9 November 2026): a client's customers must never get the client's messages from
 			// Codevertex's number. Only Codevertex's own notices to tenant admins and platform
 			// admins resolve to the platform tenant (worker whatsAppNumberTenant); a tenant's
-			// sign-in codes resolve here, to the tenant. Only the allowlisted tenants (the demo
-			// tenant) may borrow the platform number.
-			if (accessToken == "" || phoneNumberID == "") && tenantID != m.PlatformID && m.sharesPlatformNumber(tenantID) {
-				if fb, fbErr := pcfg.LoadTenantOnlyProviderSettings(ctx, m.dbCfg, m.PlatformID, m.env, "whatsapp", "meta_cloud", m.decryptionKey); fbErr == nil {
-					if accessToken == "" {
-						accessToken = fb["access_token"]
-					}
-					if phoneNumberID == "" {
-						phoneNumberID = fb["phone_number_id"]
-					}
-					if apiVersion == "" {
-						apiVersion = fb["api_version"]
-					}
-				}
-			}
+			// sign-in codes resolve here, to the tenant. The demo tenant borrowed the platform
+			// number until 1 January 2027 (owner: WhatsApp only from a connected number); its
+			// password is public, so anyone could message people as Codevertex.
 
 			// The platform tenant itself sends with the platform tier credentials when its own rows
 			// are missing (a Disconnect removed them on 15 November 2026 and every platform-scope

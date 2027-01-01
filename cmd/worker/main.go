@@ -1089,8 +1089,9 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		return nil
 
 	case "whatsapp":
-		// Every tenant needs an active subscription with WhatsApp activated; the platform tenant, the
-		// demo tenant and exempt tenants are answered as exempt by subscriptions-api. A platform-scope
+		// Every tenant needs an active subscription with WhatsApp activated and credits, the demo and
+		// tenants exempt from plans included; subscriptions-api answers exempt for the platform tenant
+		// only (owner, 1 January 2027). A platform-scope
 		// send from the platform's own number (invoices and reminders the platform sends a tenant)
 		// is never charged to the tenant; one from the tenant's own number (a one-time code) is
 		// (whatsAppTenantBilled). Each message is one credit per recipient from
