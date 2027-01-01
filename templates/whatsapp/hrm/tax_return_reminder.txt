@@ -1,0 +1,5 @@
+Hello {{ .name }},
+
+Your P9 for {{ .year }} from {{ .company }} is ready. It shows your pay and the tax deducted in that year.
+
+Your income tax return for the year is due by {{ .deadline }}. If it is filed already, mark it as filed on the same page.

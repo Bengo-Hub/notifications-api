@@ -496,6 +496,22 @@
     ]
   },
   {
+    "name": "hrm_tax_return_reminder_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hrm/tax_return_reminder.txt (params: name, year of income, company, last day to file; button: the person's own P9 in the ERP). Sent to an employee 30, 7 and 1 day before KRA's deadline until they mark the return as filed",
+    "body": "Hello {{1}},\n\nYour P9 for {{2}} from {{3}} is ready. It shows your pay and the tax deducted in that year.\n\nYour income tax return for the year is due by {{4}}. If it is filed already, mark it as filed on the same page.",
+    "example": ["Amina", "2026", "Acme Traders", "30 April 2027"],
+    "buttons": [
+      {
+        "type": "URL",
+        "text": "Open My P9",
+        "url": "https://erp.codevertexafrica.com/{{1}}",
+        "example": ["acme/ess/p9"]
+      }
+    ]
+  },
+  {
     "name": "payroll_payslip_ready",
     "category": "UTILITY",
     "language": "en_US",

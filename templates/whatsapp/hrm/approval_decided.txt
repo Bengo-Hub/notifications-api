@@ -1,5 +1,5 @@
 Hello {{ .name }},
 
-Your request *{{ .reference }}* at {{ .company }} was {{ .outcome }} by the person who reviewed it.
+Your request *{{ .reference }}* at {{ .company }} was {{ .status }} by the person who reviewed it.
 
 Open it in the ERP to see the details and any comment.

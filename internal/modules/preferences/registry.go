@@ -361,9 +361,11 @@ var Registry = []Type{
 	{Key: "digitika/project_marked", Label: "Project marked by the instructor", Group: "Education", Class: ClassEssential},
 	{Key: "digitika/contact_form_reply", Label: "Contact form acknowledgement", Group: "Education", Class: ClassEssential},
 
-	// The WhatsApp copies of the ERP's approval notices. Their e-mail is the generic one below.
+	// The WhatsApp copies of the ERP's notices. An approval's e-mail is the generic one below, the
+	// reminder to file is a letter.
 	{Key: "hrm/approval_requested", Label: "ERP request waiting for your approval", Group: "HR & Payroll", Class: ClassEssential},
 	{Key: "hrm/approval_decided", Label: "Your ERP request was approved or rejected", Group: "HR & Payroll", Class: ClassEssential},
+	{Key: "hrm/tax_return_reminder", Label: "Reminder to file your tax return", Group: "HR & Payroll", Class: ClassEssential},
 
 	// ── Generic passthrough (ERP payslips/vouchers/HR mail and other raw branded
 	//    sends route through this shared template) ─────────────────────────────

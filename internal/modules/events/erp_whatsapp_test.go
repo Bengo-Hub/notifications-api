@@ -9,16 +9,17 @@ import (
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatesync"
 )
 
-func TestERPApprovalByWhatsApp(t *testing.T) {
+func TestERPNoticeByWhatsApp(t *testing.T) {
 	page := "https://erp.codevertexafrica.com/acme/approvals?request=1"
 	notice := func(kind string) erpNotificationPayload {
 		return erpNotificationPayload{Name: "Amina", Phone: "0712345678", NotificationType: kind, ActionURL: &page,
-			Data: map[string]any{"reference": "Payroll Dec 2026,\n14 payslips", "status": "approved"}}
+			Data: map[string]any{"reference": "Payroll Dec 2026,\n14 payslips", "status": "approved", "year": "2026", "deadline": "30 April 2027"}}
 	}
 	for kind, want := range map[string][]string{
-		"approval.requested":     {"Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders"},
-		"approval.step_approved": {"Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders"},
-		"approval.approved":      {"Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders", "approved"},
+		"approval.requested":      {"Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders"},
+		"approval.step_approved":  {"Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders"},
+		"approval.approved":       {"Amina", "Payroll Dec 2026, 14 payslips", "Acme Traders", "approved"},
+		"hrm.tax_return_reminder": {"Amina", "2026", "Acme Traders", "30 April 2027"},
 	} {
 		m, why := erpWhatsApp(notice(kind), "t", "Acme Traders")
 		if why != "" {
@@ -35,8 +36,10 @@ func TestERPApprovalByWhatsApp(t *testing.T) {
 	other := "https://example.com/acme/approvals"
 	noPhone, elsewhere, noPage := notice("approval.requested"), notice("approval.requested"), notice("approval.requested")
 	noPhone.Phone, elsewhere.ActionURL, noPage.ActionURL = " ", &other, nil
+	noDate := notice("hrm.tax_return_reminder")
+	delete(noDate.Data, "deadline")
 	for name, p := range map[string]erpNotificationPayload{
-		"no phone": noPhone, "a page elsewhere": elsewhere, "no page": noPage,
+		"no phone": noPhone, "a page elsewhere": elsewhere, "no page": noPage, "a reminder without its date": noDate,
 		"withdrawn": notice("approval.cancelled"), "a grievance": notice("grievance"),
 	} {
 		if m, why := erpWhatsApp(p, "t", "Acme Traders"); why == "" {
@@ -56,7 +59,7 @@ func TestERPWhatsAppTemplatesAgree(t *testing.T) {
 	loader := templates.New(templateConfig())
 	for kind, n := range erpWhatsAppNotices {
 		m, why := erpWhatsApp(erpNotificationPayload{Name: "Amina", Phone: "0712345678", NotificationType: kind, ActionURL: &page,
-			Data: map[string]any{"reference": "Payroll Dec 2026", "status": "rejected"}}, "t", "Acme Traders")
+			Data: map[string]any{"reference": "Payroll Dec 2026", "status": "rejected", "year": "2026", "deadline": "30 April 2027"}}, "t", "Acme Traders")
 		if why != "" {
 			t.Fatalf("%s: %s", kind, why)
 		}
