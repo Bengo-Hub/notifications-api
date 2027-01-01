@@ -162,3 +162,31 @@ func TestReviewListsPeopleWithoutAnAddress(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
+
+// A person who emptied the WhatsApp box gets no marketing there, and their email and SMS stay.
+func TestWhatsAppRefusal(t *testing.T) {
+	yes := true
+	phoneOnly := Person{Key: "a", Region: "KE", SMSConsent: &yes, SMSBasis: "default", WhatsAppRefused: true,
+		Phones: []Address{{Value: "0712345678"}}}
+	both := phoneOnly
+	both.Key, both.EmailConsent, both.EmailBasis = "b", &yes, "default"
+	both.Emails, both.Phones = []Address{{Value: "b@gmail.com"}}, []Address{{Value: "0712345679"}}
+	got := func(class entbroadcast.Class, p Person, channels ...string) map[string]string {
+		out := map[string]string{}
+		for _, c := range selectCandidates(&ent.Broadcast{Class: class}, []Person{p}, channels, nil) {
+			out[c.channel] = c.reason
+		}
+		return out
+	}
+	no := "said no to WhatsApp"
+	for name, c := range map[string]struct{ got, want map[string]string }{
+		"SMS instead":       {got(entbroadcast.ClassMarketing, phoneOnly, "whatsapp", "sms"), map[string]string{"sms": ""}},
+		"nothing else":      {got(entbroadcast.ClassMarketing, phoneOnly, "whatsapp"), map[string]string{"whatsapp": no}},
+		"email stays":       {got(entbroadcast.ClassMarketing, both, "email", "whatsapp"), map[string]string{"email": "", "whatsapp": no}},
+		"service notice go": {got(entbroadcast.ClassTransactional, phoneOnly, "whatsapp"), map[string]string{"whatsapp": ""}},
+	} {
+		if !reflect.DeepEqual(c.got, c.want) {
+			t.Errorf("%s: %v, want %v", name, c.got, c.want)
+		}
+	}
+}

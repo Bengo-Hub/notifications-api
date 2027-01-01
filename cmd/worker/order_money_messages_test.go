@@ -47,7 +47,7 @@ func TestRefundMessageSaysTheAmountOnce(t *testing.T) {
 	m := orderMappings["ordering.order.refund_paid"]
 	data := m.DataBuilder(map[string]interface{}{"order_id": "o1", "order_number": "000042", "amount": 2450.0, "currency": "KES"}, "https://ordering.example")
 	out := renderEmail(t, m.TemplateID, data)
-	mustContain(t, "refund", out, "KES 2,450", "Hello there")
+	mustContain(t, "refund", out, "KES 2,450", "Hello esteemed client")
 	if strings.Contains(out, "KES KES") {
 		t.Fatalf("the currency shows twice:\n%s", out)
 	}

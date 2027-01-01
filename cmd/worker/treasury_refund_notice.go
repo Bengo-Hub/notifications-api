@@ -116,10 +116,7 @@ func sendRefundNotice(ctx context.Context, nc *nats.Conn, cfg *config.Config, cl
 	}
 	sent := 0
 	for _, r := range refundNoticeRecipients(payload) {
-		name := r.Name
-		if name == "" {
-			name = "there"
-		}
+		name := clientName(r.Name)
 		base := messaging.Message{
 			TenantID:    tenantID,
 			TemplateID:  refundNoticeTemplate,

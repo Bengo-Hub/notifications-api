@@ -465,7 +465,7 @@ func (s giftDigest) data() map[string]any {
 		}
 		regs = append(regs, r)
 	}
-	return map[string]any{"name": waParam(s.Name, "there"), "day": s.Day, "gifts": giftsLabel(s.Gifts),
+	return map[string]any{"name": clientName(s.Name), "day": s.Day, "gifts": giftsLabel(s.Gifts),
 		"total": s.money(s.TotalMinor), "where": waParam(where, "your registry"), "registries": regs,
 		"action_link": hadiaButtonBase + "/" + s.button(), "brand_note": hadiaTrustNote}
 }

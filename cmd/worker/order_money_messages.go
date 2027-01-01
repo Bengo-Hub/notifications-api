@@ -69,7 +69,7 @@ func itemsChangedData(data map[string]interface{}, orderAppURL string) map[strin
 // the money has gone out, with the amount of that refund.
 func refundPaidData(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 	return map[string]interface{}{
-		"name":         data["customer_name"],
+		"name":         clientName(data["customer_name"]),
 		"order_id":     data["order_id"],
 		"order_number": data["order_number"],
 		"amount":       formatMoney(data["amount"], data["currency"]),

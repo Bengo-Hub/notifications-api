@@ -73,7 +73,7 @@ var posNotices = map[string]posNotice{
 				"paid_at":      payDate(p, "paid_at"),
 				"balance":      balanceText,
 			}
-			return data, []string{nonEmptyOr(payStr(p, "customer_name"), "there"), amount, nonEmptyOr(payStr(p, "order_number"), "your order"), business, balanceText}
+			return data, []string{clientName(p["customer_name"]), amount, nonEmptyOr(payStr(p, "order_number"), "your order"), business, balanceText}
 		},
 	},
 	"loyalty.points.earned": {
@@ -86,7 +86,7 @@ var posNotices = map[string]posNotice{
 		Build: func(p map[string]any, business string) (map[string]any, []string) {
 			points, balance := payInt(p, "points_earned"), payInt(p, "balance_after")
 			return map[string]any{"points_earned": points, "balance_after": balance},
-				[]string{nonEmptyOr(payStr(p, "customer_name"), "there"), strconv.FormatInt(points, 10), business, strconv.FormatInt(balance, 10)}
+				[]string{clientName(p["customer_name"]), strconv.FormatInt(points, 10), business, strconv.FormatInt(balance, 10)}
 		},
 	},
 	"loyalty.tier_upgraded": {
@@ -99,7 +99,7 @@ var posNotices = map[string]posNotice{
 		Build: func(p map[string]any, business string) (map[string]any, []string) {
 			tier := humanize(payStr(p, "new_tier"))
 			return map[string]any{"new_tier": tier, "lifetime_points": payInt(p, "lifetime_points")},
-				[]string{nonEmptyOr(payStr(p, "customer_name"), "there"), business, nonEmptyOr(tier, "a new tier")}
+				[]string{clientName(p["customer_name"]), business, nonEmptyOr(tier, "a new tier")}
 		},
 	},
 	"loyalty.referral_earned": {
@@ -112,7 +112,7 @@ var posNotices = map[string]posNotice{
 		Build: func(p map[string]any, business string) (map[string]any, []string) {
 			bonus, balance := payInt(p, "bonus_points"), payInt(p, "balance_after")
 			return map[string]any{"bonus_points": bonus, "balance_after": balance},
-				[]string{nonEmptyOr(payStr(p, "referrer_name"), "there"), business, strconv.FormatInt(bonus, 10), strconv.FormatInt(balance, 10)}
+				[]string{clientName(p["referrer_name"]), business, strconv.FormatInt(bonus, 10), strconv.FormatInt(balance, 10)}
 		},
 	},
 	"return.completed": {
@@ -129,7 +129,7 @@ var posNotices = map[string]posNotice{
 					"refund_amount": amount, "return_number": payStr(p, "return_number"),
 					"order_number": payStr(p, "order_number"), "refund_ref": payStr(p, "treasury_refund_ref"),
 				},
-				[]string{nonEmptyOr(payStr(p, "customer_name"), "there"), amount, nonEmptyOr(ret, "your return"), business}
+				[]string{clientName(p["customer_name"]), amount, nonEmptyOr(ret, "your return"), business}
 		},
 	},
 	// Daily reminder the day before a layaway instalment is due (pos-api layaway_reminders).
@@ -144,7 +144,7 @@ var posNotices = map[string]posNotice{
 			balance := moneyfmt.Format(payNum(p, "balance_due"), payStr(p, "currency"))
 			due := payDate(p, "due_date")
 			return map[string]any{"balance_due": balance, "due_date": due},
-				[]string{nonEmptyOr(payStr(p, "customer_name"), "there"), business, nonEmptyOr(due, "tomorrow"), balance}
+				[]string{clientName(p["customer_name"]), business, nonEmptyOr(due, "tomorrow"), balance}
 		},
 	},
 	"hotel.check_in": {
@@ -159,7 +159,7 @@ var posNotices = map[string]posNotice{
 			nights := payInt(p, "nights")
 			charge := moneyfmt.Format(payNum(p, "total_charge"), payStr(p, "currency"))
 			return map[string]any{"room_number": room, "nights": nights, "total_charge": charge, "check_in": payDate(p, "check_in_date")},
-				[]string{nonEmptyOr(payStr(p, "guest_name"), "there"), business, nonEmptyOr(room, "your room"), strconv.FormatInt(max(nights, 1), 10)}
+				[]string{clientName(p["guest_name"]), business, nonEmptyOr(room, "your room"), strconv.FormatInt(max(nights, 1), 10)}
 		},
 	},
 	"hotel.check_out": {
@@ -172,7 +172,7 @@ var posNotices = map[string]posNotice{
 		Build: func(p map[string]any, business string) (map[string]any, []string) {
 			total := moneyfmt.Format(payNum(p, "total_folio"), payStr(p, "currency"))
 			return map[string]any{"total_folio": total, "checked_out": payDate(p, "checked_out_at")},
-				[]string{nonEmptyOr(payStr(p, "guest_name"), "there"), business, total}
+				[]string{clientName(p["guest_name"]), business, total}
 		},
 	},
 }
@@ -243,7 +243,7 @@ func posPartyNotice(evt posEvent, ti *tenantInfo) (partyNotice, bool) {
 		business = ti.Name
 	}
 	data, params := n.Build(evt.Payload, business)
-	data["name"] = nonEmptyOr(payStr(evt.Payload, n.NameKey), "Customer")
+	data["name"] = clientName(evt.Payload[n.NameKey])
 	data["business_name"] = business
 	base := evt.ID
 	if base == "" {

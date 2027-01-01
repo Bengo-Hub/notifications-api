@@ -17,8 +17,23 @@ func TestRender(t *testing.T) {
 	if got := Render("Dear {first_name},", Vars{BusinessName: "Urban Loft"}); got != "Dear Urban Loft team," {
 		t.Errorf("business fallback: %q", got)
 	}
-	if got := Render("Dear {first_name},", Vars{}); got != "Dear there," {
-		t.Errorf("neutral fallback: %q", got)
+	// "Registry owner" is what an account is called before its owner types a name (1 January 2027).
+	for _, v := range []Vars{{}, {FirstName: "Registry", Name: "Registry owner"}, {Name: "Walk-in Customer"}} {
+		if got := Render("Dear {first_name},", v); got != "Dear esteemed client," {
+			t.Errorf("no real name: %q", got)
+		}
+		if got := Render("{first_name}, thank you. {name}, karibu.", v); got != "Esteemed client, thank you. Esteemed client, karibu." {
+			t.Errorf("start of a sentence: %q", got)
+		}
+		if got := whatsappParam("first_name", v, ""); got != "esteemed client" {
+			t.Errorf("template value: %q", got)
+		}
+	}
+	if got := Render("Dear {first_name}, {name}", Vars{FirstName: "MR", Name: "MR JOHN MBALE"}); got != "Dear Mr John, MR JOHN MBALE" {
+		t.Errorf("title alone in the first name: %q", got)
+	}
+	if got := Render("Dear {first_name},", Vars{FirstName: "Registry", BusinessName: "Urban Loft"}); got != "Dear Urban Loft team," {
+		t.Errorf("a business is still named: %q", got)
 	}
 	if got := Render("Happy {year}!", Vars{Year: 2027}); got != "Happy 2027!" {
 		t.Errorf("year: %q", got)

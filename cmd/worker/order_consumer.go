@@ -260,7 +260,7 @@ func orderLink(data map[string]interface{}, orderAppURL string) string {
 // terminal event fires.
 func reviewEmailDataBuilder(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 	return map[string]interface{}{
-		"name": data["customer_name"],
+		"name": clientName(data["customer_name"]),
 		// order.completed (pickup/dine-in) carries no delivered_at; the delivered_at line in
 		// order_delivered.html is guarded with {{ if }} specifically so this is fine when empty.
 		"delivered_at": data["delivered_at"],
@@ -293,7 +293,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "We have received your order",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return mergeDetails(map[string]interface{}{
-				"name":                data["customer_name"],
+				"name":                clientName(data["customer_name"]),
 				"order_id":            data["order_id"],
 				"order_number":        data["order_number"],
 				"total_amount":        formatMoney(data["total_amount"], data["currency"]),
@@ -334,7 +334,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "Your order has been accepted",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return map[string]interface{}{
-				"name":            data["customer_name"],
+				"name":            clientName(data["customer_name"]),
 				"order_id":        data["order_id"],
 				"order_number":    data["order_number"],
 				"order_link":      orderLink(data, orderAppURL),
@@ -356,7 +356,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "Your order is ready",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return map[string]interface{}{
-				"name":         data["customer_name"],
+				"name":         clientName(data["customer_name"]),
 				"order_id":     data["order_id"],
 				"order_number": data["order_number"],
 				"order_link":   orderLink(data, orderAppURL),
@@ -377,7 +377,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "Your order is out for delivery",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return map[string]interface{}{
-				"name":         data["customer_name"],
+				"name":         clientName(data["customer_name"]),
 				"order_id":     data["order_id"],
 				"order_number": data["order_number"],
 				"rider_name":   data["rider_name"],
@@ -448,7 +448,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "Your order has been cancelled",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return map[string]interface{}{
-				"name":         data["customer_name"],
+				"name":         clientName(data["customer_name"]),
 				"order_id":     data["order_id"],
 				"order_number": data["order_number"],
 				// The event's own field is "reason" (see OrderCancelledData in
@@ -511,7 +511,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "Your order has been scheduled",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return map[string]interface{}{
-				"name":          data["customer_name"],
+				"name":          clientName(data["customer_name"]),
 				"order_number":  data["order_number"],
 				"scheduled_for": formatEventTime(data["scheduled_for"]),
 				"total_amount":  formatMoney(data["total_amount"], data["currency"]),
@@ -535,7 +535,7 @@ var orderMappings = map[string]orderNotificationMapping{
 		EmailSubject: "Your order is ready for pickup",
 		DataBuilder: func(data map[string]interface{}, orderAppURL string) map[string]interface{} {
 			return map[string]interface{}{
-				"name":            data["customer_name"],
+				"name":            clientName(data["customer_name"]),
 				"order_number":    data["order_number"],
 				"outlet_name":     data["outlet_name"],
 				"pickup_time":     data["pickup_time"],

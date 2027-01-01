@@ -54,7 +54,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 		EmailSubject: "Payment successful",
 		DataBuilder: func(payload map[string]any, tenantWebsite string) map[string]any {
 			return map[string]any{
-				"name":       "Customer",
+				"name":       clientName(payload["customer_name"]),
 				"amount":     fmt.Sprintf("%s %s", payload["amount"], payload["currency"]),
 				"order_id":   payload["reference_id"],
 				"order_link": fmt.Sprintf("%s/orders/%s", serviceURL("NOTIFICATIONS_ORDERING_APP_URL", tenantWebsite), payload["reference_id"]),
@@ -66,7 +66,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 		EmailSubject: "Payment failed",
 		DataBuilder: func(payload map[string]any, tenantWebsite string) map[string]any {
 			return map[string]any{
-				"name":       "Customer",
+				"name":       clientName(payload["customer_name"]),
 				"order_id":   payload["reference_id"],
 				"retry_link": fmt.Sprintf("%s/orders/%s/pay", serviceURL("NOTIFICATIONS_ORDERING_APP_URL", tenantWebsite), payload["reference_id"]),
 			}
@@ -99,7 +99,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 		DataBuilder: func(payload map[string]any, tenantWebsite string) map[string]any {
 			return map[string]any{
 				// treasury-api sends no customer name on refund.completed.
-				"name":           firstNonEmpty(payload["customer_name"], "there"),
+				"name":           clientName(payload["customer_name"]),
 				"amount":         payload["amount"],
 				"currency":       payload["currency"],
 				"reference_type": payload["reference_type"],
@@ -117,10 +117,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 		TemplateID:   "finance/payment_receipt",
 		EmailSubject: "Payment received — thank you",
 		DataBuilder: func(payload map[string]any, tenantWebsite string) map[string]any {
-			name, _ := payload["customer_name"].(string)
-			if name == "" {
-				name = "Customer"
-			}
+			name := clientName(payload["customer_name"])
 			return map[string]any{
 				"name":           name,
 				"amount":         fmt.Sprintf("%v %v", payload["currency"], payload["amount"]),
@@ -157,10 +154,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 		TemplateID:   "finance/invoice_sent",
 		EmailSubject: "Invoice sent",
 		DataBuilder: func(payload map[string]any, tenantWebsite string) map[string]any {
-			name, _ := payload["customer_name"].(string)
-			if name == "" {
-				name = "Customer"
-			}
+			name := clientName(payload["customer_name"])
 			invoiceLink, _ := payload["pdf_url"].(string)
 			if invoiceLink == "" {
 				invoiceLink = booksLink(payload, tenantWebsite, fmt.Sprintf("/invoices/%s", payload["invoice_id"]))
@@ -256,10 +250,7 @@ var treasuryMappings = map[string]treasuryNotificationMapping{
 		TemplateID:   "finance/invoice_overdue",
 		EmailSubject: "Payment reminder: invoice overdue",
 		DataBuilder: func(payload map[string]any, tenantWebsite string) map[string]any {
-			name, _ := payload["customer_name"].(string)
-			if name == "" {
-				name = "Customer"
-			}
+			name := clientName(payload["customer_name"])
 			paymentLink, _ := payload["pay_url"].(string)
 			if paymentLink == "" {
 				paymentLink = booksLink(payload, tenantWebsite, fmt.Sprintf("/invoices/%s", payload["invoice_id"]))

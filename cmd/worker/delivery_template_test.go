@@ -167,12 +167,12 @@ func TestDeliveryFailedEmail(t *testing.T) {
 	}
 }
 
-// A customer with no name in the event is greeted "there", not "Hello ,".
-func TestDeliveryEmailGreetsThereWithoutName(t *testing.T) {
+// A customer with no name in the event is greeted "esteemed client", not "Hello ,".
+func TestDeliveryEmailGreetsEsteemedClientWithoutName(t *testing.T) {
 	payload := deliveryPayload(map[string]interface{}{"status": "assigned"})
 	delete(payload, "customer_name")
 	out := renderDelivery(t, "task.assigned", payload, &tenantInfo{ID: uuid.MustParse(deliveryTenant)})
-	mustContain(t, "no name", out, "Hello there,")
+	mustContain(t, "no name", out, "Hello esteemed client,")
 	mustNotBlank(t, "no name", out)
 }
 

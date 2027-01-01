@@ -95,14 +95,14 @@ func hadiaEmailBase(ti *tenantInfo) string {
 }
 
 func hadiaGuestData(p map[string]any, _ *tenantInfo) map[string]any {
-	return map[string]any{"name": waParam(p["guest_name"], "there"), "item": mStr(p, "item_title"),
+	return map[string]any{"name": clientName(p["guest_name"]), "item": mStr(p, "item_title"),
 		"registry": mStr(p, "registry_title"), "expires_at": mTime(p, "expires_at"), "owner": waParam(p["owner_name"], "the couple")}
 }
 
 // hadiaFundData is the owner's view of a fund or gift crossing a step or its target.
 func hadiaFundData(p map[string]any, _ *tenantInfo) map[string]any {
 	early, _ := p["early"].(bool)
-	return map[string]any{"name": waParam(p["owner_name"], "there"), "item": mStr(p, "item_title"),
+	return map[string]any{"name": clientName(p["owner_name"]), "item": mStr(p, "item_title"),
 		"registry": mStr(p, "registry_title"), "raised": mMoney(p, "raised"), "target": mMoney(p, "target"),
 		"percent": mPercent(p), "over_by": mMoneyOr(p, "over_by", ""), "early": early, "cash_fund": mStr(p, "kind") == "cash_fund"}
 }
@@ -185,7 +185,7 @@ func hadiaDay(p map[string]any, key string) string {
 // referrals/qualify.go, reward). The payload carries the step and the floor but not the owner's
 // resulting rate, so the email states the step and links to the page that shows the rate.
 func hadiaReferralRewardData(p map[string]any, _ *tenantInfo) map[string]any {
-	d := map[string]any{"name": waParam(p["owner_name"], "there"), "step": hadiaPoints(p, "step_points"),
+	d := map[string]any{"name": clientName(p["owner_name"]), "step": hadiaPoints(p, "step_points"),
 		"floor": "", "valid_until": hadiaDay(p, "reward_expires_at")}
 	if f := hadiaPoints(p, "floor_rate"); f != "" {
 		d["floor"] = f + "%"
@@ -220,7 +220,7 @@ func hadiaPayoutFailure(template, subject, waTemplate string, sentFor func(reaso
 			if !mPositive(p, "net") {
 				amount = "gross"
 			}
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"), "amount": mMoney(p, amount)}
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"), "amount": mMoney(p, amount)}
 		},
 		WATemplate: waTemplate,
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "amount", "registry") },
@@ -248,7 +248,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/registry_published", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Your Hadia registry is live" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "title")}
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "title")}
 		},
 		WATemplate: "hadia_registry_published_v2_btn",
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "registry") },
@@ -273,7 +273,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 				if b, _ := p["show_reserver_names"].(bool); b {
 					guest = waParam(p["guest_name"], "A guest")
 				}
-				return map[string]any{"name": waParam(p["owner_name"], "there"), "guest": guest, "item": mStr(p, "item_title")}
+				return map[string]any{"name": clientName(p["owner_name"]), "guest": guest, "item": mStr(p, "item_title")}
 			},
 			WATemplate: "hadia_reservation_owner_alert_v2_btn",
 			WAParams:   func(d map[string]any) []string { return mParams(d, "name", "guest", "item") },
@@ -351,7 +351,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 					}
 				}
 			}
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"),
 				"kind": mStr(p, "kind"), "event_date": mStr(p, "event_date"), "payout_from": mTime(p, "payout_from"), "funds": funds}
 		},
 		Skip: func(p map[string]any) bool { return mStr(p, "owner_email") == "" },
@@ -368,7 +368,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 			return fmt.Sprintf("%d guests are waiting for your thank-you", mInt(p, "unthanked"))
 		},
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"),
 				"count": fmt.Sprintf("%d", mInt(p, "unthanked")), "one": mInt(p, "unthanked") == 1}
 		},
 		WATemplate: "hadia_thankyou_reminder_v1_btn",
@@ -396,7 +396,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/change_requested", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(p map[string]any) string { return "A co-owner is waiting for your approval" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "co_owner": waParam(p["co_owner_name"], "A co-owner"),
+			return map[string]any{"name": clientName(p["owner_name"]), "co_owner": waParam(p["co_owner_name"], "A co-owner"),
 				"registry": mStr(p, "registry_title"), "change": hadiaChangeWords(mStr(p, "kind"))}
 		},
 		WATemplate: "hadia_change_requested_v2_btn",
@@ -412,7 +412,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 			return "A shop changed the price of a gift on your registry"
 		},
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "item": mStr(p, "item_title"),
+			return map[string]any{"name": clientName(p["owner_name"]), "item": mStr(p, "item_title"),
 				"registry": mStr(p, "registry_title"), "store": waParam(p["store_name"], "the shop"),
 				"gone": mStr(p, "link_status") == "unavailable", "price_seen": mMoney(p, "price_seen"),
 				"price_now": mMoney(p, "price_now"), "source_url": mStr(p, "source_url")}
@@ -436,7 +436,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 			return "We have updated our " + strings.ToLower(waParam(p["title"], "terms"))
 		},
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "title": waParam(p["title"], "terms"),
+			return map[string]any{"name": clientName(p["owner_name"]), "title": waParam(p["title"], "terms"),
 				"summary": mStr(p, "summary"), "effective_from": upcomingDate(mStr(p, "effective_at"), time.Now()), "change_summary": p["change_summary"]}
 		},
 		WATemplate: "hadia_legal_updated_v2_btn",
@@ -448,7 +448,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/reservation_purchased_owner", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "A gift is on its way" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "guest": waParam(p["guest_name"], "A guest"),
+			return map[string]any{"name": clientName(p["owner_name"]), "guest": waParam(p["guest_name"], "A guest"),
 				"item": mStr(p, "item_title"), "registry": mStr(p, "registry_title")}
 		},
 		WATemplate: "hadia_reservation_purchased_owner_v1_btn",
@@ -475,7 +475,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/payout_destination_changed", PhoneKey: "old_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Your Hadia payout number was changed" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "old_number": waParam(p["old_phone_masked"], "your previous number"),
+			return map[string]any{"name": clientName(p["owner_name"]), "old_number": waParam(p["old_phone_masked"], "your previous number"),
 				"new_number": mStr(p, "new_phone_masked"), "hold_until": mTime(p, "hold_until")}
 		},
 		WATemplate: "hadia_payout_destination_changed_v1",
@@ -490,7 +490,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 			TemplateID: "hadia/gift_receipt", PhoneKey: "guest_phone", EmailKey: "guest_email",
 			Subject: func(map[string]any) string { return "Your Hadia gift receipt" },
 			Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-				return map[string]any{"name": waParam(p["guest_name"], "there"), "registry": mStr(p, "registry_title"),
+				return map[string]any{"name": clientName(p["guest_name"]), "registry": mStr(p, "registry_title"),
 					"gift": mMoney(p, "amount"), "fee": mMoneyOr(p, "fee", "KES 0"), "total": mMoneyOr(p, "total", mMoney(p, "amount")),
 					"receipt": waParam(p["receipt_ref"], "see your payment message")}
 			},
@@ -504,7 +504,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 			TemplateID: "hadia/gift_owner_alert", PhoneKey: "owner_phone", EmailKey: "owner_email",
 			Subject: func(map[string]any) string { return "You received a gift on Hadia" },
 			Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-				return map[string]any{"name": waParam(p["owner_name"], "there"), "guest": waParam(p["guest_name"], "A guest"),
+				return map[string]any{"name": clientName(p["owner_name"]), "guest": waParam(p["guest_name"], "A guest"),
 					"gift": mMoney(p, "amount"), "registry": mStr(p, "registry_title")}
 			},
 			WATemplate: "hadia_gift_owner_alert_v1_btn",
@@ -517,7 +517,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/payout_completed", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Your Hadia payout was sent" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			d := map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"),
+			d := map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"),
 				"gross": mMoney(p, "gross"), "commission": mMoneyOr(p, "commission", "KES 0"), "net": mMoney(p, "net"),
 				"reference": waParam(p["reference"], "-")}
 			// A refused part stopped a split payout: the rest went back to the registry.
@@ -546,7 +546,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/payout_part_paid", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Part of your Hadia payout was paid" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"),
 				"part": mStr(p, "part"), "parts": mStr(p, "parts"), "net": mMoney(p, "net"), "reference": waParam(p["reference"], "-")}
 		},
 		WATemplate: "hadia_payout_part_paid_v1_btn",
@@ -560,7 +560,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/payout_number_needed", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Add a payout number to receive your Hadia gifts" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": waParam(p["registry_title"], "Your registry"),
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": waParam(p["registry_title"], "Your registry"),
 				"amount": hadiaMoneyIn(p, "amount")}
 		},
 		WATemplate: "hadia_payout_number_needed_v1_btn",
@@ -572,7 +572,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/registry_cancelled", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Your Hadia registry was cancelled" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"),
 				"gift_count": mStr(p, "gift_count"), "reason": mStr(p, "reason")}
 		},
 		WATemplate: "hadia_registry_cancelled_v1_btn",
@@ -582,7 +582,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/registry_closed", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Your Hadia registry is closed" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"), "expired": mStr(p, "reason") == "expired"}
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"), "expired": mStr(p, "reason") == "expired"}
 		},
 		WATemplate: "hadia_registry_closed_v1_btn",
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "registry") },
@@ -592,7 +592,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/refund_pending", PhoneKey: "guest_phone", EmailKey: "guest_email",
 		Subject: func(map[string]any) string { return "Your Hadia gift is being refunded" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["guest_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["guest_name"]), "registry": mStr(p, "registry_title"),
 				"amount": mMoney(p, "amount"), "fee_kept": mMoneyOr(p, "fee_kept", "KES 0")}
 		},
 		WATemplate: "hadia_refund_pending_v1",
@@ -605,7 +605,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/refund_unfunded", PhoneKey: "guest_phone", EmailKey: "guest_email",
 		Subject: func(map[string]any) string { return "Part of your Hadia gift could not be refunded" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["guest_name"], "there"), "registry": waParam(p["registry_title"], "the registry"),
+			return map[string]any{"name": clientName(p["guest_name"]), "registry": waParam(p["registry_title"], "the registry"),
 				"amount": hadiaMoneyIn(p, "amount"), "unfunded": hadiaMoneyIn(p, "unfunded")}
 		},
 		WATemplate: "hadia_refund_unfunded_v1",
@@ -616,7 +616,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/refund_shortfall", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Some gifts on your cancelled registry could not be refunded" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": waParam(p["registry_title"], "Your registry")}
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": waParam(p["registry_title"], "Your registry")}
 		},
 		WATemplate: "hadia_refund_shortfall_v1_btn",
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "registry") },
@@ -626,7 +626,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/refund_completed", PhoneKey: "guest_phone", EmailKey: "guest_email",
 		Subject: func(map[string]any) string { return "Your Hadia gift was refunded" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["guest_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["guest_name"]), "registry": mStr(p, "registry_title"),
 				"amount": mMoney(p, "amount"), "reference": waParam(p["reference"], "-")}
 		},
 		WATemplate: "hadia_refund_completed_v2",
@@ -637,7 +637,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/premium_activated", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Premium is on for your Hadia registry" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"), "amount": mMoney(p, "amount")}
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"), "amount": mMoney(p, "amount")}
 		},
 		WATemplate: "hadia_premium_activated_v1_btn",
 		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "registry", "amount") },
@@ -739,7 +739,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 		TemplateID: "hadia/registry_moderated", PhoneKey: "owner_phone", EmailKey: "owner_email",
 		Subject: func(map[string]any) string { return "Hadia changed your registry" },
 		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-			return map[string]any{"name": waParam(p["owner_name"], "there"), "registry": mStr(p, "registry_title"),
+			return map[string]any{"name": clientName(p["owner_name"]), "registry": mStr(p, "registry_title"),
 				"action": mStr(p, "action"), "reason": mStr(p, "reason")}
 		},
 		WATemplate: "hadia_registry_moderated_v1_btn",
@@ -786,7 +786,7 @@ var hadiaMappings = map[string][]hadiaMessage{
 				if b, _ := p["show_reserver_names"].(bool); b {
 					guest = waParam(p["guest_name"], "A guest")
 				}
-				return map[string]any{"name": waParam(p["owner_name"], "there"), "guest": guest,
+				return map[string]any{"name": clientName(p["owner_name"]), "guest": guest,
 					"item": mStr(p, "item_title"), "registry": mStr(p, "registry_title"), "note": mStr(p, "note")}
 			},
 			Skip: func(p map[string]any) bool { return mStr(p, "reason") != "cancelled" || mStr(p, "owner_email") == "" },

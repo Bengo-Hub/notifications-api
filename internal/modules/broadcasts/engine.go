@@ -359,6 +359,41 @@ func (e *Engine) takenAddresses(ctx context.Context, broadcastID uuid.UUID, peop
 	return taken, rows.Err()
 }
 
+// yearFor is the {year} of a broadcast: the occasion's own, else the year on the sender's calendar
+// when it goes out. The server's clock is UTC, still 31 December at midnight in Nairobi: a greeting
+// made by hand for 00:00 on 1 January 2027 wished people well for 2026. A New Year greeting sent in
+// December means the year ahead, as the planner's own does.
+func yearFor(b *ent.Broadcast, now time.Time) int {
+	if b.OccasionYear != nil {
+		y := *b.OccasionYear
+		if y > 9999 { // a daily occasion's day key (20261214)
+			y /= 10000
+		}
+		return y
+	}
+	at := now
+	if b.SendAt != nil {
+		at = *b.SendAt
+	}
+	tz, _ := b.Metadata["timezone"].(string)
+	at = at.In(mustLoc(tz))
+	if at.Month() == time.December && greetsNewYear(b) {
+		return at.Year() + 1
+	}
+	return at.Year()
+}
+
+// greetsNewYear says a broadcast made by hand is a New Year greeting: by its WhatsApp template, or
+// by its title.
+func greetsNewYear(b *ent.Broadcast) bool {
+	if wa, ok := b.Content["whatsapp"].(map[string]any); ok {
+		if t, _ := wa["template"].(string); strings.Contains(t, "new_year") {
+			return true
+		}
+	}
+	return b.Kind == entbroadcast.KindGreeting && strings.Contains(strings.ToLower(b.Title), "new year")
+}
+
 // insertRecipients turns one page of people into recipient rows (selectCandidates decides the
 // address per channel; opt-outs and the sender's exclusions applied), one row per address per
 // channel. Re-running a page inserts nothing new.
@@ -368,13 +403,7 @@ func (e *Engine) insertRecipients(ctx context.Context, b *ent.Broadcast, people 
 	}
 	senderName, _ := b.Metadata["sender_name"].(string)
 	occasionName, _ := b.Metadata["occasion_name"].(string)
-	year := time.Now().Year()
-	if b.OccasionYear != nil {
-		year = *b.OccasionYear
-		if year > 9999 { // a daily occasion's day key (20261214)
-			year /= 10000
-		}
-	}
+	year := yearFor(b, time.Now())
 	taken, err := e.takenAddresses(ctx, b.ID, people)
 	if err != nil {
 		return err
@@ -727,7 +756,7 @@ func whatsappParam(token string, v Vars, message string) string {
 		// Template variables cannot hold newlines; keep paragraphs readable on one line.
 		return strings.Join(strings.Fields(Render(message, v)), " ")
 	default:
-		return Render("{"+token+"}", v)
+		return v.values()[token] // the template's own words come before it ("Dear {{1}}")
 	}
 }
 

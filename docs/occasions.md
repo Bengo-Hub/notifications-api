@@ -77,6 +77,19 @@ on that date. Add the next year's expected dates to the catalogue once a year.
   `occasion_retail_new_year_v1`, `occasion_gift_registry_new_year_v1`) and one from the platform to
   businesses (`occasion_business_new_year_v1`). They fall back to `occasion_new_year_v3` until approved.
 
+### Who "Dear ..." names, and which year (1 January 2027)
+
+- `{first_name}` is a real name or "esteemed client" (`internal/personname`). Stand-ins such as "Registry",
+  "Customer", "Walk-in" and business words in a name field are not greeted as names. A business with no
+  person on file is greeted as "Urban Loft team". Receipts, order updates and Hadia messages follow the
+  same rule (`clientName` in `cmd/worker`). Product notes typed into a name field ("Bottle Flask") cannot be
+  told from a name here: correct those in MarketFlow.
+- `{year}` is the occasion's own year. A broadcast made by hand has none, so it takes the year on the
+  sender's calendar when it goes out, never the server's: the server runs on UTC, which is still
+  31 December at midnight in Nairobi. Hadia's greeting of 1 January 2027 was made by hand and told ten
+  people "Whatever 2026 holds". A New Year greeting made by hand for a day in December means the year
+  ahead (`yearFor` in `engine.go`).
+
 ## Why a customer is left out (31 December 2026)
 
 Marketing is on for a customer until they turn it off. MarketFlow owns that rule (setting
@@ -88,6 +101,10 @@ Marketing is on for a customer until they turn it off. MarketFlow owns that rule
 | `unrecorded` (default switched off) | only when the sender attests they agreed | no recorded marketing consent |
 | `not_agreed` (default switched off) | no | has not agreed to marketing |
 | `turned_off` | no | opted out of marketing |
+
+A customer who said no to WhatsApp alone (`whatsapp_refused` from MarketFlow) gets no marketing there,
+with the reason "said no to WhatsApp", and gets the SMS instead when the broadcast has one. A missing
+field means not refused.
 
 Our own list of people who sent STOP or used an unsubscribe link is checked on top, at the send.
 

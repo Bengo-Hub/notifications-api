@@ -13,7 +13,7 @@ func TestReceiptShareWhatsApp(t *testing.T) {
 	if len(params) != 3 || params[2] != "KES 1,180" {
 		t.Fatalf("unexpected params: %#v", params)
 	}
-	if got := receiptShareWhatsApp("", "", 50.5, "", "https://r.codevertexafrica.com/abc")["template_params"].([]string); got[0] != "there" || got[1] != "your order" || got[2] != "KES 50.50" {
+	if got := receiptShareWhatsApp("", "", 50.5, "", "https://r.codevertexafrica.com/abc")["template_params"].([]string); got[0] != "esteemed client" || got[1] != "your order" || got[2] != "KES 50.50" {
 		t.Fatalf("empty values need readable defaults: %#v", got)
 	}
 	other := receiptShareWhatsApp("David", "POS-1", 10, "KES", "https://posapi.example.com/api/v1/r/abc")

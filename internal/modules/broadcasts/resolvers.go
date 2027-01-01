@@ -216,6 +216,7 @@ type mfReachResponse struct {
 			Email string `json:"email"`
 			Phone string `json:"phone"`
 		} `json:"consent_basis"`
+		WhatsAppRefused bool `json:"whatsapp_refused"`
 		// Link is the contact's own page (their Year in Review) when the audience asked for one.
 		Link string `json:"link"`
 	} `json:"data"`
@@ -323,7 +324,7 @@ func (m *MarketflowContacts) Page(ctx context.Context, audience map[string]any, 
 		name := strings.TrimSpace(c.FirstName + " " + c.LastName)
 		emailOK, smsOK := c.EmailConsent, c.SMSConsent
 		p := Person{Key: c.ID, Name: name, Region: c.Country, EmailConsent: &emailOK, SMSConsent: &smsOK, ConsentRecorded: c.ConsentRecorded,
-			EmailBasis: c.ConsentBasis.Email, SMSBasis: c.ConsentBasis.Phone, Link: c.Link}
+			EmailBasis: c.ConsentBasis.Email, SMSBasis: c.ConsentBasis.Phone, WhatsAppRefused: c.WhatsAppRefused, Link: c.Link}
 		if c.Email != "" {
 			p.Emails = []Address{{Value: c.Email, Source: "contact", Verified: c.EmailConfirmed, FirstName: c.FirstName}}
 		}

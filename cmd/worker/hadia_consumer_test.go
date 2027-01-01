@@ -213,7 +213,7 @@ func TestHadiaPayoutNumberNeeded(t *testing.T) {
 
 	bare := m.Data(map[string]any{"owner_email": "a@example.com"}, &tenantInfo{})
 	out = renderEmail(t, m.TemplateID, bare)
-	mustContain(t, "payout number needed, bare", out, "Hello there", "Your registry has closed", "with money still to be paid to you")
+	mustContain(t, "payout number needed, bare", out, "Hello esteemed client", "Your registry has closed", "with money still to be paid to you")
 	for _, blank := range []string{"<strong></strong>", "Hello ,", " has closed after your event with  ", "Add your payout number</a>"} {
 		if strings.Contains(out, blank) {
 			t.Fatalf("bare payload renders %q:\n%s", blank, out)
@@ -397,10 +397,10 @@ func TestHadiaMemberInvitedV2(t *testing.T) {
 		t.Fatal(err)
 	}
 	var declared []struct {
-		Name     string            `json:"name"`
-		Category string            `json:"category"`
-		Body     string            `json:"body"`
-		Example  []string          `json:"example"`
+		Name     string   `json:"name"`
+		Category string   `json:"category"`
+		Body     string   `json:"body"`
+		Example  []string `json:"example"`
 		Buttons  []struct {
 			Text string `json:"text"`
 		} `json:"buttons"`
@@ -469,7 +469,7 @@ func TestHadiaReferralRewarded(t *testing.T) {
 	// No expiry (reward_valid_days 0) says so; a bare payload never renders a blank.
 	bare := m.Data(map[string]any{"reward_kind": "owner_step", "owner_email": "a@example.com", "reward_expires_at": nil}, &tenantInfo{})
 	out = renderEmail(t, m.TemplateID, bare)
-	mustContain(t, "referral rewarded, bare", out, "Hello there", "registries is now lower.", "has no end date")
+	mustContain(t, "referral rewarded, bare", out, "Hello esteemed client", "registries is now lower.", "has no end date")
 	for _, blank := range []string{"<strong></strong>", "Hello ,", "no less than .", "lasts until .", "See your Gift Hadia page"} {
 		if strings.Contains(out, blank) {
 			t.Fatalf("bare payload renders %q:\n%s", blank, out)

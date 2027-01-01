@@ -96,7 +96,11 @@ func selectCandidates(b *ent.Broadcast, people []Person, channels []string, take
 				phones = append(phones, n)
 			}
 		}
-		for _, ch := range personChannels(channels, email != "", len(phones) > 0) {
+		offered := channels
+		if marketing && p.WhatsAppRefused && email == "" && contains(channels, "sms") {
+			offered = []string{"sms"} // a phone alone gets one channel, and WhatsApp is refused
+		}
+		for _, ch := range personChannels(offered, email != "", len(phones) > 0) {
 			c := candidate{person: p, channel: ch, excluded: excluded[p.Key]}
 			consent, basis := p.SMSConsent, p.SMSBasis
 			if ch == "email" {
@@ -105,7 +109,11 @@ func selectCandidates(b *ent.Broadcast, people []Person, channels []string, take
 			} else {
 				c.address, c.first, c.backups = phones[0], phoneFirst, phones[1:]
 			}
-			if reason := marketingBlocked(consent, basis, p.ConsentRecorded, attested); marketing && reason != "" {
+			reason := marketingBlocked(consent, basis, p.ConsentRecorded, attested)
+			if reason == "" && ch == "whatsapp" && p.WhatsAppRefused {
+				reason = "said no to WhatsApp"
+			}
+			if marketing && reason != "" {
 				c.address, c.backups, c.reason = "", nil, reason
 			}
 			if c.address != "" {

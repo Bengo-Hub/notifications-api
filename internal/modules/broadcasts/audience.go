@@ -56,6 +56,9 @@ type Person struct {
 	// source does not say.
 	EmailBasis string
 	SMSBasis   string
+	// WhatsAppRefused is a person who emptied the WhatsApp box on a form: no marketing on WhatsApp,
+	// while SMS and email follow their own choices.
+	WhatsAppRefused bool
 	// Link is the person's own page for this broadcast (a customer's Year in Review), filled by
 	// the audience when it asked for one; the message uses it as {link}.
 	Link string

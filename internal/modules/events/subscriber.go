@@ -19,6 +19,7 @@ import (
 	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/messaging"
 	"github.com/bengobox/notifications-api/internal/moneyfmt"
+	"github.com/bengobox/notifications-api/internal/personname"
 )
 
 const (
@@ -271,7 +272,7 @@ func receiptShareWhatsApp(name, orderNumber string, total float64, currency, lin
 			"template_name":     "pos_receipt_share_btn",
 			"template_language": "en_US",
 			"template_params": []string{
-				nonEmpty(name, "there"),
+				personname.Full(name),
 				nonEmpty(orderNumber, "your order"),
 				moneyfmt.Format(total, currency),
 			},
@@ -669,10 +670,7 @@ func (s *Subscriber) handleTicketIssued(msg *nats.Msg) {
 		invBase = "https://inventoryapi.codevertexafrica.com"
 	}
 	ticketLink := fmt.Sprintf("%s/api/v1/%s/inventory/tickets/%s/pdf", strings.TrimRight(invBase, "/"), envelope.TenantID, p.Code)
-	buyerName := p.BuyerName
-	if buyerName == "" {
-		buyerName = "there"
-	}
+	buyerName := personname.Full(p.BuyerName)
 	s.publish(envelope.TenantID, "email", "events/ticket_issued", messaging.TargetCustomer, []string{p.BuyerEmail}, map[string]any{
 		"buyer_name":  buyerName,
 		"code":        p.Code,
@@ -736,7 +734,7 @@ func (s *Subscriber) handleISPSubscriberCreated(msg *nats.Msg) {
 	s.publishWithMetadata(tid, "whatsapp", "ispbilling/subscription_credentials", messaging.TargetCustomer, []string{e.Payload.Phone}, data, map[string]any{
 		"template_name": "ispbilling_subscription_activated_v1",
 		"template_params": []string{
-			nonEmpty(e.Payload.CustomerName, "there"),
+			personname.Full(e.Payload.CustomerName),
 			nonEmpty(e.Payload.PackageName, "internet"),
 			nonEmpty(e.Payload.PackageType, "package"),
 			nonEmpty(e.Payload.ExpiryAt, "the end of your package period"),

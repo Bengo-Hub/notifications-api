@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bengobox/notifications-api/internal/personname"
 )
 
 // Tokens a message may use. Values come from the recipient (first_name, name, business_name, and
@@ -123,32 +125,31 @@ func VarsFromMap(m map[string]any) Vars {
 }
 
 // greetingName is who "Dear ..." addresses: the person's first name, else their business
-// ("Urban Loft team"), else a neutral "there".
+// ("Urban Loft team"), else "esteemed client". A field that holds no name counts as empty.
 func (v Vars) greetingName() string {
-	if n := strings.TrimSpace(v.FirstName); n != "" {
+	if n := personname.Of(v.FirstName, v.Name); n != "" {
 		return n
 	}
 	if b := strings.TrimSpace(v.BusinessName); b != "" {
 		return b + " team"
 	}
-	if n := strings.TrimSpace(v.Name); n != "" {
+	if n := personname.Of(v.Name, v.Name); n != "" {
 		return n
 	}
-	return "there"
+	return personname.Esteemed
 }
 
-// Render fills the tokens in text. Plain substitution, not a template language: message text is
-// written by tenants and must never be able to run anything.
-func Render(text string, v Vars) string {
+// values are the words each token stands for.
+func (v Vars) values() map[string]string {
 	year := v.Year
 	if year == 0 {
-		year = time.Now().Year()
+		year = time.Now().In(mustLoc("")).Year() // previews and test sends; a broadcast sets it (yearFor)
 	}
 	name := strings.TrimSpace(v.Name)
-	if name == "" {
+	if personname.Of(name, name) == "" {
 		name = v.greetingName()
 	}
-	repl := map[string]string{
+	return map[string]string{
 		"first_name":    v.greetingName(),
 		"name":          name,
 		"business_name": strings.TrimSpace(v.BusinessName),
@@ -157,13 +158,34 @@ func Render(text string, v Vars) string {
 		"occasion":      strings.TrimSpace(v.Occasion),
 		"link":          strings.TrimSpace(v.Link),
 	}
-	return tokenRe.ReplaceAllStringFunc(text, func(m string) string {
-		key := m[1 : len(m)-1]
-		if val, ok := repl[key]; ok {
-			return val
+}
+
+// startsSentence says text put after before opens a sentence, so "esteemed client" takes a capital.
+func startsSentence(before string) bool {
+	before = strings.TrimRight(before, " \n")
+	return before == "" || strings.ContainsRune(".!?", rune(before[len(before)-1]))
+}
+
+// Render fills the tokens in text. Plain substitution, not a template language: message text is
+// written by tenants and must never be able to run anything.
+func Render(text string, v Vars) string {
+	repl := v.values()
+	var b strings.Builder
+	at := 0
+	for _, m := range tokenRe.FindAllStringSubmatchIndex(text, -1) {
+		val, ok := repl[text[m[2]:m[3]]]
+		if !ok {
+			continue
 		}
-		return m
-	})
+		b.WriteString(text[at:m[0]])
+		if val == personname.Esteemed && startsSentence(text[:m[0]]) {
+			val = strings.ToUpper(val[:1]) + val[1:]
+		}
+		b.WriteString(val)
+		at = m[1]
+	}
+	b.WriteString(text[at:])
+	return b.String()
 }
 
 // smsOptOut is appended to marketing SMS (Kenya CA consumer protection rules: a free opt-out in

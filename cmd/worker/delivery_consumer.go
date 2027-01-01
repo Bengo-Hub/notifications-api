@@ -191,7 +191,7 @@ func deliveryCustomer(ctx context.Context, res *contacts.Resolver, evt deliveryE
 // the greeting and the business's support contact.
 func deliveryEmailData(mapping deliveryNotificationMapping, payload map[string]interface{}, ti *tenantInfo, customer contacts.Recipient) map[string]interface{} {
 	data := mapping.DataBuilder(payload, deliveryTrackingLink(payload, ti))
-	data["name"] = firstNonEmpty(customer.Name, "there")
+	data["name"] = clientName(customer.Name)
 	if link := deliverySupportLink(ti); link != "" {
 		data["support_link"] = link
 	} else if ti != nil && strings.TrimSpace(ti.ContactPhone) != "" {
