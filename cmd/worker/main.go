@@ -306,6 +306,7 @@ func main() {
 	// Paid channels are gated at the source: every consumer publishes through messaging.Publish,
 	// which drops an SMS or WhatsApp message for a tenant with no plan, bundle or credit before it
 	// is queued, rendered or logged.
+	creditsClient.TellWith(credits.NewRefusedNotice(nc, nilIfTyped(redisClient), logg.Named("refused_notice")))
 	messaging.SetChannelGate(credits.NewSendGate(creditsClient, func(ctx context.Context, tenant string) (uuid.UUID, bool) {
 		if id, err := uuid.Parse(tenant); err == nil {
 			return id, true
@@ -549,7 +550,7 @@ func main() {
 	// notifications, and custom-addon fulfillment for SMS credits / WhatsApp plans)
 	startSubscriptionConsumer(ctx, nc, js, cfg, tr, logg)
 	// Low-balance alerts for every credit and provider (billing.balance.low).
-	startBalanceLowConsumer(ctx, nc, js, cfg, tr, logg)
+	startBalanceLowConsumer(ctx, nc, js, cfg, tr, creditsClient, logg)
 	// Somebody wrote to a business that has no WhatsApp credits to answer them.
 	if redisClient != nil {
 		startNoCreditsConsumer(ctx, nc, js, cfg, tr, wapool.NewRouter(redisClient), dbPool, logg)
@@ -1080,6 +1081,7 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		if !dec.Allowed {
 			logg.Warn("sms send skipped by credit check", zap.String("tenant_id", tenantID.String()),
 				zap.String("template", msg.TemplateID), zap.String("reason", dec.Reason))
+			cc.Refused(ctx, tenantID, credits.ServiceSMS, dec.Reason, *msg)
 			return skippedUnpaid(credits.RefusalMessage(credits.ServiceSMS, dec.Reason))
 		}
 		defer refundOnFailure(ctx, cc, logg, &retErr, dec, tenantID, credits.ServiceSMS, chargeKey)
@@ -1179,6 +1181,7 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 			case !dec.Allowed:
 				logg.Warn("whatsapp send skipped by credit check", zap.String("tenant_id", tenantID.String()),
 					zap.String("template", msg.TemplateID), zap.String("service", waService), zap.String("reason", dec.Reason))
+				cc.Refused(ctx, tenantID, waService, dec.Reason, *msg)
 				return skippedUnpaid(credits.RefusalMessage(waService, dec.Reason))
 			default:
 				defer refundOnFailure(ctx, cc, logg, &retErr, dec, tenantID, waService, chargeKey)

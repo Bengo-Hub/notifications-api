@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/credits"
 )
 
 // The event as subscriptions-api and marketflow-ai publish it (shared-events envelope).
@@ -51,6 +52,66 @@ func TestBalanceLowTenantNotice(t *testing.T) {
 	if c := partyContacts(p); c["email"] == "" || c["whatsapp"] == "" {
 		t.Fatalf("both channels expected: %v", c)
 	}
+}
+
+// WhatsApp credits are one balance in KES for the owner (subscriptions-api sharedWhatsAppBalance).
+func TestBalanceLowWhatsAppInShillings(t *testing.T) {
+	tid := uuid.New()
+	evt := balanceEvent(t, balancealert.Alert{Scope: "tenant", TenantID: tid.String(), Resource: "whatsapp", ResourceLabel: "WhatsApp credits",
+		Level: "low", Remaining: 50, Unit: "KES", Threshold: 50, Period: "2027-01"})
+	n := balanceLowNotice(evt, &tenantInfo{ID: tid, Name: "Aquinater"}, "owner@shop.co", []string{"0712345678"})
+	if got := strings.Join(n.Parties[0].WhatsApp.Params, "|"); got != "Aquinater|WhatsApp credits|is low|KES 50" {
+		t.Fatalf("params = %s", got)
+	}
+	if n.Subject != "WhatsApp credits balance is running low: buy more to keep it going" {
+		t.Fatalf("subject = %s", n.Subject)
+	}
+	mustContain(t, "low", renderEmail(t, n.TemplateID, n.Data), "Your WhatsApp credits balance is down to KES 50.")
+}
+
+// Messages to customers that stop for lack of credits: the business gets an email that says so.
+func TestMessagesBlockedNotice(t *testing.T) {
+	tid := uuid.New()
+	ti := &tenantInfo{ID: tid, Name: "Gram Auto Spares"}
+	for _, c := range []struct {
+		resource, refused, channel, link string
+		want                             []string
+	}{
+		{"whatsapp", credits.ReasonServiceNotActivated, "WhatsApp", "https://notifications.codevertexafrica.com/billing/whatsapp",
+			[]string{"has no WhatsApp credits yet", "you can ignore this email"}},
+		{"sms", credits.ReasonInsufficient, "SMS", pricingAppBase + "/billing",
+			[]string{"SMS credits are used up", "at most once a week"}},
+	} {
+		evt := balanceEvent(t, balancealert.Alert{Scope: "tenant", TenantID: tid.String(), Resource: c.resource, Level: "empty", Period: "2027-01-01"})
+		evt.Payload.Refused = c.refused
+		n := balanceLowNotice(evt, ti, "owner@gram.co", []string{"0712345678"})
+		if n.TemplateID != "billing/messages_blocked" || n.Scope != messaging.SenderScopePlatform ||
+			n.Subject != "Your customers are not getting your "+c.channel+" messages" {
+			t.Fatalf("notice = %+v", n)
+		}
+		if got := partyContacts(n.Parties[0]); got["email"] == "" || len(got) != 1 {
+			t.Fatalf("email only: %v", got)
+		}
+		out := renderEmail(t, n.TemplateID, n.Data)
+		mustContain(t, c.channel, out, append(c.want, "Hello Gram Auto Spares,", `href="`+c.link+`"`, "Buy "+c.channel+" credits")...)
+		mustNotBlank(t, c.channel, out)
+	}
+	var evt balanceLowEvent
+	if err := json.Unmarshal([]byte(`{"payload":{"scope":"tenant","resource":"sms","refused":"insufficient_credits"}}`), &evt); err != nil ||
+		evt.Payload.Refused != credits.ReasonInsufficient || evt.Payload.Resource != "sms" {
+		t.Fatalf("decoded %+v %v", evt.Payload, err)
+	}
+}
+
+// The approval email says, before the first message, what is free and what needs credits.
+func TestTenantApprovedEmailNamesCredits(t *testing.T) {
+	out := renderEmail(t, "auth/tenant_approved", map[string]any{
+		"name": "Aquinater", "org_name": "Aquinater", "login_url": "https://accounts.example/login", "brand_name": "Codevertex",
+		"whatsapp_credits_url": notificationsAppBase + "/" + whatsAppCreditsPath, "billing_url": pricingAppBase + "/billing",
+	})
+	mustContain(t, "approved", out, "email is free", "without credits they are not sent",
+		`href="https://notifications.codevertexafrica.com/billing/whatsapp"`, `href="https://pricing.codevertexafrica.com/billing"`)
+	mustNotBlank(t, "approved", out)
 }
 
 func TestBalanceLowPlatformNotice(t *testing.T) {

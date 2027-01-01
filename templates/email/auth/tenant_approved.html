@@ -4,5 +4,7 @@
   <p>
     <a href="{{ .login_url }}" style="background:{{ or .brand_primary_color "#0F766E" }};color:#ffffff !important;text-decoration:none;padding:10px 16px;border-radius:6px;display:inline-block;">Sign In</a>
   </p>
+  <p><strong>Before you write to your customers:</strong> email is free. WhatsApp and SMS messages are paid from your own credits, and without credits they are not sent. That covers automatic replies, follow-ups, greetings, and order and payment updates. We email you when your credits run low.</p>
+  <p><a href="{{ .whatsapp_credits_url }}">Buy WhatsApp credits</a> or <a href="{{ .billing_url }}">buy SMS credits</a></p>
   <p style="color:#6b7280;">Cheers,<br/>{{ or .brand_name .brand }}</p>
 {{ end }}

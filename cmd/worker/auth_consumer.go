@@ -421,7 +421,8 @@ func startAuthNotificationConsumer(ctx context.Context, nc *nats.Conn, cfg *conf
 			reason, _ := payload["reason"].(string)
 			tenantID, _ := payload["tenant_id"].(string)
 
-			data := map[string]any{"name": name, "org_name": orgName, "login_url": loginURL}
+			data := map[string]any{"name": name, "org_name": orgName, "login_url": loginURL,
+				"whatsapp_credits_url": notificationsAppBase + "/" + whatsAppCreditsPath, "billing_url": pricingAppBase + "/billing"}
 			if reason != "" {
 				data["reason"] = reason
 			}

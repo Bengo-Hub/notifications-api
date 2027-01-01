@@ -303,7 +303,7 @@ func (h *NotificationHandler) Enqueue(w http.ResponseWriter, r *http.Request) {
 	}
 	// A WhatsApp message is checked against its own category's credits (its template's Meta
 	// category, or replies to customers for free-form text).
-	if service := credits.ServiceForMessage(msg); service != "" && h.refuseForCredits(w, r, tenant, req.Channel, service, len(req.To)) {
+	if service := credits.ServiceForMessage(msg); service != "" && h.refuseForCredits(w, r, tenant, service, msg) {
 		return
 	}
 
@@ -384,7 +384,7 @@ func (h *NotificationHandler) enqueueSandbox(w http.ResponseWriter, r *http.Requ
 
 // refuseForCredits writes a 402 and returns true when subscriptions-api says the send would be
 // refused. Unknown tenants and a failing check let the send through to the worker.
-func (h *NotificationHandler) refuseForCredits(w http.ResponseWriter, r *http.Request, tenant, channel, service string, recipients int) bool {
+func (h *NotificationHandler) refuseForCredits(w http.ResponseWriter, r *http.Request, tenant, service string, msg messaging.Message) bool {
 	if h.credits == nil {
 		return false
 	}
@@ -392,7 +392,7 @@ func (h *NotificationHandler) refuseForCredits(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return false
 	}
-	dec, err := h.credits.Check(r.Context(), tid, service, int64(max(recipients, 1)), false)
+	dec, err := h.credits.Check(r.Context(), tid, service, int64(max(len(msg.To), 1)), false)
 	if err != nil {
 		h.log.Warn("credit pre-check failed, leaving the decision to the worker", zap.Error(err), zap.String("tenant", tenant))
 		return false
@@ -400,11 +400,12 @@ func (h *NotificationHandler) refuseForCredits(w http.ResponseWriter, r *http.Re
 	if dec.Allowed {
 		return false
 	}
+	h.credits.Refused(r.Context(), tid, service, dec.Reason, msg)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusPaymentRequired)
 	json.NewEncoder(w).Encode(map[string]any{
 		"error":     dec.Reason,
-		"channel":   channel,
+		"channel":   msg.Channel,
 		"service":   service,
 		"message":   credits.RefusalMessage(service, dec.Reason),
 		"topup_url": h.upgradeURL,

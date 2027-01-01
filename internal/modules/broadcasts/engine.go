@@ -634,7 +634,8 @@ func (e *Engine) claim(ctx context.Context, broadcastID uuid.UUID, channel strin
 
 // senderProbe is the sender side of a broadcast's messages on one channel, for the send gate.
 func (e *Engine) senderProbe(b *ent.Broadcast, channel string) messaging.Message {
-	probe := messaging.Message{TenantID: e.PlatformID, Channel: channel, SenderScope: messaging.SenderScopePlatform}
+	probe := messaging.Message{TenantID: e.PlatformID, Channel: channel, SenderScope: messaging.SenderScopePlatform,
+		Target: messaging.TargetCustomer}
 	if b.TenantID != nil {
 		probe.TenantID, probe.SenderScope = b.TenantID.String(), messaging.SenderScopeTenant
 	}

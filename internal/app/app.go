@@ -201,6 +201,9 @@ func New(ctx context.Context) (*App, error) {
 	healthHandler := handlers.NewHealthHandler(log, dbPool, redisClient, natsConn)
 	// SMS and WhatsApp balances, plans, bundles and overage are owned by subscriptions-api.
 	creditsClient := credits.New(serviceclient.New(serviceclient.DefaultConfig(cfg.Services.SubscriptionsAPI, "subscriptions-api", log.Named("credits.client"))), cfg.Security.APIKey)
+	if redisClient != nil {
+		creditsClient.TellWith(credits.NewRefusedNotice(natsConn, redisClient, log.Named("refused_notice")))
+	}
 	// The API publishes too (enqueue, broadcasts, inbox): the same source-side gate as the worker
 	// drops SMS and WhatsApp messages for a tenant with no plan, bundle or credit.
 	messaging.SetChannelGate(credits.NewSendGate(creditsClient, func(ctx context.Context, t string) (uuid.UUID, bool) {

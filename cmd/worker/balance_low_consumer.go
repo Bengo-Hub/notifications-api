@@ -18,6 +18,7 @@ import (
 
 	"github.com/bengobox/notifications-api/internal/config"
 	"github.com/bengobox/notifications-api/internal/messaging"
+	"github.com/bengobox/notifications-api/internal/modules/credits"
 )
 
 // One consumer for every low-balance alert on the platform (shared-events balancealert):
@@ -25,6 +26,8 @@ import (
 //   - tenant scope, from subscriptions-api: AI credits, eTIMS API tokens, SMS, WhatsApp and any
 //     credit service it adds later. The tenant's admin gets an email and a WhatsApp message with
 //     a View balance button to the subscriptions billing page.
+//   - tenant scope with "refused", from this service (credits/refused_notice.go): messages to
+//     customers stop for lack of SMS or WhatsApp credits. The admin gets an email that says so.
 //   - platform scope, from marketflow-ai: the platform owner's provider balances (fal,
 //     Higgsfield, ElevenLabs and later providers). The platform owner gets the same two
 //     channels with a button to that provider's own billing page (the platform pays it directly).
@@ -53,9 +56,40 @@ func providerBillingSuffix(provider string) string {
 const platformOwnerSlug = "codevertex"
 
 type balanceLowEvent struct {
-	ID       string             `json:"id"`
-	TenantID string             `json:"tenant_id"`
-	Payload  balancealert.Alert `json:"payload"`
+	ID       string            `json:"id"`
+	TenantID string            `json:"tenant_id"`
+	Payload  balanceLowPayload `json:"payload"`
+}
+
+// balanceLowPayload is the alert and, when a message to a customer was stopped for lack of credits,
+// why (credits.PayloadRefused).
+type balanceLowPayload struct {
+	balancealert.Alert
+	Refused string `json:"refused"`
+}
+
+// messagesBlockedNotice tells a business, by email, that its customers are not getting its SMS or
+// WhatsApp messages and where to buy credits. The WhatsApp notice belongs to the moment the balance
+// ran out; a business that never bought credits is not written to on WhatsApp.
+func messagesBlockedNotice(evt balanceLowEvent, ti *tenantInfo, email string) partyNotice {
+	channel, link := "WhatsApp", notificationsAppBase+"/"+whatsAppCreditsPath
+	if evt.Payload.Resource == credits.ServiceSMS {
+		channel, link = "SMS", pricingAppBase+"/billing"
+	}
+	return partyNotice{
+		ServiceID:  "billing",
+		TenantID:   ti.ID.String(),
+		TemplateID: "billing/messages_blocked",
+		Subject:    "Your customers are not getting your " + channel + " messages",
+		Scope:      messaging.SenderScopePlatform,
+		Country:    ti.Country,
+		IdemBase:   "messages-blocked-" + evt.ID,
+		Data: map[string]any{
+			"name": waParam(ti.Name, "there"), "channel": channel, "action_link": link,
+			"never_bought": evt.Payload.Refused == credits.ReasonServiceNotActivated,
+		},
+		Parties: []noticeParty{{Target: messaging.TargetTenantAdmin, Email: email, Channels: []string{"email"}}},
+	}
 }
 
 // balanceLowText is the plain wording of the alert, shared by both templates.
@@ -67,9 +101,9 @@ func balanceLowText(a balancealert.Alert) (remaining, threshold, headline string
 		label = a.Resource
 	}
 	if a.Level == balancealert.LevelEmpty {
-		headline = label + " has run out"
+		headline = label + " balance has run out"
 	} else {
-		headline = label + " is running low"
+		headline = label + " balance is running low"
 	}
 	if a.Estimate {
 		remaining = "about " + remaining
@@ -77,11 +111,13 @@ func balanceLowText(a balancealert.Alert) (remaining, threshold, headline string
 	return
 }
 
-// formatUnits prints an amount in its unit: USD with cents, counts as whole numbers.
+// formatUnits prints an amount in its unit: USD with cents, whole shillings, counts as whole numbers.
 func formatUnits(v float64, unit string) string {
 	switch strings.ToLower(unit) {
 	case "usd":
 		return fmt.Sprintf("USD %.2f", v)
+	case "kes":
+		return "KES " + formatCount(v)
 	case "":
 		return formatCount(v)
 	}
@@ -114,7 +150,10 @@ func formatCount(v float64) string {
 // platform alert by email in place of the owner's contact email; the WhatsApp message goes to
 // the owner's billing phone either way.
 func balanceLowNotice(evt balanceLowEvent, ti *tenantInfo, email string, phones []string, alertEmails ...string) partyNotice {
-	a := evt.Payload
+	a := evt.Payload.Alert
+	if evt.Payload.Refused != "" && a.Scope == balancealert.ScopeTenant {
+		return messagesBlockedNotice(evt, ti, email)
+	}
 	remaining, threshold, headline := balanceLowText(a)
 	label := waParam(a.ResourceLabel, a.Resource)
 	name := waParam(ti.Name, "there")
@@ -198,7 +237,7 @@ func balanceLowNotice(evt balanceLowEvent, ti *tenantInfo, email string, phones 
 
 // handleBalanceLow resolves who to tell and sends the notice. A recipient with no contact is
 // logged and the event acknowledged: there is nobody to tell.
-func handleBalanceLow(ctx context.Context, nc *nats.Conn, cfg *config.Config, tr *tenantResolver, evt balanceLowEvent, logg *zap.Logger) error {
+func handleBalanceLow(ctx context.Context, nc *nats.Conn, cfg *config.Config, tr *tenantResolver, cc *credits.Client, evt balanceLowEvent, logg *zap.Logger) error {
 	a := evt.Payload
 	var (
 		ti  *tenantInfo
@@ -247,6 +286,9 @@ func handleBalanceLow(ctx context.Context, nc *nats.Conn, cfg *config.Config, tr
 	if err := sendToParties(ctx, nc, cfg, n); err != nil {
 		return err
 	}
+	if a.Scope == balancealert.ScopeTenant && a.Level == balancealert.LevelEmpty && a.Refused == "" {
+		cc.QuietRefused(ctx, ti.ID, a.Resource) // this notice already says it
+	}
 	logg.Info("balance alert dispatched", zap.String("scope", a.Scope), zap.String("resource", a.Resource),
 		zap.String("level", a.Level), zap.String("tenant_id", ti.ID.String()))
 	return nil
@@ -255,7 +297,7 @@ func handleBalanceLow(ctx context.Context, nc *nats.Conn, cfg *config.Config, tr
 // startBalanceLowConsumer subscribes to billing.balance.low on the subscription stream (which
 // binds billing.>), with one durable deliver group across replicas and an idempotency store, so
 // each alert is sent once.
-func startBalanceLowConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamContext, cfg *config.Config, tr *tenantResolver, logg *zap.Logger) {
+func startBalanceLowConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStreamContext, cfg *config.Config, tr *tenantResolver, cc *credits.Client, logg *zap.Logger) {
 	if nc == nil || js == nil {
 		logg.Warn("skipping balance alert consumer: NATS not available")
 		return
@@ -287,7 +329,7 @@ func startBalanceLowConsumer(ctx context.Context, nc *nats.Conn, js nats.JetStre
 				return
 			}
 		}
-		if err := handleBalanceLow(ctx, nc, cfg, tr, evt, logg); err != nil {
+		if err := handleBalanceLow(ctx, nc, cfg, tr, cc, evt, logg); err != nil {
 			logg.Error("balance alert failed", zap.Error(err))
 			_ = m.NakWithDelay(30 * time.Second)
 			return

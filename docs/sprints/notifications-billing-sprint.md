@@ -1,5 +1,9 @@
 # Sprint Doc: Credit-Based Notifications (SMS/WhatsApp)
 
+> **2027-01-01:** a message to a customer that stops for lack of SMS or WhatsApp credits is now told to the business by
+> email, with the link to buy (`billing/messages_blocked`, `docs/channel-routing.md`, "The business is told"). The approval
+> email names what is free and what needs credits. Open: show the WhatsApp balance where MarketFlow switches follow-ups on.
+
 > **2026-10-31:** paid channels are now gated at the source (`credits.SendGate` behind `messaging.Publish`, see
 > `docs/channel-routing.md`): no message, render or delivery-log row for a tenant without an SMS or WhatsApp plan,
 > bundle or credit. The old wallet and WhatsApp plan tables are gone from production; only the `*_bk_20261019`

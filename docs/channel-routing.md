@@ -51,6 +51,16 @@ recipient but never as a `delivery_logs` row. Before 2026-10-31 every refused at
 rendered and logged as `skipped` (boi alone logged 734 SMS refusals in a month); those rows were
 deleted.
 
+**The business is told (2027-01-01).** A message for a customer that is refused because credits are used up or were never
+bought raises the central `billing.balance.low` alert with `refused` set (`internal/modules/credits/refused_notice.go`), from
+the gate, the HTTP enqueue and the worker's charge alike. The balance alert consumer turns it into the email
+`billing/messages_blocked` with the link to buy. It goes at most once a week per business and channel while credits are used
+up, and once in 90 days to a business that never bought any. The WhatsApp kinds count as one channel. Not told here: copies
+for staff or the owner, a missing subscription, codes (`billing/codes_blocked`), a person waiting for a reply
+(`billing/customer_waiting`), and the week after the "has run out" alert. Before this, 429 New Year greetings of three
+businesses were refused and nobody was told. The approval email (`auth/tenant_approved`) now also says that email is free and
+that WhatsApp and SMS need credits, with both links.
+
 POS sale receipts (`pos.sale.notification_requested`) go by email or WhatsApp only (`receiptChannel` in
 `internal/modules/events/subscriber.go`; pos-api resolves the same way and refuses unpaid WhatsApp with 402 before
 publishing). Automatic receipts after every sale go by email; WhatsApp only when the tenant enabled

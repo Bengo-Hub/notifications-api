@@ -1,0 +1,21 @@
+{{ define "content" }}
+  <p>Hello {{ .name }},</p>
+  <h2 style="color: #b45309;">Your customers are not getting your {{ .channel }} messages</h2>
+  {{ if .never_bought }}
+  <p>Your account has no {{ .channel }} credits yet, so your {{ .channel }} messages to customers are not sent. That covers greetings, order and payment updates, and follow-ups.</p>
+  {{ else }}
+  <p>Your {{ .channel }} credits are used up, so your {{ .channel }} messages to customers are not sent. That covers greetings, order and payment updates, and follow-ups.</p>
+  {{ end }}
+  <p>Every {{ .channel }} message has a cost, and your credits pay for it. You see the price before you pay. Email stays free and keeps going to every customer who has one.</p>
+
+  <p>
+    <a class="button" href="{{ .action_link }}">Buy {{ .channel }} credits</a>
+  </p>
+
+  <p>New messages go out as soon as you have credits. Messages missed until then are not sent later.</p>
+  {{ if .never_bought }}
+  <p>If you do not plan to use {{ .channel }}, you can ignore this email.</p>
+  {{ else }}
+  <p>You get this email at most once a week while messages are stopped.</p>
+  {{ end }}
+{{ end }}

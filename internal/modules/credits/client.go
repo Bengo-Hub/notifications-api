@@ -50,8 +50,9 @@ func (d Decision) Charged() bool {
 
 // Client talks to subscriptions-api.
 type Client struct {
-	sc     *serviceclient.Client
-	apiKey string
+	sc      *serviceclient.Client
+	apiKey  string
+	refused *RefusedNotice // nil: refusals are told to nobody (refused_notice.go)
 }
 
 // New creates a client. apiKey is the platform's internal service key.

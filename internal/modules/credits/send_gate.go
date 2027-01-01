@@ -36,7 +36,8 @@ type gateKey struct {
 }
 
 type gateAnswer struct {
-	reason  string
+	reason  string // the text a sender reads, "" when allowed
+	code    string // subscriptions-api's reason
 	expires time.Time
 }
 
@@ -70,6 +71,9 @@ func (g *SendGate) Blocked(ctx context.Context, msg messaging.Message) string {
 	g.mu.Lock()
 	if a, hit := g.answers[key]; hit && now.Before(a.expires) {
 		g.mu.Unlock()
+		if a.reason != "" {
+			g.client.Refused(ctx, tenantID, service, a.code, msg)
+		}
 		return a.reason
 	}
 	g.mu.Unlock()
@@ -98,7 +102,10 @@ func (g *SendGate) Blocked(ctx context.Context, msg messaging.Message) string {
 			}
 		}
 	}
-	g.answers[key] = gateAnswer{reason: reason, expires: now.Add(g.ttl)}
+	g.answers[key] = gateAnswer{reason: reason, code: dec.Reason, expires: now.Add(g.ttl)}
 	g.mu.Unlock()
+	if reason != "" {
+		g.client.Refused(ctx, tenantID, service, dec.Reason, msg)
+	}
 	return reason
 }
