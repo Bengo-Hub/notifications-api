@@ -1,7 +1,7 @@
 {{ define "content" }}
   <p>Hello {{ or .name "there" }},</p>
   <h2>Thank you for your gift</h2>
-  <p>Your gift to {{ .registry }} has arrived.</p>
+  <p>Your gift to {{ .registry }} has arrived.{{ if .owner }} This thank-you comes from {{ .owner }}.{{ end }}</p>
   <table>
     <tr><td>Gift</td><td><strong>{{ .gift }}</strong></td></tr>
     <tr><td>Fee</td><td>{{ .fee }}</td></tr>

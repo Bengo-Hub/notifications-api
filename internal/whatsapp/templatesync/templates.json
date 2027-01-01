@@ -658,6 +658,15 @@
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
+    "name": "occasion_national_day_v3",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: Kenyan national days, words that fit every business and reader (params: first_name, occasion, sender_name). Falls back to occasion_national_day_v2 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy {{2}}. We wish you a proud and restful holiday, and we thank you for being with us.\n\nAll of us at {{3}} wish you a wonderful holiday.",
+    "example": ["Titus", "Mashujaa Day", "Codevertex Africa"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
     "name": "occasion_christmas_v2",
     "category": "MARKETING",
     "language": "en_US",
@@ -676,12 +685,48 @@
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
+    "name": "occasion_christmas_v4",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion christmas, words that fit every business, with or without premises (params: first_name, sender_name). Falls back to occasion_christmas_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nMerry Christmas and Heri ya Krismasi! This season is about the people we love, the laughter we share and the moments we remember. We are truly grateful you are part of our community this year.\n\nMay your days be full of warmth, rest and good company. Whenever you need us, we are here for you.\n\nWarm wishes from all of us at {{2}}. Happy holidays!",
+    "example": ["Wanjiku", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
     "name": "occasion_new_year_v3",
     "category": "MARKETING",
     "language": "en_US",
     "source": "broadcasts: occasion new_year, warmer wording for every business type (params: first_name, year, sender_name)",
     "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! Thank you for being part of our story this year. Whatever {{2}} holds for you, the big wins and the quiet moments, we hope it brings good health, peace and plenty to celebrate.\n\nWe look forward to seeing you again soon. All of us at {{3}} wish you a happy New Year!",
     "example": ["Wanjiku", "2027", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_new_year_v4",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, words that fit every business, with or without premises (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! Thank you for being part of our story. Whatever {{2}} holds for you, the big wins and the quiet moments, we hope it brings good health, peace and plenty to celebrate.\n\nWe are glad to start another year with you. All of us at {{3}} wish you a happy New Year!",
+    "example": ["Wanjiku", "2027", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_hospitality_new_year_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, food and hospitality, whether guests come in or the food goes out (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHeri ya Mwaka Mpya! The best moments of a year are shared: the toast, the long story, the laugh nobody can explain later. Thank you for letting us be part of yours.\n\nWhatever {{2}} brings you, the big wins or the quiet Sundays, we would love to look after you. With love from all of us at {{3}}. Karibu sana!",
+    "example": ["Wanjiku", "2027", "The Urban Loft Cafe"],
+    "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
+  },
+  {
+    "name": "occasion_business_new_year_v2",
+    "category": "MARKETING",
+    "language": "en_US",
+    "source": "broadcasts: occasion new_year, the platform to everyone who works with it, with or without premises or a team (params: first_name, year, sender_name). Falls back to occasion_new_year_v3 until Meta approves it",
+    "body": "Dear {{1}},\n\nHappy New Year! You kept going on the days nobody saw: the early starts, the late nights, the plans that had to change. Thank you for letting us build beside you.\n\nMay {{2}} bring you people who value your work, peaceful nights and growth you can be proud of. We are with you every step of the way. From all of us at {{3}}, Heri ya Mwaka Mpya!",
+    "example": ["Wanjiku", "2027", "Codevertex Africa"],
     "buttons": [{"type": "QUICK_REPLY", "text": "Stop promotions"}]
   },
   {
@@ -1530,6 +1575,28 @@
     "source": "whatsapp/hadia/gift_receipt.txt (params: name, registry, gift, fee, total, receipt; button: r/<code>)",
     "body": "Hello {{1}},\n\nThank you for your gift to {{2}}. Gift *{{3}}*, fee {{4}}, total paid {{5}}. Reference {{6}}, keep this message as your receipt.",
     "example": ["Jane", "Amina and Tom's wedding", "KES 5,000", "KES 52", "KES 5,052", "TK41AB2CDE"],
+    "buttons": [
+      {"type": "URL", "text": "View registry", "url": "https://hadiafrica.com/{{1}}", "example": ["r/AB12CD34"]}
+    ]
+  },
+  {
+    "name": "hadia_gift_receipt_v2_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hadia/gift_receipt.txt when the owner thanks guests automatically (params: name, owner, registry, gift, fee, total, receipt; button: r/<code>). Falls back to hadia_gift_receipt_v1_btn until Meta approves it",
+    "body": "Hello {{1}},\n\nThank you from {{2}} for your gift to {{3}}. The gift was *{{4}}*, the fee was {{5}} and the total paid was {{6}}. The payment reference is {{7}}. Please keep this message as your receipt.",
+    "example": ["Jane", "Amina", "Amina and Tom's wedding", "KES 5,000", "KES 52", "KES 5,052", "TK41AB2CDE"],
+    "buttons": [
+      {"type": "URL", "text": "View registry", "url": "https://hadiafrica.com/{{1}}", "example": ["r/AB12CD34"]}
+    ]
+  },
+  {
+    "name": "hadia_gift_thankyou_v1_btn",
+    "category": "UTILITY",
+    "language": "en_US",
+    "source": "whatsapp/hadia/gift_thankyou.txt (params: name, owner, item, registry; button: r/<code>)",
+    "body": "Hello {{1}},\n\nThank you from {{2}} for buying *{{3}}* for {{4}}. It is now marked as bought on the registry, so there is nothing more for you to do.",
+    "example": ["Jane", "Amina", "Dinner set", "Amina and Tom's wedding"],
     "buttons": [
       {"type": "URL", "text": "View registry", "url": "https://hadiafrica.com/{{1}}", "example": ["r/AB12CD34"]}
     ]

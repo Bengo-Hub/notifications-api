@@ -270,6 +270,49 @@ func TestHadiaGiftReceipt(t *testing.T) {
 	}
 }
 
+// With auto_thank the receipt is the owner's thank-you as well, one message for one gift; without it,
+// or when only a stand-in name is known, it stays the plain receipt.
+func TestHadiaReceiptThanksInTheOwnersName(t *testing.T) {
+	m := hadiaMappings["gift.received"][0]
+	for _, c := range []struct {
+		auto  any
+		owner string
+		want  string
+		n     int
+	}{
+		{true, "Amina", "hadia_gift_receipt_v2_btn", 7},
+		{true, "Registry owner", "hadia_gift_receipt_v1_btn", 6},
+		{true, "", "hadia_gift_receipt_v1_btn", 6},
+		{false, "Amina", "hadia_gift_receipt_v1_btn", 6},
+		{nil, "Amina", "hadia_gift_receipt_v1_btn", 6},
+	} {
+		p := map[string]any{"guest_name": "Jane", "owner_name": c.owner, "registry_title": "Wedding", "amount": "5000.00"}
+		if c.auto != nil {
+			p["auto_thank"] = c.auto
+		}
+		name, params := m.WAVariant(m.Data(p, &tenantInfo{}))
+		if name != c.want || len(params) != c.n || (c.n == 7 && params[1] != "Amina") {
+			t.Errorf("auto_thank %v, owner %q: %s %v", c.auto, c.owner, name, params)
+		}
+	}
+}
+
+// A guest who bought a gift is thanked by name, in the owner's name or "your host".
+func TestHadiaBoughtGiftThankYou(t *testing.T) {
+	m := hadiaMappings["thankyou.guest"][0]
+	if !m.Skip(map[string]any{"guest_name": "Jane"}) {
+		t.Error("nobody to thank without a phone or an email")
+	}
+	p := map[string]any{"guest_name": "Jane", "guest_phone": "+254700000001", "owner_name": "Amina", "item_title": "Dinner set", "registry_title": "Wedding"}
+	if got := strings.Join(m.WAParams(m.Data(p, &tenantInfo{})), "|"); got != "Jane|Amina|Dinner set|Wedding" {
+		t.Errorf("params %q", got)
+	}
+	p["owner_name"], p["guest_name"] = "Registry owner", "Registry"
+	if got := strings.Join(m.WAParams(m.Data(p, &tenantInfo{})), "|"); got != "esteemed client|your host|Dinner set|Wedding" {
+		t.Errorf("params with stand-in names %q", got)
+	}
+}
+
 // Exactly one message per reason, and an unconfirmed payout never claims the money is safe.
 func TestHadiaPayoutFailureMessages(t *testing.T) {
 	msgs := hadiaMappings["payout.delayed"]

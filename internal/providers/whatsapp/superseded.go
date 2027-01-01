@@ -36,10 +36,16 @@ var superseded = map[string]supersededTemplate{
 	"occasion_christmas_v3": {old: "occasion_christmas_v2"},
 	"occasion_new_year_v3":  {old: "occasion_new_year_v2"},
 	// 31 December 2026: New Year in the words of each trade; same parameters as the general one.
-	"occasion_hospitality_new_year_v1":   {old: "occasion_new_year_v3"},
 	"occasion_retail_new_year_v1":        {old: "occasion_new_year_v3"},
 	"occasion_gift_registry_new_year_v1": {old: "occasion_new_year_v3"},
-	"occasion_business_new_year_v1":      {old: "occasion_new_year_v3"},
+	// 1 January 2027: greetings that also fit businesses without premises; same parameters.
+	"occasion_hospitality_new_year_v2": {old: "occasion_new_year_v3"},
+	"occasion_business_new_year_v2":    {old: "occasion_new_year_v3"},
+	"occasion_new_year_v4":             {old: "occasion_new_year_v3"},
+	"occasion_christmas_v4":            {old: "occasion_christmas_v3"},
+	"occasion_national_day_v3":         {old: "occasion_national_day_v2"},
+	// 1 January 2027: the gift receipt thanks the guest in the owner's name; v1 has no owner.
+	"hadia_gift_receipt_v2_btn": {old: "hadia_gift_receipt_v1_btn", order: []int{0, 2, 3, 4, 5, 6}},
 	// 28 December 2026: the Forever distributors' new title (occasions.FBOTitle); same parameters.
 	"occasion_fbo_new_year_v2":              {old: "occasion_fbo_new_year_v1"},
 	"occasion_fbo_christmas_v2":             {old: "occasion_fbo_christmas_v1"},

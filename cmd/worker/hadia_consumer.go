@@ -484,19 +484,28 @@ var hadiaMappings = map[string][]hadiaMessage{
 	// A gift arrived (hadia-api, from treasury.escrow.pot_credited): the guest's receipt when their
 	// phone is known (guests give no email), and an alert to the owner, or for an owner who chose a
 	// daily summary (owner_digest "daily") the gift is held for the 18:00 summary. The receipt is
-	// never held.
+	// never held, and with auto_thank (on unless the owner switched it off) it is the owner's
+	// thank-you too, so a guest gets one message for one gift (owner, 1 January 2027).
 	"gift.received": {
 		{PathKey: "registry_url", maskaniMapping: maskaniMapping{
 			TemplateID: "hadia/gift_receipt", PhoneKey: "guest_phone", EmailKey: "guest_email",
 			Subject: func(map[string]any) string { return "Your Hadia gift receipt" },
 			Data: func(p map[string]any, _ *tenantInfo) map[string]any {
-				return map[string]any{"name": clientName(p["guest_name"]), "registry": mStr(p, "registry_title"),
+				d := map[string]any{"name": clientName(p["guest_name"]), "registry": mStr(p, "registry_title"),
 					"gift": mMoney(p, "amount"), "fee": mMoneyOr(p, "fee", "KES 0"), "total": mMoneyOr(p, "total", mMoney(p, "amount")),
 					"receipt": waParam(p["receipt_ref"], "see your payment message")}
+				if on, _ := p["auto_thank"].(bool); on {
+					if owner := hadiaOwnerName(p); owner != "" {
+						d["owner"] = owner
+					}
+				}
+				return d
 			},
-			WATemplate: "hadia_gift_receipt_v1_btn",
-			WAParams: func(d map[string]any) []string {
-				return mParams(d, "name", "registry", "gift", "fee", "total", "receipt")
+			WAVariant: func(d map[string]any) (string, []string) {
+				if d["owner"] != nil {
+					return "hadia_gift_receipt_v2_btn", mParams(d, "name", "owner", "registry", "gift", "fee", "total", "receipt")
+				}
+				return "hadia_gift_receipt_v1_btn", mParams(d, "name", "registry", "gift", "fee", "total", "receipt")
 			},
 			Skip: func(p map[string]any) bool { return mStr(p, "guest_phone") == "" },
 		}},
@@ -512,6 +521,23 @@ var hadiaMappings = map[string][]hadiaMessage{
 			Skip:       func(p map[string]any) bool { return mStr(p, "owner_phone") == "" && mStr(p, "owner_email") == "" },
 		}},
 	},
+	// A gift was marked bought, by its guest or by the owner: the guest's thank-you in the owner's
+	// name, sent once (hadia-api reservations thankGuest; owner, 1 January 2027).
+	"thankyou.guest": {{PathKey: "registry_url", maskaniMapping: maskaniMapping{
+		TemplateID: "hadia/gift_thankyou", PhoneKey: "guest_phone", EmailKey: "guest_email",
+		Subject: func(p map[string]any) string { return "Thank you for your gift to " + mStr(p, "registry_title") },
+		Data: func(p map[string]any, _ *tenantInfo) map[string]any {
+			owner := hadiaOwnerName(p)
+			if owner == "" {
+				owner = "your host"
+			}
+			return map[string]any{"name": clientName(p["guest_name"]), "owner": owner,
+				"item": waParam(p["item_title"], "a gift"), "registry": mStr(p, "registry_title")}
+		},
+		WATemplate: "hadia_gift_thankyou_v1_btn",
+		WAParams:   func(d map[string]any) []string { return mParams(d, "name", "owner", "item", "registry") },
+		Skip:       func(p map[string]any) bool { return mStr(p, "guest_phone") == "" && mStr(p, "guest_email") == "" },
+	}}},
 	// A payout reached the owner's number (from treasury.escrow.dispatched).
 	"payout.completed": {{PathKey: "owner_url", maskaniMapping: maskaniMapping{
 		TemplateID: "hadia/payout_completed", PhoneKey: "owner_phone", EmailKey: "owner_email",

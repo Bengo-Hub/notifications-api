@@ -196,6 +196,8 @@ var Registry = []Type{
 	{Key: "hadia/privacy_requested", Label: "New data request (staff)", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/privacy_completed", Label: "Data request updated", Group: "Gift registry", Class: ClassEssential},
 	{Key: "hadia/gift_receipt", Label: "Gift receipt", Group: "Gift registry", Class: ClassEssential},
+	// On by default; each registry owner switches it off in Hadia (auto_thank).
+	{Key: "hadia/gift_thankyou", Label: "Thank-you for a bought gift", Group: "Gift registry", Class: ClassEssential},
 	// Owner gift alerts are on by default (8 November 2026): each owner already chooses one message per
 	// gift or a daily summary in Hadia, and hadia-api sends only the one chosen. As optional (off unless
 	// the tenant switched them on) every gift alert was dropped, whatever the owner chose.

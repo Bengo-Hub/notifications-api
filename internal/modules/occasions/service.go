@@ -202,18 +202,26 @@ func (s *Service) Seed(ctx context.Context) error {
 // business ("keeps businesses going", "building your business with us"), wrong for a gift
 // registry's guests or a cafe's diners. v3 reads right for every business type. Meta must approve
 // v3 (the template sync submits it) before the next Labour Day.
+//
+// 1 January 2027 (owner): a greeting fits people with no premises too, so "opened early, closed
+// late", "your seat is waiting" and "seeing you again" are gone (TestGreetingsFitEveryone).
 var supersededTemplates = map[string]string{
 	"occasion_customer_service_week_v1": "occasion_customer_service_week_v3",
 	"occasion_customer_service_week_v2": "occasion_customer_service_week_v3",
-	"occasion_new_year_v1":              "occasion_new_year_v3",
-	"occasion_new_year_v2":              "occasion_new_year_v3",
+	"occasion_new_year_v1":              "occasion_new_year_v4",
+	"occasion_new_year_v2":              "occasion_new_year_v4",
+	"occasion_new_year_v3":              "occasion_new_year_v4",
+	"occasion_hospitality_new_year_v1":  "occasion_hospitality_new_year_v2",
+	"occasion_business_new_year_v1":     "occasion_business_new_year_v2",
 	"occasion_idd_v1":                   "occasion_idd_v2",
 	"occasion_easter_v1":                "occasion_easter_v2",
 	"occasion_labour_day_v1":            "occasion_labour_day_v3",
 	"occasion_labour_day_v2":            "occasion_labour_day_v3",
-	"occasion_national_day_v1":          "occasion_national_day_v2",
-	"occasion_christmas_v1":             "occasion_christmas_v3",
-	"occasion_christmas_v2":             "occasion_christmas_v3",
+	"occasion_national_day_v1":          "occasion_national_day_v3",
+	"occasion_national_day_v2":          "occasion_national_day_v3",
+	"occasion_christmas_v1":             "occasion_christmas_v4",
+	"occasion_christmas_v2":             "occasion_christmas_v4",
+	"occasion_christmas_v3":             "occasion_christmas_v4",
 	// 28 December 2026: the distributors' new title (FBOTitle).
 	"occasion_fbo_new_year_v1":              "occasion_fbo_new_year_v2",
 	"occasion_fbo_christmas_v1":             "occasion_fbo_christmas_v2",

@@ -89,6 +89,12 @@ var suppliedWording = sync.OnceValue(func() map[string][][]Variant {
 	return out
 })
 
+// SuppliedNow is the wording senders get today: the general wording by occasion, and each business
+// type's (PlatformProfile included) by occasion.
+func SuppliedNow() (general map[string][]Variant, byType map[string]map[string][]Variant) {
+	return catalogWording(), loadProfiles()
+}
+
 // supplied reports whether vs is a whole list of wording as we supplied it, now or before. Saving
 // an occasion stores the wording the sender was shown, so such a list was never typed by anyone.
 func supplied(key string, vs []Variant) bool {
@@ -142,17 +148,17 @@ func tailorVariants(catalog, own []Variant, useCase, key string) []Variant {
 // person selling another company's brand, so theirs name the person (owner, 28 December 2026).
 var businessTemplates = map[string]map[string]string{
 	// 31 December 2026: a New Year greeting in the words of each trade, as the emails have.
-	"hospitality":   {"occasion_new_year_v3": "occasion_hospitality_new_year_v1"},
-	"retail":        {"occasion_new_year_v3": "occasion_retail_new_year_v1"},
-	"gift_registry": {"occasion_new_year_v3": "occasion_gift_registry_new_year_v1"},
-	PlatformProfile: {"occasion_new_year_v3": "occasion_business_new_year_v1"},
+	"hospitality":   {"occasion_new_year_v4": "occasion_hospitality_new_year_v2"},
+	"retail":        {"occasion_new_year_v4": "occasion_retail_new_year_v1"},
+	"gift_registry": {"occasion_new_year_v4": "occasion_gift_registry_new_year_v1"},
+	PlatformProfile: {"occasion_new_year_v4": "occasion_business_new_year_v2"},
 	"fbo": {
-		"occasion_new_year_v3":              "occasion_fbo_new_year_v2",
-		"occasion_christmas_v3":             "occasion_fbo_christmas_v2",
+		"occasion_new_year_v4":              "occasion_fbo_new_year_v2",
+		"occasion_christmas_v4":             "occasion_fbo_christmas_v2",
 		"occasion_easter_v2":                "occasion_fbo_easter_v2",
 		"occasion_idd_v2":                   "occasion_fbo_idd_v2",
 		"occasion_labour_day_v3":            "occasion_fbo_labour_day_v2",
-		"occasion_national_day_v2":          "occasion_fbo_national_day_v2",
+		"occasion_national_day_v3":          "occasion_fbo_national_day_v2",
 		"occasion_customer_service_week_v3": "occasion_fbo_customer_service_week_v2",
 		"occasion_birthday_v1":              "occasion_fbo_birthday_v2",
 		"broadcast_update_v1":               "broadcast_fbo_update_v2",

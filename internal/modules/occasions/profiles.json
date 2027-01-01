@@ -118,16 +118,16 @@
     ],
     "mothers_day": [
       {
-        "subject": "Happy Mother's Day from {sender_name}",
-        "body": "Dear {first_name}, happy Mother's Day to you and to the mothers in your life. Their care carries all of us. Warm wishes from {sender_name}, {sender_title}.",
-        "sms": "Happy Mother's Day to you and the mothers you love, {first_name}. {sender_name}, {sender_title}"
+        "subject": "Celebrating mothers today, {first_name}",
+        "body": "Dear {first_name}, today is for mothers, and for everyone who has loved a child like their own. If you are one of them, happy Mother's Day. If you are missing yours, I am thinking of you. Warm wishes from {sender_name}, {sender_title}.",
+        "sms": "Happy Mother's Day, {first_name}, to every mother you love. {sender_name}, {sender_title}"
       }
     ],
     "fathers_day": [
       {
-        "subject": "Happy Father's Day from {sender_name}",
-        "body": "Dear {first_name}, happy Father's Day to you and to the fathers in your life. Thank you for all they do. Warm wishes from {sender_name}, {sender_title}.",
-        "sms": "Happy Father's Day to you and the fathers you love, {first_name}. {sender_name}, {sender_title}"
+        "subject": "Celebrating fathers today, {first_name}",
+        "body": "Dear {first_name}, today is for fathers, and for everyone who stepped in when a child needed one. If you are one of them, happy Father's Day. If you are missing yours, I am thinking of you. Warm wishes from {sender_name}, {sender_title}.",
+        "sms": "Happy Father's Day, {first_name}, to every father you love. {sender_name}, {sender_title}"
       }
     ]
   },
@@ -242,57 +242,43 @@
         "body": "Dear {first_name}, happy Valentine's Day. Whether you are celebrating love, planning a wedding or simply spoiling someone dear, we hope today is full of thoughtful gifts. From all of us at {sender_name}.",
         "sms": "Happy Valentine's Day, {first_name}. From all of us at {sender_name}."
       }
-    ],
-    "mothers_day": [
-      {
-        "subject": "Happy Mother's Day, {first_name}",
-        "body": "Dear {first_name}, happy Mother's Day to you and to the mothers in your life. A thoughtful gift says what words sometimes cannot. From all of us at {sender_name}.",
-        "sms": "Happy Mother's Day to you and the mothers in your life, {first_name}. {sender_name}"
-      }
-    ],
-    "fathers_day": [
-      {
-        "subject": "Happy Father's Day, {first_name}",
-        "body": "Dear {first_name}, happy Father's Day to you and to the fathers in your life. From all of us at {sender_name}.",
-        "sms": "Happy Father's Day to you and the fathers in your life, {first_name}. {sender_name}"
-      }
     ]
   },
   "hospitality": {
     "birthday": [
       {
         "subject": "Happy birthday, {first_name}!",
-        "body": "Dear {first_name}, happy birthday! Today calls for your favourite meal, your favourite people and zero washing up. Everyone at {sender_name} is wishing you good health, good news and a year full of sweet moments. If you feel like celebrating out, karibu sana, we would love to be part of your day. Siku njema ya kuzaliwa!",
+        "body": "Dear {first_name}, happy birthday! Today calls for your favourite meal, your favourite people and zero washing up. Everyone at {sender_name} is wishing you good health, good news and a year full of sweet moments. However you celebrate, we would love to be part of your day. Siku njema ya kuzaliwa!",
         "sms": "Happy birthday {first_name}! Good food, good people and a sweet year ahead. Karibu tusherehekee! {sender_name}"
       },
       {
         "subject": "A birthday toast to you, {first_name}",
-        "body": "Dear {first_name}, heri ya siku ya kuzaliwa! We are raising a glass to you today, to everything you have come through and everything still ahead. May your table be full, your phone never stop ringing and your cake be bigger than planned. Whenever you want to celebrate, today or later, our doors are open. With love from {sender_name}.",
-        "sms": "Heri ya siku ya kuzaliwa {first_name}! A toast to you and the year ahead. Our doors are open. {sender_name}"
+        "body": "Dear {first_name}, heri ya siku ya kuzaliwa! We are raising a glass to you today, to everything you have come through and everything still ahead. May your table be full, your phone never stop ringing and your cake be bigger than planned. Whenever you want to celebrate, today or later, we would love to be part of it. With love from {sender_name}.",
+        "sms": "Heri ya siku ya kuzaliwa {first_name}! A toast to you and to the year ahead. {sender_name}"
       }
     ],
     "new_year": [
       {
         "subject": "Heri ya Mwaka Mpya, {first_name}",
-        "body": "Dear {first_name}, Heri ya Mwaka Mpya! A fresh year is a fresh table, and we are holding a seat for you. Thank you for being part of the {sender_name} family. May {year} bring you good health, good food and the people who make you laugh until it hurts. Come as you are, stay as long as you like. We cannot wait to see you.",
-        "sms": "Heri ya Mwaka Mpya {first_name}! To good food, good people and big wins in {year}. Your seat is waiting. {sender_name}"
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! A fresh year is a good reason to slow down, share something good and laugh until it hurts. Thank you for being part of the {sender_name} family. May {year} bring you good health, good food and people who make anywhere feel like home. Wherever you celebrate, we would love to be part of it.",
+        "sms": "Heri ya Mwaka Mpya {first_name}! Good food, good people and big wins to you in {year}. Karibu! {sender_name}"
       },
       {
-        "subject": "Your seat in {year} is waiting, {first_name}",
-        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Some of the best moments of a year happen around a table: the toast, the long story, the laugh nobody can explain later. Thank you for letting us be close to yours. Whatever {year} brings you, the big wins or the quiet Sundays, your seat is waiting and the kitchen is warm. With love from all of us at {sender_name}. Karibu sana!",
-        "sms": "Heri ya Mwaka Mpya {first_name}! Big wins or quiet Sundays, your seat is waiting in {year}. With love, {sender_name}"
+        "subject": "To the moments you will remember, {first_name}",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! The best moments of a year are shared: the toast, the long story, the laugh nobody can explain later. Thank you for letting us be part of yours. Whatever {year} brings you, the big wins or the quiet Sundays, we would love to look after you. With love from all of us at {sender_name}. Karibu sana!",
+        "sms": "Heri ya Mwaka Mpya {first_name}! Big wins or quiet Sundays, we are here for you in {year}. With love, {sender_name}"
       }
     ],
     "christmas": [
       {
         "subject": "Merry Christmas, {first_name}",
-        "body": "Dear {first_name}, Merry Christmas and Heri ya Krismasi! This season is about the people around your table, the laughter, the stories and that one dish everyone waits for. We are grateful you are part of the {sender_name} family, and we hope your home is full of warmth, good food and good company. Whenever you want to celebrate, karibu sana. We will be happy to see you.",
+        "body": "Dear {first_name}, Merry Christmas and Heri ya Krismasi! This season is about the people around your table, the laughter, the stories and that one dish everyone waits for. We are grateful you are part of the {sender_name} family, and we hope your home is full of warmth, good food and good company. Whenever you want to celebrate, karibu sana. We will be happy to look after you.",
         "sms": "Heri ya Krismasi {first_name}! May your table be full of laughter, good food and the people you love. Karibu! {sender_name}"
       },
       {
         "subject": "Warm wishes for the festive season",
-        "body": "Dear {first_name}, as the year winds down, we are thinking of you and wishing you a festive season full of rest, joy and good company. Thank you for being part of our story this year. Celebrate well, eat well and if you are around, pass by and let us spoil you a little. Merry Christmas from all of us at {sender_name}.",
-        "sms": "Merry Christmas {first_name}! Rest, eat well and celebrate with your people. Pass by and let us spoil you. {sender_name}"
+        "body": "Dear {first_name}, as the year winds down, we are thinking of you and wishing you a festive season full of rest, joy and good company. Thank you for being part of our story this year. Celebrate well, eat well and let us spoil you a little whenever you like. Merry Christmas from all of us at {sender_name}.",
+        "sms": "Merry Christmas {first_name}! Rest, eat well and celebrate with your people. Karibu, let us spoil you. {sender_name}"
       }
     ],
     "easter": [
@@ -364,20 +350,6 @@
         "body": "Dear {first_name}, happy Valentine's Day! Love comes in many flavours: a partner, a best friend, family or a little time for yourself. However you celebrate, we hope today feels special. From all of us at {sender_name}.",
         "sms": "Happy Valentine's {first_name}! Partner, friends, family or self love, we hope today feels special. {sender_name}"
       }
-    ],
-    "mothers_day": [
-      {
-        "subject": "Happy Mother's Day, {first_name}",
-        "body": "Dear {first_name}, happy Mother's Day to you and to every mum, aunty and grandma who keeps the family together. They deserve to be spoilt today. From all of us at {sender_name}.",
-        "sms": "Happy Mother's Day {first_name}! To every mum, aunty and shosh who holds the family together. {sender_name}"
-      }
-    ],
-    "fathers_day": [
-      {
-        "subject": "Happy Father's Day, {first_name}",
-        "body": "Dear {first_name}, happy Father's Day to you and to every dad, uncle and guka who shows up for the family. Today is a good day to say thank you over a good meal. From all of us at {sender_name}.",
-        "sms": "Happy Father's Day {first_name}! To every dad, uncle and guka who shows up for the family. {sender_name}"
-      }
     ]
   },
   "retail": {
@@ -396,7 +368,7 @@
     "new_year": [
       {
         "subject": "Heri ya Mwaka Mpya, {first_name}",
-        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Trust is the best thing a customer can give a shop, and you gave us yours. Thank you. We wish you and your family good health, peace at home and small wins that add up to a great {year}. Whenever you need something, all of us at {sender_name} will be right here, ready to help you find it.",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Trust is the best thing a customer can give, and you gave us yours. Thank you. We wish you and your family good health, peace at home and small wins that add up to a great {year}. Whenever you need something, all of us at {sender_name} will be right here, ready to help you find it.",
         "sms": "Heri ya Mwaka Mpya {first_name}! Thank you for your trust. Health, peace and new wins to you in {year}. {sender_name}"
       },
       {
@@ -432,32 +404,18 @@
         "body": "Dear {first_name}, happy Valentine's Day! Whoever you are celebrating today, a partner, family, friends or yourself, we hope it feels special. From all of us at {sender_name}.",
         "sms": "Happy Valentine's {first_name}! Partner, family, friends or self love, we hope today feels special. {sender_name}"
       }
-    ],
-    "mothers_day": [
-      {
-        "subject": "Happy Mother's Day, {first_name}",
-        "body": "Dear {first_name}, happy Mother's Day to you and to every mum, aunty and grandma who holds the family together. From all of us at {sender_name}.",
-        "sms": "Happy Mother's Day {first_name}! To every mum, aunty and shosh who holds the family together. {sender_name}"
-      }
-    ],
-    "fathers_day": [
-      {
-        "subject": "Happy Father's Day, {first_name}",
-        "body": "Dear {first_name}, happy Father's Day to you and to every dad, uncle and guka who shows up for the family. From all of us at {sender_name}.",
-        "sms": "Happy Father's Day {first_name}! To every dad, uncle and guka who shows up for the family. {sender_name}"
-      }
     ]
   },
   "library": {
     "new_year": [
       {
         "subject": "A new chapter, {first_name}",
-        "body": "Dear {first_name}, happy New Year! Every year is a book nobody has read yet, and {year} has just been opened. Thank you for sharing the last one with us. May the new one bring you good health, good company and a story worth telling. Our doors are open, and there is a chair by the shelves for you. With warm wishes from all of us at {sender_name}.",
+        "body": "Dear {first_name}, happy New Year! Every year is a book nobody has read yet, and {year} has just been opened. Thank you for sharing the last one with us. May the new one bring you good health, good company and a story worth telling. Whenever you want your next good read, we are here to help you find it. With warm wishes from all of us at {sender_name}.",
         "sms": "Happy New Year {first_name}! {year} is a book nobody has read yet. May yours be a great story. {sender_name}"
       },
       {
         "subject": "The first page of {year}, {first_name}",
-        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Some books brighten an afternoon, and a few change a life. We hope {year} puts one of those in your hands. Thank you for reading, learning and growing with us. Come in soon: the first page of the year is blank, and the story is yours. With warm wishes from all of us at {sender_name}.",
+        "body": "Dear {first_name}, Heri ya Mwaka Mpya! Some books brighten an afternoon, and a few change a life. We hope {year} puts one of those in your hands. Thank you for reading, learning and growing with us. The first page of the year is blank, and the story is yours. With warm wishes from all of us at {sender_name}.",
         "sms": "Heri ya Mwaka Mpya {first_name}! May {year} put a life-changing book in your hands. Karibu! {sender_name}"
       }
     ]
@@ -475,13 +433,95 @@
     "new_year": [
       {
         "subject": "Happy New Year, {first_name}. You built something this year",
-        "body": "Dear {first_name}, happy New Year! Somewhere in the past year there was a hard day when you opened the doors anyway. That is what a business is made of, and we are proud to stand behind yours. May {year} bring you loyal customers, a strong team and time for the people you do it all for. From all of us at {sender_name}, Heri ya Mwaka Mpya!",
-        "sms": "Happy New Year {first_name}! You opened the doors on the hard days too. May {year} reward you. {sender_name}"
+        "body": "Dear {first_name}, happy New Year! Somewhere in the past year there was a hard day when stopping would have been easy, and you carried on. That is what good work is made of, and we are proud to stand behind yours. May {year} bring you people who value what you do, steady growth and time for the ones you do it all for. From all of us at {sender_name}, Heri ya Mwaka Mpya!",
+        "sms": "Happy New Year {first_name}! You carried on when it was hard. May {year} reward you. {sender_name}"
       },
       {
         "subject": "For the days nobody saw, {first_name}. Happy New Year!",
-        "body": "Dear {first_name}, happy New Year! You opened early, closed late and kept going on the days nobody saw. Thank you for letting us build beside you. May {year} bring you loyal customers, peaceful nights and growth you can be proud of. We are with you every step of the way. From all of us at {sender_name}, Heri ya Mwaka Mpya!",
-        "sms": "Happy New Year {first_name}! For the days nobody saw: loyal customers and peaceful nights in {year}. {sender_name}"
+        "body": "Dear {first_name}, happy New Year! You kept going on the days nobody saw: the early starts, the late nights, the plans that had to change. Thank you for letting us build beside you. May {year} bring you people who value your work, peaceful nights and growth you can be proud of. We are with you every step of the way. From all of us at {sender_name}, Heri ya Mwaka Mpya!",
+        "sms": "Happy New Year {first_name}! For the days nobody saw: good people and peaceful nights in {year}. {sender_name}"
+      }
+    ],
+    "labour_day": [
+      {
+        "subject": "Happy Labour Day from {sender_name}",
+        "body": "Dear {first_name}, today we celebrate the hard work that keeps businesses going, yours included. Happy Labour Day from all of us at {sender_name}.",
+        "sms": "Dear {first_name}, here is to the hard work that keeps business going. Happy Labour Day from {sender_name}."
+      },
+      {
+        "subject": "Thank you for the work you do, {first_name}",
+        "body": "Dear {first_name}, thank you for the work you put in every day, alone or with a team. Enjoy the holiday. Happy Labour Day from {sender_name}.",
+        "sms": "Dear {first_name}, thank you for the work you put in every day. Happy Labour Day from {sender_name}."
+      }
+    ],
+    "customer_service_week": [
+      {
+        "subject": "Happy Customer Service Week from {sender_name}",
+        "body": "Dear {first_name}, you are the reason we keep going the extra mile. Thank you for building your business with us. Happy Customer Service Week from all of us at {sender_name}.",
+        "sms": "Dear {first_name}, you are the reason we go the extra mile. Happy Customer Service Week from all of us at {sender_name}."
+      },
+      {
+        "subject": "Thank you, {first_name}",
+        "body": "Dear {first_name}, this Customer Service Week we want to say thank you. Every question you ask and every idea you share makes what we do better. Happy Customer Service Week from the whole team at {sender_name}.",
+        "sms": "Dear {first_name}, thank you for every question and idea you share with us. Happy Customer Service Week from {sender_name}."
+      },
+      {
+        "subject": "It is Customer Service Week, and it is about you",
+        "body": "Dear {first_name}, serving you is the best part of our work. Thank you for your trust this year. Happy Customer Service Week from all of us at {sender_name}.",
+        "sms": "Dear {first_name}, serving you is the best part of our work. Happy Customer Service Week from {sender_name}."
+      }
+    ],
+    "madaraka_day": [
+      {
+        "subject": "Happy Madaraka Day from {sender_name}",
+        "body": "Dear {first_name}, happy Madaraka Day. Today we celebrate self rule and the spirit that builds Kenya, the same spirit we see in your business. From all of us at {sender_name}.",
+        "sms": "Dear {first_name}, happy Madaraka Day from all of us at {sender_name}."
+      },
+      {
+        "subject": "Madaraka Day greetings, {first_name}",
+        "body": "Dear {first_name}, we wish you a proud and restful Madaraka Day. Thank you for growing with us. From the team at {sender_name}.",
+        "sms": "Dear {first_name}, wishing you a proud Madaraka Day. From {sender_name}."
+      }
+    ],
+    "mashujaa_day": [
+      {
+        "subject": "Happy Mashujaa Day from {sender_name}",
+        "body": "Dear {first_name}, happy Mashujaa Day. Today we honour Kenya's heroes, and the everyday heroes who run businesses like yours. From all of us at {sender_name}.",
+        "sms": "Dear {first_name}, happy Mashujaa Day. Here is to Kenya's heroes, you included. From {sender_name}."
+      },
+      {
+        "subject": "Mashujaa Day greetings, {first_name}",
+        "body": "Dear {first_name}, we wish you a proud Mashujaa Day. Thank you for the work you do for your customers and your community. From the team at {sender_name}.",
+        "sms": "Dear {first_name}, wishing you a proud Mashujaa Day. From {sender_name}."
+      }
+    ],
+    "jamhuri_day": [
+      {
+        "subject": "Happy Jamhuri Day from {sender_name}",
+        "body": "Dear {first_name}, happy Jamhuri Day. We celebrate Kenya's independence with you and wish you a restful holiday. From all of us at {sender_name}.",
+        "sms": "Dear {first_name}, happy Jamhuri Day from all of us at {sender_name}."
+      },
+      {
+        "subject": "Jamhuri Day greetings, {first_name}",
+        "body": "Dear {first_name}, we wish you a proud Jamhuri Day. Thank you for building with us this year. From the team at {sender_name}.",
+        "sms": "Dear {first_name}, wishing you a proud Jamhuri Day. From {sender_name}."
+      }
+    ],
+    "christmas": [
+      {
+        "subject": "Merry Christmas from {sender_name}",
+        "body": "Dear {first_name}, merry Christmas. Thank you for the trust you placed in us this year. We wish you a joyful season with your family and a restful break. From all of us at {sender_name}.",
+        "sms": "Dear {first_name}, merry Christmas and a joyful season with your family. From all of us at {sender_name}."
+      },
+      {
+        "subject": "Season's greetings, {first_name}",
+        "body": "Dear {first_name}, as the year winds down, we want to thank you for growing with us. Merry Christmas and happy holidays from the team at {sender_name}.",
+        "sms": "Dear {first_name}, thank you for growing with us. Merry Christmas from {sender_name}."
+      },
+      {
+        "subject": "Warm wishes for the holidays",
+        "body": "Dear {first_name}, may this Christmas bring you rest, laughter and time with the people who matter most. Happy holidays from {sender_name}.",
+        "sms": "Dear {first_name}, may this Christmas bring you rest and laughter. Happy holidays from {sender_name}."
       }
     ]
   }

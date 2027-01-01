@@ -318,13 +318,16 @@ var OccasionTemplateParams = map[string][]string{
 	"occasion_christmas_v2":             {"first_name", "sender_name"},
 	"occasion_christmas_v3":             {"first_name", "sender_name"},
 	"occasion_new_year_v3":              {"first_name", "year", "sender_name"},
+	"occasion_national_day_v3":          {"first_name", "occasion", "sender_name"},
+	"occasion_christmas_v4":             {"first_name", "sender_name"},
+	"occasion_new_year_v4":              {"first_name", "year", "sender_name"},
 	"occasion_birthday_v1":              {"first_name", "sender_name"},
 	"broadcast_update_v1":               {"first_name", "sender_name", "message"},
 	// One trade's own New Year words, and the platform's to businesses (occasions.TemplateFor).
-	"occasion_hospitality_new_year_v1":   {"first_name", "year", "sender_name"},
+	"occasion_hospitality_new_year_v2":   {"first_name", "year", "sender_name"},
 	"occasion_retail_new_year_v1":        {"first_name", "year", "sender_name"},
 	"occasion_gift_registry_new_year_v1": {"first_name", "year", "sender_name"},
-	"occasion_business_new_year_v1":      {"first_name", "year", "sender_name"},
+	"occasion_business_new_year_v2":      {"first_name", "year", "sender_name"},
 	// In the voice of one Forever distributor (occasions.TemplateFor).
 	"occasion_fbo_new_year_v2":              {"first_name", "year", "sender_name"},
 	"occasion_fbo_christmas_v2":             {"first_name", "sender_name"},

@@ -147,7 +147,7 @@ func TestPlatformWordingStaysThePlatforms(t *testing.T) {
 	if got := baseVariants("new_year", edited, true); !slices.Equal(got, []Variant{mine}) {
 		t.Errorf("tenants inherit the greeting to businesses: %+v", got)
 	}
-	if got := generalTemplate(TemplateFor(PlatformProfile, "occasion_new_year_v3")); got != "occasion_new_year_v3" {
+	if got := generalTemplate(TemplateFor(PlatformProfile, "occasion_new_year_v4")); got != "occasion_new_year_v4" {
 		t.Errorf("tenants inherit %s", got)
 	}
 }
@@ -207,13 +207,13 @@ func TestFBOWordingIsOnePersonsVoice(t *testing.T) {
 }
 
 func TestTemplateForAndOffered(t *testing.T) {
-	if got := TemplateFor("FBO", "occasion_new_year_v3"); got != "occasion_fbo_new_year_v2" {
+	if got := TemplateFor("FBO", "occasion_new_year_v4"); got != "occasion_fbo_new_year_v2" {
 		t.Fatalf("fbo new year = %s", got)
 	}
-	if got := TemplateFor("retail", "occasion_new_year_v3"); got != "occasion_retail_new_year_v1" {
+	if got := TemplateFor("retail", "occasion_new_year_v4"); got != "occasion_retail_new_year_v1" {
 		t.Fatalf("retail new year = %s", got)
 	}
-	if got := TemplateFor("library", "occasion_new_year_v3"); got != "occasion_new_year_v3" {
+	if got := TemplateFor("library", "occasion_new_year_v4"); got != "occasion_new_year_v4" {
 		t.Fatalf("a type without its own template: %s", got)
 	}
 	if got := TemplateFor("fbo", ""); got != "" {
@@ -232,11 +232,11 @@ func TestTemplateForAndOffered(t *testing.T) {
 		{"retail", "broadcast_update_v1", true},
 		{"retail", "occasion_new_year_v2", false},
 		{"", "broadcast_fbo_update_v2", false},
-		{"", "occasion_new_year_v3", true},
+		{"", "occasion_new_year_v4", true},
 		{"retail", "occasion_retail_new_year_v1", true},
-		{"retail", "occasion_business_new_year_v1", false},
-		{PlatformProfile, "occasion_business_new_year_v1", true},
-		{PlatformProfile, "occasion_new_year_v3", false},
+		{"retail", "occasion_business_new_year_v2", false},
+		{PlatformProfile, "occasion_business_new_year_v2", true},
+		{PlatformProfile, "occasion_new_year_v4", false},
 	} {
 		if got := TemplateOffered(c.useCase, c.name); got != c.want {
 			t.Errorf("%s offered %s = %v", c.useCase, c.name, got)

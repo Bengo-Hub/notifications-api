@@ -483,7 +483,7 @@ func TestRefreshGreetingGivesAnFBOTheirOwnVoice(t *testing.T) {
 		}
 		// The platform's greeting speaks to businesses, and keeps who was left out and its hour.
 		p := client.Broadcast.GetX(ctx, platform.ID)
-		if c := ContentOf(p); c.Email.Body != toBusinesses.Body || c.WhatsApp.Template != "occasion_business_new_year_v1" ||
+		if c := ContentOf(p); c.Email.Body != toBusinesses.Body || c.WhatsApp.Template != "occasion_business_new_year_v2" ||
 			p.Metadata["sender_name"] == "An earlier name" || p.Metadata["excluded"] == nil || p.Metadata["any_hour"] != true || p.SendAt.Sub(*platform.SendAt).Abs() > time.Millisecond {
 			t.Fatalf("platform greeting: %+v %+v %v", c.Email, c.WhatsApp, p.Metadata)
 		}

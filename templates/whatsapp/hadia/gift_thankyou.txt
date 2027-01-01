@@ -1,0 +1,3 @@
+Hello {{ or .name "there" }},
+
+Thank you from {{ .owner }} for buying *{{ .item }}* for {{ .registry }}. It is now marked as bought on the registry, so there is nothing more for you to do.

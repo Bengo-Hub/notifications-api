@@ -73,9 +73,28 @@ on that date. Add the next year's expected dates to the catalogue once a year.
   and `occasion_birthday_v1` were added on 14 December 2026. Until Meta approves a v3, its sends fall
   back to the approved v2 (`providers/whatsapp/superseded.go`), so nothing is blocked while it is in
   review. Each template ends with plain text and carries a "Stop promotions" button.
-- New Year has a template per trade since 31 December 2026 (`occasion_hospitality_new_year_v1`,
+- New Year has a template per trade since 31 December 2026 (`occasion_hospitality_new_year_v2`,
   `occasion_retail_new_year_v1`, `occasion_gift_registry_new_year_v1`) and one from the platform to
-  businesses (`occasion_business_new_year_v1`). They fall back to `occasion_new_year_v3` until approved.
+  businesses (`occasion_business_new_year_v2`). They fall back to `occasion_new_year_v3` until approved.
+
+### Words that fit everyone (owner, 1 January 2027)
+
+The platform's New Year greeting said "You opened early, closed late", which is wrong for somebody who
+works from home, sells online or has no fixed hours. Every supplied greeting now follows these rules, and
+`TestGreetingsFitEveryone` (broadcasts) fails on one that does not:
+
+- No premises, hours or visits: no doors, shop, seat, kitchen, "pass by", "see you". Say what is true for
+  a delivery kitchen and a restaurant alike: "we would love to look after you".
+- Nothing about the reader's business or team, except in the platform's own greetings. The general wording
+  used to serve both, so a retail tenant's shoppers could read "the hard work that keeps businesses going,
+  yours included". The platform now has its own list for each of those days.
+- Not everybody is a mother or a father. Those days celebrate mothers and fathers, wish a happy day to
+  the reader "if you are one of them", and remember readers who have lost theirs. One wording serves
+  every business type; only the Forever distributors keep their own voice.
+- WhatsApp: `occasion_new_year_v4`, `occasion_christmas_v4`, `occasion_national_day_v3`,
+  `occasion_hospitality_new_year_v2` and `occasion_business_new_year_v2` carry the new words, with the
+  same values as before. Each falls back to an approved older one until Meta approves it on every account.
+  They reach Meta only when the template sync is run.
 
 ### Who "Dear ..." names, and which year (1 January 2027)
 

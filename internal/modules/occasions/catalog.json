@@ -116,13 +116,13 @@
     "variants": [
       {
         "subject": "Happy Labour Day from {sender_name}",
-        "body": "Dear {first_name}, today we celebrate the hard work that keeps businesses going, yours included. Happy Labour Day from all of us at {sender_name}.",
-        "sms": "Dear {first_name}, here is to the hard work that keeps business going. Happy Labour Day from {sender_name}."
+        "body": "Dear {first_name}, happy Labour Day! Every kind of work counts, the kind people see and the kind nobody thanks you for. We hope today gives you a well earned rest. From all of us at {sender_name}.",
+        "sms": "Happy Labour Day {first_name}! Every kind of work counts. Enjoy a well earned rest. {sender_name}"
       },
       {
-        "subject": "To you and your team, {first_name}",
-        "body": "Dear {first_name}, thank you and your team for the work you put in every day. Enjoy the holiday. Happy Labour Day from {sender_name}.",
-        "sms": "Dear {first_name}, thank you and your team for your work. Happy Labour Day from {sender_name}."
+        "subject": "A rest well earned, {first_name}",
+        "body": "Dear {first_name}, thank you for all you do, every day, for the people who count on you. Put your feet up today. Happy Labour Day from all of us at {sender_name}.",
+        "sms": "{first_name}, put your feet up today, you have earned it. Happy Labour Day from {sender_name}."
       }
     ]
   },
@@ -163,12 +163,12 @@
     "variants": [
       {
         "subject": "Happy Madaraka Day from {sender_name}",
-        "body": "Dear {first_name}, happy Madaraka Day. Today we celebrate self rule and the spirit that builds Kenya, the same spirit we see in your business. From all of us at {sender_name}.",
+        "body": "Dear {first_name}, happy Madaraka Day. Today we celebrate self rule and the spirit that builds Kenya, the same spirit we see in you. From all of us at {sender_name}.",
         "sms": "Dear {first_name}, happy Madaraka Day from all of us at {sender_name}."
       },
       {
         "subject": "Madaraka Day greetings, {first_name}",
-        "body": "Dear {first_name}, we wish you a proud and restful Madaraka Day. Thank you for growing with us. From the team at {sender_name}.",
+        "body": "Dear {first_name}, we wish you a proud and restful Madaraka Day. Thank you for being with us. From the team at {sender_name}.",
         "sms": "Dear {first_name}, wishing you a proud Madaraka Day. From {sender_name}."
       }
     ]
@@ -203,12 +203,12 @@
     "variants": [
       {
         "subject": "Happy Mashujaa Day from {sender_name}",
-        "body": "Dear {first_name}, happy Mashujaa Day. Today we honour Kenya's heroes, and the everyday heroes who run businesses like yours. From all of us at {sender_name}.",
+        "body": "Dear {first_name}, happy Mashujaa Day. Today we honour Kenya's heroes, and the everyday heroes who show up for the people around them. From all of us at {sender_name}.",
         "sms": "Dear {first_name}, happy Mashujaa Day. Here is to Kenya's heroes, you included. From {sender_name}."
       },
       {
         "subject": "Mashujaa Day greetings, {first_name}",
-        "body": "Dear {first_name}, we wish you a proud Mashujaa Day. Thank you for the work you do for your customers and your community. From the team at {sender_name}.",
+        "body": "Dear {first_name}, we wish you a proud Mashujaa Day. Thank you for all you do for the people around you. From the team at {sender_name}.",
         "sms": "Dear {first_name}, wishing you a proud Mashujaa Day. From {sender_name}."
       }
     ]
@@ -231,7 +231,7 @@
       },
       {
         "subject": "Jamhuri Day greetings, {first_name}",
-        "body": "Dear {first_name}, we wish you a proud Jamhuri Day. Thank you for building with us this year. From the team at {sender_name}.",
+        "body": "Dear {first_name}, we wish you a proud Jamhuri Day. Thank you for being with us this year. From the team at {sender_name}.",
         "sms": "Dear {first_name}, wishing you a proud Jamhuri Day. From {sender_name}."
       }
     ]
@@ -256,8 +256,8 @@
       },
       {
         "subject": "Season's greetings, {first_name}",
-        "body": "Dear {first_name}, as the year winds down, we want to thank you for growing with us. Merry Christmas and happy holidays from the team at {sender_name}.",
-        "sms": "Dear {first_name}, thank you for growing with us. Merry Christmas from {sender_name}."
+        "body": "Dear {first_name}, as the year winds down, we want to thank you for being with us. Merry Christmas and happy holidays from the team at {sender_name}.",
+        "sms": "Dear {first_name}, thank you for being with us. Merry Christmas from {sender_name}."
       },
       {
         "subject": "Warm wishes for the holidays",
@@ -296,9 +296,9 @@
     "whatsapp_template": "",
     "variants": [
       {
-        "subject": "Happy Mother's Day from {sender_name}",
-        "body": "Dear {first_name}, happy Mother's Day to you and to the mothers in your life. From all of us at {sender_name}.",
-        "sms": "Dear {first_name}, happy Mother's Day from all of us at {sender_name}."
+        "subject": "Celebrating mothers today, {first_name}",
+        "body": "Dear {first_name}, today we celebrate mothers: the ones who raised us, the ones raising children now and everyone who has loved a child like their own. If you are one of them, happy Mother's Day. If you are missing yours, we are thinking of you. From all of us at {sender_name}.",
+        "sms": "Dear {first_name}, today we celebrate every mother, and everyone who loves like one. {sender_name}"
       }
     ]
   },
@@ -314,9 +314,9 @@
     "whatsapp_template": "",
     "variants": [
       {
-        "subject": "Happy Father's Day from {sender_name}",
-        "body": "Dear {first_name}, happy Father's Day to you and to the fathers in your life. From all of us at {sender_name}.",
-        "sms": "Dear {first_name}, happy Father's Day from all of us at {sender_name}."
+        "subject": "Celebrating fathers today, {first_name}",
+        "body": "Dear {first_name}, today we celebrate fathers: the ones who raised us, the ones raising children now and everyone who stepped in when a child needed one. If you are one of them, happy Father's Day. If you are missing yours, we are thinking of you. From all of us at {sender_name}.",
+        "sms": "Dear {first_name}, today we celebrate every father, and everyone who stepped in as one. {sender_name}"
       }
     ]
   },
