@@ -21,7 +21,8 @@ func TestGreetingsFitEveryone(t *testing.T) {
 
 	check := func(where, text string, toBusinesses bool) {
 		t.Helper()
-		found := []string{premises.FindString(text), role.FindString(text)}
+		// An offer would turn the greeting into marketing and leave out everyone who never agreed.
+		found := []string{premises.FindString(text), role.FindString(text), offerWords.FindString(text)}
 		if !toBusinesses {
 			found = append(found, business.FindString(text))
 		}

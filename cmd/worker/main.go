@@ -122,6 +122,10 @@ func recordDeliveryLog(ctx context.Context, client *ent.Client, msg *messaging.M
 		if ref, ok := messaging.ReferenceOf(msg.Metadata); ok {
 			messaging.Correlate(meta, ref)
 		}
+		// Which credit paid, given back if Meta refuses the message after accepting it.
+		if service, key, ok := credits.ChargeOf(msg.Metadata); ok {
+			credits.NoteCharge(meta, service, key)
+		}
 		if len(meta) > 0 {
 			b.SetMetadata(meta)
 		}
@@ -416,6 +420,9 @@ func main() {
 			chargeKey = fmt.Sprintf("n%d:a%d", meta.Sequence.Stream, attempt)
 		}
 		deliverErr := deliver(sendCtx, cfg, pm, emailGuardian, creditsClient, tr, dbPool, nilIfTyped(redisClient), &msg, rendered, chargeKey, optOuts, logg)
+		if deliverErr != nil && isWhatsAppCode(&msg) {
+			codeNotSent(ctx, nc, cfg, tr, nilIfTyped(redisClient), &msg, deliverErr, logg)
+		}
 		if errors.Is(deliverErr, errSkippedNoSend) {
 			// Deliberately not sent (no valid/verified recipient, no SMS credit, no WhatsApp
 			// subscription/quota, etc.) — deliver() already logged the specific reason. Ack so
@@ -806,10 +813,12 @@ var errSkippedNoSend = errors.New("notifications: send intentionally skipped")
 // the sender sees why one message was not sent instead of a catch-all. unpaid marks a paid
 // channel the sender has no plan or credit for: those are not written to the delivery log (the
 // send gate stops them at the source; one reaching the worker only means a balance ran out in
-// between), so refused attempts never pile up as rows.
+// between), so refused attempts never pile up as rows. noNumber marks a WhatsApp send from a tenant
+// with no connected number.
 type skipError struct {
-	reason string
-	unpaid bool
+	reason   string
+	unpaid   bool
+	noNumber bool
 }
 
 func (e skipError) Error() string        { return e.reason }
@@ -1107,7 +1116,7 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 		waTenantID := whatsAppNumberTenant(msg, resolvedTenantID, pm.PlatformID)
 		waProv, err := pm.GetWhatsAppProvider(ctx, waTenantID, preferred)
 		if errors.Is(err, providers.ErrNoWhatsAppNumber) {
-			return skipped(err.Error())
+			return skipError{reason: err.Error(), noNumber: true}
 		}
 		if err != nil {
 			return err
@@ -1123,9 +1132,6 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 			logg.Info("whatsapp: number Meta could not reach is skipped, trying the backup number")
 			*msg = next
 		}
-		// A platform-scope message that still goes from the tenant's own number (a sign-in code to
-		// its customer or staff) is charged to the tenant too: Meta bills that conversation, so the
-		// platform must not carry it (owner, 3 December 2026). See whatsAppTenantBilled.
 		// The shared number: a STOP there holds for every business on it, and each business has a
 		// daily cap so one cannot spend the number's quality rating. Both before any charge.
 		poolRouter := wapool.NewRouter(rdb)
@@ -1152,15 +1158,12 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 				return skipped("the daily limit for the shared WhatsApp number is reached; it opens again tomorrow")
 			}
 		}
-		billing := whatsAppTenantBilled(msg, waTenantID, pm.PlatformID)
-		if billing != whatsAppBillNone && (!tenantResolved || tenantID == uuid.Nil) {
-			if billing != whatsAppBillTenantNeverBlock {
-				return skippedUnpaid("the sender could not be identified for WhatsApp billing")
-			}
-			logg.Warn("whatsapp sign-in code sent unbilled: sender tenant not identified", zap.String("template", msg.TemplateID))
-			billing = whatsAppBillNone
+		billed := whatsAppTenantBilled(msg, waTenantID, pm.PlatformID)
+		if billed && (!tenantResolved || tenantID == uuid.Nil) {
+			return skippedUnpaid("the sender could not be identified for WhatsApp billing")
 		}
-		if billing != whatsAppBillNone {
+		paidWith := "" // the credit service this send was charged to
+		if billed {
 			units := int64(max(len(msg.To), 1))
 			waService, resolved := credits.WhatsAppServiceForMessage(*msg)
 			if !resolved {
@@ -1170,24 +1173,18 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 			}
 			dec, cerr := cc.Consume(ctx, tenantID, waService, units, chargeKey, "WhatsApp: "+msg.TemplateID, false)
 			switch {
-			case cerr != nil && billing == whatsAppBillTenantNeverBlock:
-				logg.Warn("whatsapp sign-in code sent unbilled: credit service unreachable",
-					zap.String("tenant_id", tenantID.String()), zap.Error(cerr))
 			case cerr != nil:
 				logg.Warn("whatsapp send held: credit check failed (fail-closed)", zap.String("tenant_id", tenantID.String()), zap.Error(cerr))
 				return cerr
-			case !dec.Allowed && billing == whatsAppBillTenantNeverBlock:
-				// A sign-in code never waits on a top-up: a customer locked out of their account
-				// costs the tenant more than one message. The empty-balance alert already went to
-				// the tenant admin when the last credit was spent.
-				logg.Warn("whatsapp sign-in code sent unbilled: tenant has no credits of this kind",
-					zap.String("tenant_id", tenantID.String()), zap.String("service", waService), zap.String("reason", dec.Reason))
 			case !dec.Allowed:
 				logg.Warn("whatsapp send skipped by credit check", zap.String("tenant_id", tenantID.String()),
 					zap.String("template", msg.TemplateID), zap.String("service", waService), zap.String("reason", dec.Reason))
 				return skippedUnpaid(credits.RefusalMessage(waService, dec.Reason))
 			default:
 				defer refundOnFailure(ctx, cc, logg, &retErr, dec, tenantID, waService, chargeKey)
+				if dec.Charged() {
+					paidWith = waService
+				}
 			}
 		}
 
@@ -1222,6 +1219,11 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 				msg.Metadata = map[string]any{}
 			}
 			msg.Metadata[messaging.MetaSentMessageID] = id
+			// One charge covers every recipient of a message, so only a single recipient's can be
+			// given back when Meta refuses the message later (webhooks_whatsapp_templates.go).
+			if len(msg.To) == 1 {
+				credits.NoteCharge(msg.Metadata, paidWith, chargeKey)
+			}
 		}
 		if onPool && len(current.To) > 0 {
 			id, _ := current.Metadata[messaging.MetaSentMessageID].(string)
@@ -1236,9 +1238,9 @@ func deliver(ctx context.Context, cfg *config.Config, pm *providers.Manager, eg 
 			}
 		}
 		if id, _ := current.Metadata[messaging.MetaSentMessageID].(string); id != "" && rdb != nil {
-			if next, ok := messaging.NextFallback(current); ok {
-				if perr := messaging.ParkWhatsAppFallback(ctx, rdb, id, next); perr != nil {
-					logg.Warn("whatsapp: could not keep the backup number for this send", zap.Error(perr))
+			if next, keep, ok := laterAttempt(current); ok {
+				if perr := messaging.ParkWhatsAppFallback(ctx, rdb, id, next, keep); perr != nil {
+					logg.Warn("whatsapp: could not keep the next attempt for this send", zap.Error(perr))
 				}
 			}
 		}

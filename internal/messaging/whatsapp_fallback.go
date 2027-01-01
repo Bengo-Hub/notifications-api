@@ -12,7 +12,8 @@ import (
 // WhatsApp sends to one recipient with backups (metadata fallback_to): Meta accepts a send and
 // reports later, by webhook, that it could not deliver it (no WhatsApp on the number, a bad
 // number). The worker parks the next attempt under Meta's message id; the webhook takes it when
-// that message fails and queues it, so the backup number gets the message only then.
+// that message fails and queues it, so the backup number gets the message only then. A sign-in
+// code is parked the same way, as an email (cmd/worker/code_not_sent.go).
 
 const (
 	// MetaFallbackTo lists the numbers to try, in order, when the send to the recipient fails.
@@ -21,7 +22,6 @@ const (
 	MetaSentMessageID = "sent_message_id"
 
 	whatsAppFallbackPrefix = "notif:wa-fallback:"
-	whatsAppFallbackTTL    = 24 * time.Hour
 )
 
 // FallbackNumbers reads metadata fallback_to ([]string in process, []any after JSON).
@@ -70,13 +70,13 @@ func NextFallback(msg Message) (Message, bool) {
 }
 
 // ParkWhatsAppFallback keeps the next attempt of a sent message until Meta reports the message
-// (messageID) failed, for a day at most.
-func ParkWhatsAppFallback(ctx context.Context, rdb redis.UniversalClient, messageID string, next Message) error {
+// (messageID) failed, for keep at most.
+func ParkWhatsAppFallback(ctx context.Context, rdb redis.UniversalClient, messageID string, next Message, keep time.Duration) error {
 	data, err := json.Marshal(next)
 	if err != nil {
 		return err
 	}
-	return rdb.Set(ctx, whatsAppFallbackPrefix+messageID, data, whatsAppFallbackTTL).Err()
+	return rdb.Set(ctx, whatsAppFallbackPrefix+messageID, data, keep).Err()
 }
 
 // TakeWhatsAppFallback returns, once, the attempt parked for a failed message.

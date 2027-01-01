@@ -75,6 +75,8 @@ outlet, then the tenant's phone), next to the email (`cmd/worker/billing_whatsap
 numbers are backups in metadata `fallback_to`: a send Meta refuses moves to the next number at
 once, and a send Meta accepts but later reports `failed` (webhook) is sent to the next number then
 (`internal/messaging/whatsapp_fallback.go`, parked in Redis under Meta's message id for 24 hours).
+A sign-in code is parked the same way for as long as it works, as an email to `code_email`
+(docs/integrations.md).
 
 The shared apps serve every tenant under its slug, so a tenant on its own domain still gets a
 working button: the suffix is the path of its link (`buttonURLSuffix`, `posButtonSuffix`).
@@ -270,6 +272,14 @@ Meta's later verdict on each send is recorded too: the delivery log row moves to
 with Meta's error code and reason (Monitoring no longer shows "sent" for a message Meta refused), the Test
 button waits up to six seconds and says what Meta did with its message, and a number Meta cannot deliver
 to (131026) is skipped on WhatsApp for that sender for a week, with its backup number used when there is one.
+
+A refused message also gives the sender its credit back (1 January 2027): Meta bills delivered messages only
+([pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). The worker keeps
+the charge on the delivery log row (`metadata.credit`), and the webhook refunds it once
+(`giveBackCredit`). Inbox replies work the same way. Messages with several recipients share one charge and are
+left out. A message held back by the per person marketing limit (131049) is never sent again by itself: Meta asks
+for at least 24 hours before another try
+([per-user limits](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/marketing-templates/per-user-limits)).
 
 ## 5. MarketFlow assistant templates (Sprint 17)
 

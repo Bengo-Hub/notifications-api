@@ -230,8 +230,8 @@ func hadiaPayoutFailure(template, subject, waTemplate string, sentFor func(reaso
 
 var hadiaMappings = map[string][]hadiaMessage{
 	// A one-time code for a guest (reserving with a phone) or an owner (payout number). The shared
-	// auth OTP templates as platform scope, like sign-in codes, so Hadia's own plan never blocks a
-	// code. They still go from Hadia's own number (whatsAppNumberTenant), never Codevertex's.
+	// auth OTP templates as platform scope, like sign-in codes, from Hadia's own number and credits
+	// (code_not_sent.go says what happens without them).
 	"otp.requested": {{maskaniMapping: maskaniMapping{
 		TemplateID: "auth/otp_verification", WATemplateID: "auth/otp", PhoneKey: "phone", EmailKey: "email",
 		Subject: func(map[string]any) string { return "Your Hadia verification code" },

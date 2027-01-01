@@ -51,11 +51,15 @@ type Person struct {
 	// ConsentRecorded says when and how consent was given is on file. Contacts from before
 	// consent was recorded only get marketing when the sender attests they agreed.
 	ConsentRecorded bool
-	// EmailBasis and SMSBasis say why MarketFlow has the channel on or off: agreed, default (on
-	// because the person never turned it off), unrecorded, turned_off or not_agreed. "" when the
+	// EmailBasis and SMSBasis say why MarketFlow has the channel on or off: agreed, unrecorded,
+	// default (greetings only: the person was never asked), turned_off or not_agreed. "" when the
 	// source does not say.
 	EmailBasis string
 	SMSBasis   string
+	// GreetEmail and GreetPhone are MarketFlow's answer on holiday and birthday greetings, which
+	// need no agreement, only that the person never turned messages off.
+	GreetEmail bool
+	GreetPhone bool
 	// WhatsAppRefused is a person who emptied the WhatsApp box on a form: no marketing on WhatsApp,
 	// while SMS and email follow their own choices.
 	WhatsAppRefused bool
@@ -69,12 +73,12 @@ func marketingBlocked(consent *bool, basis string, recorded, attested bool) stri
 	switch {
 	case consent == nil:
 		return "" // the source does not track consent (tenants, staff)
-	case !*consent && basis == "not_agreed":
-		return "has not agreed to marketing"
+	case !*consent && (basis == "not_agreed" || basis == "default"):
+		return "has not agreed to offers"
 	case !*consent:
 		return "opted out of marketing"
-	case basis == "agreed" || basis == "default":
-		return "" // MarketFlow owns the rule that marketing is on until the person turns it off
+	case basis == "agreed":
+		return ""
 	case !recorded && !attested:
 		return "no recorded marketing consent"
 	}

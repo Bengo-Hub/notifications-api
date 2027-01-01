@@ -457,7 +457,7 @@ func New(ctx context.Context) (*App, error) {
 	templateCats := templatecat.NewStore(templateRedis)
 	// The Test button waits a few seconds for Meta's verdict on its message.
 	handlers.SetWhatsAppTestOutcomes(templateCats)
-	webhookHandler := handlers.NewWebhookHandler(entClient, log, cfg.HTTP.PublicBaseURL, whatsappInboxService).WithOptOut(suppressionSvc).
+	webhookHandler := handlers.NewWebhookHandler(entClient, log, cfg.HTTP.PublicBaseURL, whatsappInboxService).WithOptOut(suppressionSvc).WithCredits(creditsClient).
 		WithMetaAppSecret(func(ctx context.Context) string {
 			s, err := providerManager.LoadPlatformMetaCredentials(ctx)
 			if err != nil {

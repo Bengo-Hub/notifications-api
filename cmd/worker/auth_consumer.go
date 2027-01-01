@@ -296,20 +296,8 @@ func startAuthNotificationConsumer(ctx context.Context, nc *nats.Conn, cfg *conf
 				ttl = int(v)
 			}
 			brand, _ := payload["brand_name"].(string)
-			msg := messaging.Message{
-				TenantID:    tenantID,
-				Channel:     "email",
-				TemplateID:  "auth/otp_verification",
-				SenderScope: messaging.SenderScopePlatform,
-				Target:      messaging.TargetCustomer,
-				To:          []string{loginEmail},
-				Data:        map[string]any{"name": loginEmail, "otp": otp, "ttl_minutes": ttl, "brand_name": brand},
-				Metadata:    map[string]any{"subject": strings.TrimSpace(brand + " sign-in code")},
-				RequestID:   uuid.New().String(),
-				// Keyed on the code so a resend (a new code) is never swallowed as a duplicate.
-				IdempotencyKey: fmt.Sprintf("auth-otp-phone-email-%s-%s", userID, hashOTPForKey(otp)),
-				QueuedAt:       time.Now(),
-			}
+			// Keyed on the code so a resend (a new code) is never swallowed as a duplicate.
+			msg := codeEmail(tenantID, loginEmail, otp, brand, ttl, fmt.Sprintf("auth-otp-phone-email-%s-%s", userID, hashOTPForKey(otp)))
 			if _, err := messaging.Publish(ctx, nc, cfg.Events, msg); err != nil {
 				logg.Error("auth otp: failed to dispatch phone sign-in email", zap.Error(err))
 				return
@@ -319,10 +307,9 @@ func startAuthNotificationConsumer(ctx context.Context, nc *nats.Conn, cfg *conf
 		}
 
 		// Delivered on WhatsApp with Meta's AUTHENTICATION template (auth_otp: the code is the body
-		// parameter and the copy-code button parameter) as platform scope, so a tenant's own WhatsApp
-		// plan and quota never block a sign-in. It still goes from the tenant's own number
-		// (whatsAppNumberTenant); a tenant without one cannot send it on WhatsApp, so its members
-		// sign in with an email code.
+		// parameter and the copy-code button parameter), from the tenant's own number and credits.
+		// Without either, the code goes to code_email, which auth-api sets when the account has an
+		// email that proves the same thing (code_not_sent.go).
 		if phone, _ := payload["phone"].(string); email == "" && phone != "" {
 			ttl := 5
 			if v, ok := payload["ttl_minutes"].(float64); ok && v > 0 {
@@ -346,6 +333,7 @@ func startAuthNotificationConsumer(ctx context.Context, nc *nats.Conn, cfg *conf
 					"template_params":       []string{otp},
 					"template_button_param": otp,
 					"default_dial_code":     "254",
+					metaCodeEmail:           payload[metaCodeEmail],
 				},
 				RequestID:      uuid.New().String(),
 				IdempotencyKey: fmt.Sprintf("auth-otp-wa-%s-%s", userID, hashOTPForKey(otp)),

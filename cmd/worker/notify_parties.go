@@ -207,6 +207,9 @@ func publishPartyMessages(ctx context.Context, nc *nats.Conn, cfg *config.Config
 				meta["template_button_param"] = p.WhatsApp.Button
 			}
 			meta["default_dial_code"] = dial
+			if contacts["email"] != "" {
+				meta[metaEmailCopy] = true
+			}
 		}
 		if _, err := messaging.Publish(ctx, nc, cfg.Events, messaging.Message{
 			TenantID:       n.TenantID,

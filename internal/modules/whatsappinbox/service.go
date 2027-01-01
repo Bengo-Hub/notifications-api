@@ -477,14 +477,22 @@ func (s *Service) Reply(ctx context.Context, tenantID, conversationID, senderUse
 	if outlet != "" {
 		logMeta[outletview.Key] = outlet
 	}
-	if _, dlErr := s.client.DeliveryLog.Create().
+	if charged {
+		credits.NoteCharge(logMeta, credits.ServiceWhatsAppService, chargeKey)
+	}
+	logRow := s.client.DeliveryLog.Create().
 		SetMetadata(logMeta).
 		SetTenantID(tenantID.String()).
 		SetTemplateID("whatsapp/inbox_reply").
 		SetChannel("whatsapp").
 		SetRecipient(conv.CustomerWaID).
-		SetStatus("sent").
-		Save(ctx); dlErr != nil {
+		SetStatus("sent")
+	// Meta's id, so its status webhook moves the row like any other send's and a reply it refuses
+	// later gives its credit back.
+	if waMessageID != "" {
+		logRow.SetProviderMessageID(waMessageID)
+	}
+	if _, dlErr := logRow.Save(ctx); dlErr != nil {
 		s.log.Warn("failed to record delivery log for whatsapp reply", zap.Error(dlErr))
 	}
 

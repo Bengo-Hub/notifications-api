@@ -1,0 +1,16 @@
+{{ define "content" }}
+  <p>Hello {{ .name }},</p>
+  <h2 style="color: #b45309;">People are not getting their sign-in codes</h2>
+  {{ if eq .fix "credits" }}
+  <p>Someone asked for a code today, and it could not go out because your account has no WhatsApp credits for login and verification codes.</p>
+  {{ else }}
+  <p>Someone asked for a code today, and it could not go out because your account has no connected WhatsApp number.</p>
+  {{ end }}
+  <p>We had no email for this person, so they could not continue. Everyone with an email on file still gets their code by email, at no cost to you.</p>
+
+  <p>
+    <a class="button" href="{{ .action_link }}">{{ if eq .fix "credits" }}Buy WhatsApp credits{{ else }}Connect your WhatsApp number{{ end }}</a>
+  </p>
+
+  <p>Codes go out on WhatsApp again as soon as this is done. You get this email at most once a day.</p>
+{{ end }}

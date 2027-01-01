@@ -96,6 +96,7 @@ type WebhookHandler struct {
 	// Meta's template categories and send outcomes (webhooks_whatsapp_templates.go).
 	templateCats  *templatecat.Store
 	templateAlert templatecat.Alerter
+	credits       creditRefunder
 }
 
 // NewWebhookHandler creates the webhook handler. publicBaseURL is this service's own externally

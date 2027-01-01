@@ -10,7 +10,9 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
+	"github.com/bengobox/notifications-api/internal/ent"
 	"github.com/bengobox/notifications-api/internal/ent/deliverylog"
+	"github.com/bengobox/notifications-api/internal/modules/credits"
 	"github.com/bengobox/notifications-api/internal/modules/suppression"
 	"github.com/bengobox/notifications-api/internal/whatsapp/templatecat"
 )
@@ -87,15 +89,60 @@ func (h *WebhookHandler) onTemplateEvent(ctx context.Context, field, wabaID stri
 	h.templateAlert.AlertWhatsAppTemplateChange(context.WithoutCancel(ctx), c)
 }
 
+// creditRefunder gives back the credit of a send (credits.Client). A repeat changes nothing.
+type creditRefunder interface {
+	Refund(ctx context.Context, tenantID uuid.UUID, service, consumeKey string) error
+}
+
+// WithCredits gives the sender its credit back when Meta refuses a message it had accepted.
+func (h *WebhookHandler) WithCredits(c creditRefunder) *WebhookHandler {
+	h.credits = c
+	return h
+}
+
+// giveBackCredit returns the credit of a send Meta accepted and then did not deliver. Meta bills
+// delivered messages only, so the sender pays nothing for it either. Sends that cost no credit, and
+// those from before the charge was kept on the row, have nothing to give back.
+func (h *WebhookHandler) giveBackCredit(ctx context.Context, messageID string) {
+	if h.client == nil || h.credits == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	row, err := h.client.DeliveryLog.Query().Where(deliverylog.ProviderMessageID(messageID)).First(ctx)
+	if err != nil {
+		if !ent.IsNotFound(err) {
+			h.log.Error("whatsapp: could not look up the credit of a refused message", zap.String("message_id", messageID), zap.Error(err))
+		}
+		return
+	}
+	service, key, ok := credits.ChargeOf(row.Metadata)
+	tenantID, terr := uuid.Parse(row.TenantID)
+	if !ok || terr != nil {
+		return
+	}
+	if err := h.credits.Refund(ctx, tenantID, service, key); err != nil {
+		h.log.Error("credit refund after Meta refused a message did not go through; support must reconcile",
+			zap.String("tenant_id", row.TenantID), zap.String("service", service), zap.String("key", key), zap.Error(err))
+		return
+	}
+	h.log.Info("whatsapp: credit given back for a message Meta did not deliver",
+		zap.String("tenant_id", row.TenantID), zap.String("service", service), zap.String("message_id", messageID))
+}
+
 // onSendOutcome records Meta's later verdict on a send that its API had accepted: for the Test
 // button (Redis, an hour), on the delivery log row (Monitoring shows failed with Meta's reason
-// instead of "sent"), and for 131026 a week's WhatsApp suppression of that number for the sender.
+// instead of "sent"), a credit given back when it failed, and for 131026 a week's WhatsApp
+// suppression of that number for the sender.
 func (h *WebhookHandler) onSendOutcome(ctx context.Context, tenantID, recipient string, st templatecat.SendStatus) {
 	if st.MessageID == "" {
 		return
 	}
 	h.templateCats.RecordSendStatus(ctx, st)
 	h.recordDeliveryOutcome(ctx, st)
+	if st.Status == "failed" {
+		h.giveBackCredit(ctx, st.MessageID)
+	}
 	if st.Status == "failed" && st.Code == metaErrUnreachable && recipient != "" && h.optOut != nil {
 		var tid *uuid.UUID
 		if u, err := uuid.Parse(tenantID); err == nil {

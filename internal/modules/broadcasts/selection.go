@@ -55,6 +55,7 @@ func excludedKeys(b *ent.Broadcast) map[string]bool {
 // that is processed again picks the same address. nil means nothing is taken yet.
 func selectCandidates(b *ent.Broadcast, people []Person, channels []string, taken map[string]map[string]string) []candidate {
 	marketing := b.Class == entbroadcast.ClassMarketing
+	greeting := isGreeting(b)
 	attested, _ := b.Metadata["consent_attested"].(bool)
 	excluded := excludedKeys(b)
 	if taken == nil {
@@ -102,14 +103,17 @@ func selectCandidates(b *ent.Broadcast, people []Person, channels []string, take
 		}
 		for _, ch := range personChannels(offered, email != "", len(phones) > 0) {
 			c := candidate{person: p, channel: ch, excluded: excluded[p.Key]}
-			consent, basis := p.SMSConsent, p.SMSBasis
+			consent, basis, mayGreet := p.SMSConsent, p.SMSBasis, p.GreetPhone
 			if ch == "email" {
-				consent, basis = p.EmailConsent, p.EmailBasis
+				consent, basis, mayGreet = p.EmailConsent, p.EmailBasis, p.GreetEmail
 				c.address, c.first, c.verified = email, emailFirst, emailVerified
 			} else {
 				c.address, c.first, c.backups = phones[0], phoneFirst, phones[1:]
 			}
-			reason := marketingBlocked(consent, basis, p.ConsentRecorded, attested)
+			reason := ""
+			if !greeting || !mayGreet {
+				reason = marketingBlocked(consent, basis, p.ConsentRecorded, attested)
+			}
 			if reason == "" && ch == "whatsapp" && p.WhatsAppRefused {
 				reason = "said no to WhatsApp"
 			}

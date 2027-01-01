@@ -18,7 +18,7 @@ func TestMarketflowContactsPlatformAndFilters(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r.URL.Query()
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"id": "c1", "first_name": "Ann", "email": "a@x.co",
-			"subscribed_email": true, "consent_recorded": true}}, "next": ""})
+			"subscribed_email": false, "greetings": map[string]bool{"email": true}, "consent_basis": map[string]string{"email": "default"}}}, "next": ""})
 	}))
 	defer srv.Close()
 	platform := uuid.NewString()
@@ -27,6 +27,9 @@ func TestMarketflowContactsPlatformAndFilters(t *testing.T) {
 		"contact_types": []any{"prospect", "customer"}, "from_leads": true, "lead_statuses": []any{"qualified"}}, nil, "", 50)
 	if err != nil || len(people) != 1 || people[0].Name != "Ann" {
 		t.Fatalf("%v %v", people, err)
+	}
+	if p := people[0]; !p.GreetEmail || p.GreetPhone || *p.EmailConsent || p.EmailBasis != "default" {
+		t.Fatalf("who may be greeted must come from MarketFlow: %+v", p)
 	}
 	if got.Get("tenant_id") != platform || got.Get("contact_types") != "prospect,customer" ||
 		got.Get("from_leads") != "true" || got.Get("lead_statuses") != "qualified" {

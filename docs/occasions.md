@@ -109,17 +109,29 @@ works from home, sells online or has no fixed hours. Every supplied greeting now
   people "Whatever 2026 holds". A New Year greeting made by hand for a day in December means the year
   ahead (`yearFor` in `engine.go`).
 
-## Why a customer is left out (31 December 2026)
+## Why a customer is left out (1 January 2027)
 
-Marketing is on for a customer until they turn it off. MarketFlow owns that rule (setting
-`contacts.marketing_default_on`) and says per channel why it is on or off in `consent_basis`:
+Customers get holiday and birthday greetings until they turn messages off. News and offers go only to
+people who agreed: Kenya's Data Protection (General) Regulations, 2021 (Legal Notice 263), make using
+personal data for marketing without consent an offence (regulation 15(4)), and count a message about a
+sale as marketing (regulation 14(2)(c)). Source:
+[the regulation at the ODPC](https://www.odpc.go.ke/wp-content/uploads/2024/03/THE-DATA-PROTECTION-GENERAL-REGULATIONS-2021-1.pdf),
+read on 1 January 2027.
 
-| `consent_basis` | Sent | Reason shown |
-|---|---|---|
-| `agreed`, `default` | yes | |
-| `unrecorded` (default switched off) | only when the sender attests they agreed | no recorded marketing consent |
-| `not_agreed` (default switched off) | no | has not agreed to marketing |
-| `turned_off` | no | opted out of marketing |
+A broadcast is a greeting when its kind is `greeting` and none of its texts sells anything
+(`isGreeting` in `greeting.go`: a discount, a price, "order now"). A tenant that adds an offer to its
+greeting reaches only the people who agreed to offers.
+
+MarketFlow owns who may get what (setting `contacts.marketing_default_on`). It answers per channel in
+`greetings`, and for offers in `subscribed_email` and `subscribed_sms` with the reason in `consent_basis`:
+
+| `consent_basis` | Greeting | News and offers | Reason shown |
+|---|---|---|---|
+| `agreed` | yes | yes | |
+| `unrecorded` (switched on, no record of how) | yes | only when the sender attests they agreed | no recorded marketing consent |
+| `default` (never asked) | yes | no | has not agreed to offers |
+| `not_agreed` (never asked, greetings by default switched off, or not a customer) | no | no | has not agreed to offers |
+| `turned_off` | no | no | opted out of marketing |
 
 A customer who said no to WhatsApp alone (`whatsapp_refused` from MarketFlow) gets no marketing there,
 with the reason "said no to WhatsApp", and gets the SMS instead when the broadcast has one. A missing

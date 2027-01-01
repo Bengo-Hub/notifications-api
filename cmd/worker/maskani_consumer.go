@@ -58,8 +58,8 @@ type maskaniMapping struct {
 	// WAButton fills a button that is not a link, such as the copy-code button of Meta's
 	// AUTHENTICATION template.
 	WAButton func(d map[string]any) string
-	// Platform sends as platform scope, as sign-in codes do, so a tenant's own WhatsApp plan and
-	// quota never block a one-time code. The number is still the tenant's own (whatsAppNumberTenant).
+	// Platform sends as platform scope, as sign-in codes do: the email is free, WhatsApp uses the
+	// tenant's own number and credits.
 	Platform bool
 }
 

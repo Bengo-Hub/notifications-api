@@ -163,13 +163,50 @@ func TestReviewListsPeopleWithoutAnAddress(t *testing.T) {
 	}
 }
 
+// A customer who was never asked gets holiday and birthday greetings, and news and offers only after
+// a yes (owner, 1 January 2027; Kenya's Data Protection (General) Regulations, 2021, regulation
+// 15(4)). A greeting with an offer in it is an offer, and whoever turned messages off gets neither.
+func TestGreetingsGoToAllAndOffersToThoseWhoAgreed(t *testing.T) {
+	yes, no := true, false
+	person := func(consent *bool, basis string, greet bool) Person {
+		return Person{Key: "a", EmailConsent: consent, EmailBasis: basis, GreetEmail: greet, Emails: []Address{{Value: "a@gmail.com"}}}
+	}
+	broadcast := func(kind entbroadcast.Kind, body string) *ent.Broadcast {
+		return &ent.Broadcast{Class: entbroadcast.ClassMarketing, Kind: kind, Content: contentMap(Content{
+			Email:    &EmailContent{Subject: "Happy New Year", Body: body},
+			WhatsApp: &WhatsAppContent{Template: "special_offer_v1", Params: []string{"first_name"}}})}
+	}
+	greeting := broadcast(entbroadcast.KindGreeting, "Dear {first_name}, a great year to you.")
+	selling := broadcast(entbroadcast.KindGreeting, "Dear {first_name}, a great year to you. Enjoy 20% off this week.")
+	news := broadcast(entbroadcast.KindAnnouncement, "Dear {first_name}, we have moved.")
+	neverAsked, turnedOff, agreed := person(&no, "default", true), person(&no, "turned_off", false), person(&yes, "agreed", true)
+	for _, c := range []struct {
+		name string
+		b    *ent.Broadcast
+		p    Person
+		want string
+	}{
+		{"greeting, never asked", greeting, neverAsked, ""},
+		{"greeting, agreed", greeting, agreed, ""},
+		{"greeting, turned off", greeting, turnedOff, "opted out of marketing"},
+		{"greeting with an offer, never asked", selling, neverAsked, "has not agreed to offers"},
+		{"greeting with an offer, agreed", selling, agreed, ""},
+		{"news, never asked", news, neverAsked, "has not agreed to offers"},
+	} {
+		got := selectCandidates(c.b, []Person{c.p}, []string{"email"}, nil)
+		if len(got) != 1 || got[0].reason != c.want || (got[0].address != "") != (c.want == "") {
+			t.Errorf("%s: %+v, want reason %q", c.name, got, c.want)
+		}
+	}
+}
+
 // A person who emptied the WhatsApp box gets no marketing there, and their email and SMS stay.
 func TestWhatsAppRefusal(t *testing.T) {
 	yes := true
-	phoneOnly := Person{Key: "a", Region: "KE", SMSConsent: &yes, SMSBasis: "default", WhatsAppRefused: true,
+	phoneOnly := Person{Key: "a", Region: "KE", SMSConsent: &yes, SMSBasis: "agreed", WhatsAppRefused: true,
 		Phones: []Address{{Value: "0712345678"}}}
 	both := phoneOnly
-	both.Key, both.EmailConsent, both.EmailBasis = "b", &yes, "default"
+	both.Key, both.EmailConsent, both.EmailBasis = "b", &yes, "agreed"
 	both.Emails, both.Phones = []Address{{Value: "b@gmail.com"}}, []Address{{Value: "0712345679"}}
 	got := func(class entbroadcast.Class, p Person, channels ...string) map[string]string {
 		out := map[string]string{}
