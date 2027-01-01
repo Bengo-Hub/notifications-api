@@ -12,7 +12,7 @@
     "variants": [
       {
         "subject": "Happy Customer Service Week from {sender_name}",
-        "body": "Dear {first_name}, you are the reason we keep going the extra mile. Thank you for building your business with us. Happy Customer Service Week from all of us at {sender_name}.",
+        "body": "Dear {first_name}, you are the reason we keep going the extra mile. Thank you for choosing us. Happy Customer Service Week from all of us at {sender_name}.",
         "sms": "Dear {first_name}, you are the reason we go the extra mile. Happy Customer Service Week from all of us at {sender_name}."
       },
       {
