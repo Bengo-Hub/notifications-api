@@ -1,6 +1,7 @@
 package events
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -20,6 +21,13 @@ type erpLetter struct {
 	SignName string    `json:"sign_name"`
 	SignRole string    `json:"sign_role"`
 	Note     string    `json:"note"`
+	// Action is the one thing the letter asks the reader to do, shown as a button.
+	Action *erpAction `json:"action"`
+}
+
+type erpAction struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
 }
 
 type erpFact struct {
@@ -79,9 +87,16 @@ func letterData(subject, text string, l erpLetter) map[string]any {
 	if heading == "" {
 		heading = subject
 	}
-	return map[string]any{
+	data := map[string]any{
 		"heading": heading, "greeting": strings.TrimSpace(l.Greeting), "paragraphs": letterParagraphs(text), "facts": facts,
 		"files": l.Files, "closing": strings.TrimSpace(l.Closing), "sign_name": strings.TrimSpace(l.SignName),
 		"sign_role": strings.TrimSpace(l.SignRole), "note": strings.TrimSpace(l.Note),
 	}
+	if l.Action != nil {
+		label, link := strings.TrimSpace(l.Action.Label), strings.TrimSpace(l.Action.URL)
+		if at, err := url.Parse(link); err == nil && at.Scheme == "https" && at.Host != "" && label != "" {
+			data["action_label"], data["action_url"] = label, link
+		}
+	}
+	return data
 }

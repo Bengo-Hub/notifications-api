@@ -559,7 +559,9 @@ switch; optional here would default it off and drop every digest silently.
   (31 December 2026, `internal/modules/events/erp_letter.go`, template `erp/letter`). `message` is the
   text, an empty line starts a new paragraph; markup in it or in `html_message` is turned into text, so
   no tag is ever shown. `data` is optional: `heading`, `greeting`, `facts` (`[{label, value}]`), `files`,
-  `closing`, `sign_name`, `sign_role`, `note`. Nothing is added to what the sender wrote.
+  `closing`, `sign_name`, `sign_role`, `note`, and `action` (`{label, url}`, 2 January 2027): one button under
+  the text, for an `https` address only, with the address below it to copy. Nothing is added to what the sender
+  wrote.
   `reference` (`{type, id}`) brings the outcome back on `notifications.delivery.status` with
   `source_service` `erp`. The inbox shows the company as the sender. A letter is never copied to the
   platform's oversight inbox, and it goes to the address HR keeps even when the person has not confirmed

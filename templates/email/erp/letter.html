@@ -7,6 +7,16 @@ paragraphs. Table cells and inline styles, because Outlook on Windows ignores mo
   {{ if .greeting }}<p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#111827;">{{ .greeting }}</p>{{ end }}
   {{ range .paragraphs }}<p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">{{ range $i, $line := . }}{{ if $i }}<br>{{ end }}{{ $line }}{{ end }}</p>
   {{ end }}
+  {{ if .action_url }}
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 10px 0;">
+    <tr>
+      <td bgcolor="{{ or .brand_primary_color "#0F766E" }}" style="background:{{ or .brand_primary_color "#0F766E" }};border-radius:8px;">
+        <a href="{{ .action_url }}" style="display:inline-block;padding:13px 24px;font-size:15px;line-height:1.3;font-weight:700;color:#ffffff !important;text-decoration:none;">{{ .action_label }}</a>
+      </td>
+    </tr>
+  </table>
+  <p style="margin:0 0 20px 0;font-size:12px;line-height:1.6;color:#6b7280;word-break:break-all;">If the button does not open, copy this address into your browser:<br>{{ .action_url }}</p>
+  {{ end }}
   {{ if .facts }}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 20px 0;border:1px solid #e5e7eb;border-radius:8px;border-collapse:separate;">
     {{ range $i, $f := .facts }}

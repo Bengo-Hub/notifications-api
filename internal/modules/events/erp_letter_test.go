@@ -51,3 +51,25 @@ func TestERPLetterReadsWell(t *testing.T) {
 		t.Errorf("a plain letter:\n%s", plain)
 	}
 }
+
+// A letter can ask for one thing, with a button. Only a secure address becomes one.
+func TestERPLetterButton(t *testing.T) {
+	const link = "https://accounts.codevertexafrica.com/reset-password?token=abc&tenant=acme"
+	render := func(a *erpAction) string {
+		b, _ := json.Marshal(letterData("Your login", "Press the button.", erpLetter{Action: a}))
+		data := map[string]any{}
+		if err := json.Unmarshal(b, &data); err != nil {
+			t.Fatal(err)
+		}
+		return renderEmail(t, erpLetterTemplate, data)
+	}
+	html := render(&erpAction{Label: "Choose your password", URL: link})
+	if !strings.Contains(html, `href="https://accounts.codevertexafrica.com/reset-password?token=abc&amp;tenant=acme"`) || !strings.Contains(html, ">Choose your password</a>") {
+		t.Errorf("no button:\n%s", html)
+	}
+	for _, bad := range []*erpAction{nil, {Label: "Open", URL: "http://erp.codevertexafrica.com"}, {Label: "Open", URL: "javascript:alert(1)"}, {URL: link}} {
+		if html := render(bad); strings.Contains(html, "If the button does not open") {
+			t.Errorf("%+v became a button", bad)
+		}
+	}
+}
